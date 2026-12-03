@@ -1,0 +1,86 @@
+[gd_scene format=3 uid="uid://cp13qmc64yp2f"]
+
+[ext_resource type="Script" uid="uid://bqiwpkmo7f8ok" path="res://scripts/board/board.gd" id="1_hyk8p"]
+[ext_resource type="Script" uid="uid://i7p6eumukjhd" path="res://scripts/core/main.gd" id="1_iuonh"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abfyu"]
+albedo_color = Color(0.8509804, 0.9098039, 0.8352941, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_maojl"]
+size = Vector3(12, 0.3, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jt3ei"]
+albedo_color = Color(0.90588236, 0.29803923, 0.23529412, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_maojl"]
+top_radius = 0.2
+bottom_radius = 0.3
+height = 0.6
+
+[sub_resource type="Environment" id="Environment_ox50r"]
+background_mode = 1
+background_color = Color(0.14901961, 0.21568628, 0.27450982, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.3
+
+[node name="Main" type="Node3D" unique_id=1086852185]
+script = ExtResource("1_iuonh")
+
+[node name="Board" type="Node3D" parent="." unique_id=1820115421]
+script = ExtResource("1_hyk8p")
+
+[node name="Base" type="MeshInstance3D" parent="Board" unique_id=71434511]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
+material_override = SubResource("StandardMaterial3D_abfyu")
+mesh = SubResource("BoxMesh_maojl")
+
+[node name="Players" type="Node3D" parent="." unique_id=172541533]
+
+[node name="PlayerToken" type="MeshInstance3D" parent="Players" unique_id=1721231515]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.42, 5)
+material_override = SubResource("StandardMaterial3D_jt3ei")
+mesh = SubResource("CylinderMesh_maojl")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=8488549]
+transform = Transform3D(1, 0, 0, 0, 0.70710677, 0.70710677, 0, -0.70710677, 0.70710677, 0, 16, 16)
+projection = 1
+current = true
+size = 15.0
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=2142876115]
+transform = Transform3D(0.8660254, 0.43301272, -0.24999999, 0, 0.49999997, 0.86602545, 0.5, -0.75, 0.43301266, 0, 0, 0)
+light_energy = 0.2
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=749582277]
+environment = SubResource("Environment_ox50r")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1979062384]
+
+[node name="HUD" type="Control" parent="UI" unique_id=2060395011]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/HUD" unique_id=1367252184]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 344.0
+offset_bottom = 124.0
+theme_override_constants/separation = 12
+
+[node name="DiceLabel" type="Label" parent="UI/HUD/VBoxContainer" unique_id=605390858]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Dice: 0"
+
+[node name="RollButton" type="Button" parent="UI/HUD/VBoxContainer" unique_id=1609837372]
+custom_minimum_size = Vector2(220, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Tung xúc xắc"
