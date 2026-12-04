@@ -15,6 +15,10 @@ run/main_scene="uid://cp13qmc64yp2f"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+BoardDataManager="*uid://boteql8arxbdg"
+
 [display]
 
 window/size/viewport_width=1920

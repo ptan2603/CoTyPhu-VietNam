@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://i7p6eumukjhd" path="res://scripts/core/main.gd" id="1_iuonh"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abfyu"]
+shading_mode = 0
 albedo_color = Color(0.8509804, 0.9098039, 0.8352941, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_maojl"]
@@ -71,7 +72,7 @@ layout_mode = 0
 offset_left = 24.0
 offset_top = 24.0
 offset_right = 344.0
-offset_bottom = 124.0
+offset_bottom = 278.0
 theme_override_constants/separation = 12
 
 [node name="DiceLabel" type="Label" parent="UI/HUD/VBoxContainer" unique_id=605390858]
@@ -84,3 +85,19 @@ custom_minimum_size = Vector2(220, 60)
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Tung xúc xắc"
+
+[node name="PositionLabel" type="Label" parent="UI/HUD/VBoxContainer" unique_id=1606249355]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "0"
+
+[node name="TileNameLabel" type="Label" parent="UI/HUD/VBoxContainer" unique_id=335408685]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Bắt đầu"
+autowrap_mode = 3
+
+[node name="TilePriceLabel" type="Label" parent="UI/HUD/VBoxContainer" unique_id=1251478699]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Ô đặc biệt"
