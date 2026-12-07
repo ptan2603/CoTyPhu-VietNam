@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="CoTyPhu"
-run/main_scene="uid://cp13qmc64yp2f"
+run/main_scene="uid://ch3oy4ht1pa88"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
 BoardDataManager="*uid://boteql8arxbdg"
+NetworkManager="*uid://ts6lbc5m48ex"
 
 [display]
 

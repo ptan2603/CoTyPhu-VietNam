@@ -1,0 +1,410 @@
+
+extends Control
+
+var name_input: LineEdit
+var address_input: LineEdit
+
+var host_button: Button
+var join_button: Button
+var leave_button: Button
+var start_button: Button
+
+var status_label: Label
+var player_count_label: Label
+
+var players_list: VBoxContainer
+
+
+func _ready() -> void:
+	create_interface()
+
+	NetworkManager.players_changed.connect(
+		refresh_players
+	)
+
+	NetworkManager.status_changed.connect(
+		_on_status_changed
+	)
+
+	NetworkManager.connection_changed.connect(
+		update_buttons
+	)
+
+	refresh_players()
+	update_buttons()
+
+	_on_status_changed(
+		NetworkManager.status_message
+	)
+
+
+func create_interface() -> void:
+	set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	# Background
+	var background := ColorRect.new()
+
+	background.color = Color("#233541")
+
+	background.mouse_filter = \
+		Control.MOUSE_FILTER_IGNORE
+
+	add_child(background)
+
+	background.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	# Scroll de ho tro man hinh nho
+	var scroll := ScrollContainer.new()
+
+	add_child(scroll)
+
+	scroll.set_anchors_and_offsets_preset(
+		Control.PRESET_FULL_RECT
+	)
+
+	scroll.horizontal_scroll_mode = \
+		ScrollContainer.SCROLL_MODE_DISABLED
+
+	# Can giua giao dien
+	var center := CenterContainer.new()
+
+	center.size_flags_horizontal = \
+		Control.SIZE_EXPAND_FILL
+
+	center.size_flags_vertical = \
+		Control.SIZE_EXPAND_FILL
+
+	scroll.add_child(center)
+
+	var panel := PanelContainer.new()
+
+	panel.custom_minimum_size.x = 320
+
+	var style := StyleBoxFlat.new()
+
+	style.bg_color = Color("#192831")
+	style.set_corner_radius_all(12)
+	style.set_border_width_all(1)
+	style.border_color = Color("#405360")
+
+	panel.add_theme_stylebox_override(
+		"panel",
+		style
+	)
+
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+
+	for side in [
+		"margin_left",
+		"margin_right",
+		"margin_top",
+		"margin_bottom"
+	]:
+		margin.add_theme_constant_override(
+			side, 16
+		)
+
+	panel.add_child(margin)
+
+	var content := VBoxContainer.new()
+
+	content.add_theme_constant_override(
+		"separation", 10
+	)
+
+	margin.add_child(content)
+
+	# Tieu de
+	var title := Label.new()
+
+	title.text = "CỜ TỶ PHÚ\nVIỆT NAM"
+
+	title.horizontal_alignment = \
+		HORIZONTAL_ALIGNMENT_CENTER
+
+	title.add_theme_font_size_override(
+		"font_size", 30
+	)
+
+	title.add_theme_color_override(
+		"font_color",
+		Color("#E8D39C")
+	)
+
+	content.add_child(title)
+
+	var subtitle := Label.new()
+
+	subtitle.text = "MULTIPLAYER ONLINE"
+
+	subtitle.horizontal_alignment = \
+		HORIZONTAL_ALIGNMENT_CENTER
+
+	content.add_child(subtitle)
+
+	content.add_child(HSeparator.new())
+
+	# Ten nguoi choi
+	var name_label := Label.new()
+
+	name_label.text = "Tên người chơi"
+
+	content.add_child(name_label)
+
+	name_input = LineEdit.new()
+
+	name_input.text = "Người chơi"
+
+	name_input.max_length = 24
+
+	name_input.custom_minimum_size.y = 40
+
+	content.add_child(name_input)
+
+	# Dia chi may chu
+	var address_label := Label.new()
+
+	address_label.text = "Địa chỉ máy chủ"
+
+	content.add_child(address_label)
+
+	address_input = LineEdit.new()
+
+	address_input.text = \
+		"ws://127.0.0.1:8081"
+
+	address_input.custom_minimum_size.y = 40
+
+	content.add_child(address_input)
+
+	# Nut Host
+	host_button = Button.new()
+
+	host_button.text = "Tạo phòng (Host)"
+
+	host_button.custom_minimum_size.y = 42
+
+	host_button.pressed.connect(
+		_on_host_pressed
+	)
+
+	content.add_child(host_button)
+
+	# Nut Join
+	join_button = Button.new()
+
+	join_button.text = "Tham gia phòng (Join)"
+
+	join_button.custom_minimum_size.y = 42
+
+	join_button.pressed.connect(
+		_on_join_pressed
+	)
+
+	content.add_child(join_button)
+
+	content.add_child(HSeparator.new())
+
+	# Danh sach nguoi choi
+	player_count_label = Label.new()
+
+	player_count_label.add_theme_font_size_override(
+		"font_size", 18
+	)
+
+	content.add_child(player_count_label)
+
+	players_list = VBoxContainer.new()
+
+	players_list.add_theme_constant_override(
+		"separation", 6
+	)
+
+	content.add_child(players_list)
+
+	# Nut roi phong
+	leave_button = Button.new()
+
+	leave_button.text = "Rời phòng"
+
+	leave_button.custom_minimum_size.y = 38
+
+	leave_button.pressed.connect(
+		_on_leave_pressed
+	)
+
+	content.add_child(leave_button)
+
+	# Chua bat dau game o Day 07
+	start_button = Button.new()
+
+	start_button.text = "Bắt đầu game - Day 07.2"
+
+	start_button.custom_minimum_size.y = 42
+
+	start_button.disabled = true
+
+	content.add_child(start_button)
+
+	# Trang thai ket noi
+	status_label = Label.new()
+
+	status_label.autowrap_mode = \
+		TextServer.AUTOWRAP_WORD_SMART
+
+	status_label.add_theme_color_override(
+		"font_color",
+		Color("#E8D39C")
+	)
+
+	content.add_child(status_label)
+
+
+func _on_host_pressed() -> void:
+	NetworkManager.host_game(
+		name_input.text
+	)
+
+
+func _on_join_pressed() -> void:
+	var server_url: String = \
+		address_input.text.strip_edges()
+
+	if server_url.is_empty():
+		status_label.text = "Hãy nhập địa chỉ máy chủ"
+		return
+
+	NetworkManager.join_game(
+		name_input.text,
+		server_url
+	)
+
+
+func _on_leave_pressed() -> void:
+	NetworkManager.disconnect_game()
+
+
+func _on_status_changed(message: String) -> void:
+	status_label.text = message
+
+
+func update_buttons() -> void:
+	var busy: bool = (
+		NetworkManager.is_connected
+		or NetworkManager.is_connecting
+	)
+
+	host_button.disabled = (
+		busy or OS.has_feature("web")
+	)
+
+	join_button.disabled = busy
+
+	leave_button.disabled = not busy
+
+	name_input.editable = not busy
+	address_input.editable = not busy
+
+	start_button.disabled = true
+
+
+func refresh_players() -> void:
+	for child in players_list.get_children():
+		players_list.remove_child(child)
+		child.queue_free()
+
+	var count: int = \
+		NetworkManager.get_player_count()
+
+	player_count_label.text = \
+		"PHÒNG CHỜ (%d/6)" % count
+
+	var player_ids: Array = \
+		NetworkManager.players.keys()
+
+	player_ids.sort()
+
+	for peer_id in player_ids:
+		var data: Dictionary = \
+			NetworkManager.players[peer_id]
+
+		create_player_row(
+			str(data.get("name", "Người chơi")),
+			bool(data.get("is_host", false))
+		)
+
+	for i in range(6 - count):
+		create_empty_row()
+
+
+func create_player_row(
+	player_name: String,
+	player_is_host: bool
+) -> void:
+
+	var panel := PanelContainer.new()
+
+	var style := StyleBoxFlat.new()
+
+	style.bg_color = Color("#263946")
+	style.set_corner_radius_all(6)
+
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+
+	panel.add_theme_stylebox_override(
+		"panel",
+		style
+	)
+
+	players_list.add_child(panel)
+
+	var row := HBoxContainer.new()
+
+	panel.add_child(row)
+
+	var name_label := Label.new()
+
+	name_label.text = player_name
+
+	name_label.size_flags_horizontal = \
+		Control.SIZE_EXPAND_FILL
+
+	row.add_child(name_label)
+
+	var role_label := Label.new()
+
+	if player_is_host:
+		role_label.text = "HOST"
+	else:
+		role_label.text = "CLIENT"
+
+	role_label.add_theme_color_override(
+		"font_color",
+		Color("#E8D39C")
+	)
+
+	row.add_child(role_label)
+
+
+func create_empty_row() -> void:
+	var label := Label.new()
+
+	label.text = "Đang chờ người chơi..."
+
+	label.custom_minimum_size.y = 34
+
+	label.add_theme_color_override(
+		"font_color",
+		Color("#71818B")
+	)
+
+	players_list.add_child(label)
