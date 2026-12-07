@@ -3,8 +3,7 @@ extends Node3D
 
 @onready var board = $Board
 
-@onready var player_token: MeshInstance3D = \
-	$Players/PlayerToken
+@onready var player_manager = $PlayerManager
 
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
@@ -21,7 +20,6 @@ extends Node3D
 @onready var tile_price_label: Label = \
 	$UI/HUD/VBoxContainer/TilePriceLabel
 
-var current_position: int = 0
 var is_moving: bool = false
 
 
@@ -33,18 +31,35 @@ func _ready() -> void:
 		push_error("Board is not ready")
 		return
 
+	if player_manager.get_player_count() == 0:
+		roll_button.disabled = true
+		push_error("PlayerManager is not ready")
+		return
+
 	roll_button.pressed.connect(roll_dice)
 
-	update_player_position()
+	player_manager.active_player_changed.connect(
+		_on_active_player_changed
+	)
+
 	update_tile_info()
+
+	print("[Main] Day 05 initialized")
 
 
 func roll_dice() -> void:
 	if is_moving:
 		return
 
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		return
+
 	is_moving = true
 	roll_button.disabled = true
+	player_manager.is_moving = true
 
 	var dice_1: int = randi_range(1, 6)
 	var dice_2: int = randi_range(1, 6)
@@ -54,29 +69,55 @@ func roll_dice() -> void:
 		dice_1, dice_2, total
 	]
 
-	await move_player(total)
+	print(
+		"[Dice] ",
+		player.player_name,
+		" rolled ",
+		total
+	)
+
+	await move_player(
+		player.player_id,
+		total
+	)
 
 	update_tile_info()
 
 	is_moving = false
+	player_manager.is_moving = false
 	roll_button.disabled = false
 
 
-func move_player(steps: int) -> void:
+func move_player(
+	player_index: int,
+	steps: int
+) -> void:
+
+	var player: PlayerData = \
+		player_manager.get_player(player_index)
+
+	if player == null:
+		return
+
+	var token: PlayerToken = \
+		player_manager.tokens[player_index]
+
+	if not is_instance_valid(token):
+		return
+
 	for i in range(steps):
-		current_position = (
-			current_position + 1
+
+		var new_position: int = (
+			player.tile_position + 1
 		) % board.tile_positions.size()
 
 		var target: Vector3 = \
-			board.tile_positions[current_position]
-
-		target.y += 0.3
+			board.tile_positions[new_position]
 
 		var tween := create_tween()
 
 		tween.tween_property(
-			player_token,
+			token,
 			"global_position",
 			board.to_global(target),
 			0.18
@@ -84,21 +125,31 @@ func move_player(steps: int) -> void:
 
 		await tween.finished
 
+		player.set_tile_position(new_position)
+
+		player_manager.refresh_token_positions()
+
 		position_label.text = "Vị trí: %d" % \
-			current_position
+			player.tile_position
 
-
-func update_player_position() -> void:
-	var target: Vector3 = \
-		board.tile_positions[current_position]
-
-	target.y += 0.3
-
-	player_token.global_position = \
-		board.to_global(target)
+	print(
+		"[Movement] ",
+		player.player_name,
+		" landed on tile ",
+		player.tile_position
+	)
 
 
 func update_tile_info() -> void:
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		return
+
+	var current_position: int = \
+		player.tile_position
+
 	var tile: Dictionary = \
 		BoardDataManager.get_tile(current_position)
 
@@ -144,8 +195,28 @@ func update_tile_info() -> void:
 			tile_price_label.text = "Ô đặc biệt"
 
 	print(
-		"Player landed on: ",
+		"[TileInfo] ",
+		player.player_name,
+		" - Tile ",
 		current_position,
 		" - ",
 		tile_name_label.text
 	)
+
+
+func _on_active_player_changed(
+	_player_id: int
+) -> void:
+
+	dice_label.text = "Xúc xắc: 0"
+
+	update_tile_info()
+
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player != null:
+		print(
+			"[Main] Active player: ",
+			player.player_name
+		)

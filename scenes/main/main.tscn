@@ -5,6 +5,8 @@
 [ext_resource type="Script" uid="uid://bkylyvtxj4cpb" path="res://scripts/camera/camera_controller.gd" id="3_k2fmo"]
 [ext_resource type="Script" uid="uid://cfx8yrr8u7kli" path="res://scripts/ui/tile_info_panel.gd" id="4_6q06x"]
 [ext_resource type="Script" uid="uid://dverg3pbjg3gv" path="res://scripts/board/board_interaction.gd" id="4_l3cfh"]
+[ext_resource type="Script" uid="uid://ba1tg5avkdbw5" path="res://scripts/ui/players_panel.gd" id="5_hujxm"]
+[ext_resource type="Script" uid="uid://cx132vbp82ahc" path="res://scripts/player/player_manager.gd" id="6_ow5a4"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abfyu"]
 shading_mode = 0
@@ -12,15 +14,6 @@ albedo_color = Color(0.4745098, 0.36078432, 0.2509804, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_maojl"]
 size = Vector3(14.3, 0.3, 14.3)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jt3ei"]
-albedo_color = Color(0.90588236, 0.29803923, 0.23529412, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_maojl"]
-top_radius = 0.18
-bottom_radius = 0.28
-height = 0.6
-radial_segments = 32
 
 [sub_resource type="Environment" id="Environment_ox50r"]
 background_mode = 1
@@ -41,11 +34,6 @@ material_override = SubResource("StandardMaterial3D_abfyu")
 mesh = SubResource("BoxMesh_maojl")
 
 [node name="Players" type="Node3D" parent="." unique_id=172541533]
-
-[node name="PlayerToken" type="MeshInstance3D" parent="Players" unique_id=1721231515]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.42, 5)
-material_override = SubResource("StandardMaterial3D_jt3ei")
-mesh = SubResource("CylinderMesh_maojl")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=8488549]
 transform = Transform3D(1, 0, 0, 0, 0.515038, 0.85716724, 0, -0.85716724, 0.515038, 0, 20, 12)
@@ -169,5 +157,14 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Đóng"
 
+[node name="PlayersPanel" type="PanelContainer" parent="UI" unique_id=74398043]
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("5_hujxm")
+
 [node name="BoardInteraction" type="Node" parent="." unique_id=875836067]
 script = ExtResource("4_l3cfh")
+
+[node name="PlayerManager" type="Node" parent="." unique_id=455392827]
+script = ExtResource("6_ow5a4")
+player_count = 6

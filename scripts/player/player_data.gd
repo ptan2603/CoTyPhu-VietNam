@@ -1,0 +1,100 @@
+
+class_name PlayerData
+extends RefCounted
+
+signal data_changed
+
+var player_id: int = 0
+var player_name: String = ""
+var player_color: Color = Color.WHITE
+
+var money: int = 1500
+var tile_position: int = 0
+
+var owned_properties: Array[int] = []
+
+var is_in_jail: bool = false
+var jail_turns: int = 0
+
+var is_bankrupt: bool = false
+
+
+func _init(
+	id: int = 0,
+	p_name: String = "",
+	p_color: Color = Color.WHITE,
+	starting_money: int = 1500
+) -> void:
+
+	player_id = id
+	player_name = p_name
+	player_color = p_color
+	money = starting_money
+
+
+func add_money(amount: int) -> void:
+	if amount <= 0:
+		return
+
+	money += amount
+
+	data_changed.emit()
+
+
+func remove_money(amount: int) -> bool:
+	if amount <= 0:
+		return false
+
+	if money < amount:
+		return false
+
+	money -= amount
+
+	data_changed.emit()
+
+	return true
+
+
+func can_afford(amount: int) -> bool:
+	return amount >= 0 and money >= amount
+
+
+func add_property(tile_id: int) -> void:
+	if tile_id < 0 or tile_id >= 40:
+		return
+
+	if not owned_properties.has(tile_id):
+		owned_properties.append(tile_id)
+
+		data_changed.emit()
+
+
+func remove_property(tile_id: int) -> void:
+	if owned_properties.has(tile_id):
+		owned_properties.erase(tile_id)
+
+		data_changed.emit()
+
+
+func set_tile_position(new_position: int) -> void:
+	tile_position = posmod(new_position, 40)
+
+	data_changed.emit()
+
+
+func get_property_count() -> int:
+	return owned_properties.size()
+
+
+func to_dictionary() -> Dictionary:
+	return {
+		"player_id": player_id,
+		"player_name": player_name,
+		"player_color": player_color.to_html(),
+		"money": money,
+		"tile_position": tile_position,
+		"owned_properties": owned_properties.duplicate(),
+		"is_in_jail": is_in_jail,
+		"jail_turns": jail_turns,
+		"is_bankrupt": is_bankrupt
+	}

@@ -1,0 +1,249 @@
+
+extends Node
+
+signal players_initialized
+signal players_updated
+signal active_player_changed(player_id: int)
+
+const TOKEN_SCENE = preload(
+	"res://scenes/player/player_token.tscn"
+)
+
+const PLAYER_COLORS: Array[Color] = [
+	Color("#EF5350"),
+	Color("#42A5F5"),
+	Color("#66BB6A"),
+	Color("#FFCA28"),
+	Color("#AB47BC"),
+	Color("#FF7043")
+]
+
+@export_range(2, 6, 1) var player_count: int = 4
+@export var starting_money: int = 1500
+
+@onready var board = $"../Board"
+@onready var players_root: Node3D = $"../Players"
+
+var players: Array[PlayerData] = []
+var tokens: Array[PlayerToken] = []
+
+var active_player_index: int = 0
+
+var is_moving: bool = false
+
+
+func _ready() -> void:
+	initialize_players()
+
+
+func initialize_players() -> void:
+	for token in tokens:
+		if is_instance_valid(token):
+			token.queue_free()
+
+	players.clear()
+	tokens.clear()
+
+	active_player_index = 0
+
+	var count: int = clampi(
+		player_count,
+		2,
+		6
+	)
+
+	for i in range(count):
+		create_player(i)
+
+	refresh_token_positions()
+	update_active_token()
+
+	players_initialized.emit()
+	players_updated.emit()
+	active_player_changed.emit(active_player_index)
+
+	print(
+		"[PlayerManager] Total players: ",
+		players.size()
+	)
+
+
+func create_player(index: int) -> void:
+	var data := PlayerData.new(
+		index,
+		"Người chơi %d" % (index + 1),
+		PLAYER_COLORS[index],
+		starting_money
+	)
+
+	data.data_changed.connect(
+		_on_player_data_changed
+	)
+
+	players.append(data)
+
+	var token := TOKEN_SCENE.instantiate() as PlayerToken
+
+	token.name = "PlayerToken_%02d" % index
+
+	players_root.add_child(token)
+
+	token.setup(data)
+
+	tokens.append(token)
+
+	print(
+		"[PlayerManager] Created: ",
+		data.player_name,
+		" - Money: ",
+		data.money
+	)
+
+
+func get_player(index: int) -> PlayerData:
+	if index < 0 or index >= players.size():
+		return null
+
+	return players[index]
+
+
+func get_active_player() -> PlayerData:
+	return get_player(active_player_index)
+
+
+func get_player_count() -> int:
+	return players.size()
+
+
+func set_active_player(index: int) -> void:
+	if is_moving:
+		return
+
+	if index < 0 or index >= players.size():
+		return
+
+	active_player_index = index
+
+	update_active_token()
+
+	active_player_changed.emit(index)
+	players_updated.emit()
+
+
+func select_next_player() -> void:
+	if is_moving:
+		return
+
+	if players.is_empty():
+		return
+
+	var next_index: int = (
+		active_player_index + 1
+	) % players.size()
+
+	set_active_player(next_index)
+
+
+func update_active_token() -> void:
+	for i in range(tokens.size()):
+		tokens[i].set_active(
+			i == active_player_index
+		)
+
+
+func move_player(
+	index: int,
+	steps: int
+) -> void:
+
+	if is_moving:
+		return
+
+	var data: PlayerData = get_player(index)
+
+	if data == null:
+		return
+
+	var new_position: int = posmod(
+		data.tile_position + steps,
+		40
+	)
+
+	data.set_tile_position(new_position)
+
+	refresh_token_positions()
+
+	print(
+		"[PlayerManager] ",
+		data.player_name,
+		" moved to tile ",
+		new_position
+	)
+
+
+func refresh_token_positions() -> void:
+	if board.tile_positions.size() != 40:
+		push_error("Board positions are not ready")
+		return
+
+	for tile_id in range(40):
+		var group: Array[int] = []
+
+		for i in range(players.size()):
+			if players[i].tile_position == tile_id:
+				group.append(i)
+
+		for slot in range(group.size()):
+			var player_index: int = group[slot]
+
+			var tile_center: Vector3 = \
+				board.tile_positions[tile_id]
+
+			var offset: Vector3 = \
+				get_token_offset(slot, group.size())
+
+			var angle: float = deg_to_rad(
+				board.get_tile_rotation(tile_id)
+			)
+
+			offset = offset.rotated(
+				Vector3.UP,
+				angle
+			)
+
+			var target: Vector3 = \
+				board.to_global(tile_center + offset)
+
+			tokens[player_index].global_position = target
+
+
+func get_token_offset(
+	slot: int,
+	total: int
+) -> Vector3:
+
+	if total == 1:
+		return Vector3.ZERO
+
+	var column: int = slot % 2
+	var row: int = floori(float(slot) / 2.0)
+
+	var rows: int = ceili(float(total) / 2.0)
+
+	var offset_x: float = (
+		float(column) - 0.5
+	) * 0.46
+
+	var offset_z: float = (
+		float(row) - float(rows - 1) / 2.0
+	) * 0.48
+
+	return Vector3(
+		offset_x,
+		0.0,
+		offset_z
+	)
+
+
+func _on_player_data_changed() -> void:
+	players_updated.emit()
