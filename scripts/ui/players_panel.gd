@@ -3,9 +3,15 @@ extends PanelContainer
 
 @onready var player_manager = \
 	$"../../PlayerManager"
+	
+
+@onready var turn_manager: TurnManager = \
+	$"../../TurnManager"
 
 var players_list: VBoxContainer
 var title_label: Label
+
+var end_turn_button: Button
 
 
 func _ready() -> void:
@@ -16,8 +22,13 @@ func _ready() -> void:
 		refresh_players
 	)
 
+	turn_manager.state_changed.connect(
+		_on_turn_state_changed
+	)
+
 	refresh_players()
 
+	update_end_turn_button()
 
 
 
@@ -46,6 +57,7 @@ func setup_layout() -> void:
 		"panel",
 		style
 	)
+
 
 
 
@@ -80,7 +92,7 @@ func create_interface() -> void:
 
 	margin.add_child(content)
 
-	# Tieu de danh sach nguoi choi
+	# Tieu de
 	title_label = Label.new()
 
 	title_label.add_theme_font_size_override(
@@ -89,31 +101,33 @@ func create_interface() -> void:
 
 	content.add_child(title_label)
 
-	# Nut doi nguoi choi
-	var next_button := Button.new()
+	# Nut ket thuc luot
+	end_turn_button = Button.new()
 
-	next_button.name = "NextPlayerButton"
+	end_turn_button.name = "EndTurnButton"
 
-	next_button.text = "Đổi người chơi"
+	end_turn_button.text = "Kết thúc lượt"
 
-	next_button.custom_minimum_size = \
+	end_turn_button.custom_minimum_size = \
 		Vector2(0, 40)
 
-	next_button.add_theme_font_size_override(
+	end_turn_button.add_theme_font_size_override(
 		"font_size", 16
 	)
 
-	next_button.pressed.connect(
-		player_manager.select_next_player
+	end_turn_button.disabled = true
+
+	end_turn_button.pressed.connect(
+		turn_manager.end_turn
 	)
 
-	content.add_child(next_button)
+	content.add_child(end_turn_button)
 
 	# Duong phan cach
 	var separator := HSeparator.new()
 	content.add_child(separator)
 
-	# Danh sach nguoi choi co thanh cuon
+	# Danh sach nguoi choi
 	var scroll := ScrollContainer.new()
 
 	scroll.custom_minimum_size.y = 100
@@ -136,6 +150,9 @@ func create_interface() -> void:
 	)
 
 	scroll.add_child(players_list)
+
+	scroll.set_deferred("scroll_vertical", 0)
+
 
 
 
@@ -252,3 +269,14 @@ func create_player_card(
 	)
 
 	content.add_child(property_label)
+	
+func update_end_turn_button() -> void:
+	if not is_instance_valid(end_turn_button):
+		return
+
+	end_turn_button.disabled = \
+		not turn_manager.can_end_turn()
+
+
+func _on_turn_state_changed(_new_state: int) -> void:
+	update_end_turn_button()

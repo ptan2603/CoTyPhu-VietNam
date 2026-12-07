@@ -5,6 +5,8 @@ extends Node3D
 
 @onready var player_manager = $PlayerManager
 
+@onready var turn_manager: TurnManager = $TurnManager
+
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
 
@@ -22,6 +24,9 @@ extends Node3D
 
 var is_moving: bool = false
 
+var turn_label: Label
+var status_label: Label
+
 
 func _ready() -> void:
 	dice_label.text = "Xúc xắc: 0"
@@ -31,20 +36,66 @@ func _ready() -> void:
 		push_error("Board is not ready")
 		return
 
-	if player_manager.get_player_count() == 0:
+	if player_manager.get_player_count() < 2:
 		roll_button.disabled = true
 		push_error("PlayerManager is not ready")
 		return
 
+	create_turn_interface()
+
 	roll_button.pressed.connect(roll_dice)
 
-	player_manager.active_player_changed.connect(
-		_on_active_player_changed
+	turn_manager.state_changed.connect(
+		_on_turn_state_changed
 	)
 
-	update_tile_info()
+	turn_manager.turn_changed.connect(
+		_on_turn_changed
+	)
 
-	print("[Main] Day 05 initialized")
+	turn_manager.message_changed.connect(
+		_on_message_changed
+	)
+
+	turn_manager.start_game()
+
+	print("[Main] Day 06 initialized")
+
+
+func create_turn_interface() -> void:
+	var hud = $UI/HUD/VBoxContainer
+
+	turn_label = Label.new()
+
+	turn_label.name = "TurnLabel"
+
+	turn_label.add_theme_font_size_override(
+		"font_size", 18
+	)
+
+	turn_label.add_theme_color_override(
+		"font_color",
+		Color("#FFF3A0")
+	)
+
+	hud.add_child(turn_label)
+	hud.move_child(turn_label, 0)
+
+	status_label = Label.new()
+
+	status_label.name = "StatusLabel"
+
+	status_label.add_theme_font_size_override(
+		"font_size", 16
+	)
+
+	status_label.add_theme_color_override(
+		"font_color",
+		Color("#E8D39C")
+	)
+
+	hud.add_child(status_label)
+	hud.move_child(status_label, 1)
 
 
 func roll_dice() -> void:
@@ -57,8 +108,10 @@ func roll_dice() -> void:
 	if player == null:
 		return
 
+	if not turn_manager.begin_roll():
+		return
+
 	is_moving = true
-	roll_button.disabled = true
 	player_manager.is_moving = true
 
 	var dice_1: int = randi_range(1, 6)
@@ -69,23 +122,56 @@ func roll_dice() -> void:
 		dice_1, dice_2, total
 	]
 
-	print(
-		"[Dice] ",
-		player.player_name,
-		" rolled ",
-		total
-	)
+	var must_go_to_jail: bool = \
+		turn_manager.register_dice(
+			dice_1,
+			dice_2
+		)
+
+	# Tung doi 3 lan lien tiep
+	if must_go_to_jail:
+		player_manager.send_player_to_jail(
+			player.player_id
+		)
+
+		update_tile_info()
+
+		is_moving = false
+		player_manager.is_moving = false
+
+		turn_manager.finish_action(true)
+
+		turn_manager.set_message(
+			"Tung đôi 3 lần! Đi vào tù"
+		)
+
+		return
+
+	# Di chuyen quan co
+	turn_manager.begin_movement()
 
 	await move_player(
 		player.player_id,
 		total
 	)
 
+	# Xu ly o dat
+	turn_manager.begin_tile_resolution()
+
+	var sent_to_jail: bool = \
+		resolve_current_tile(player)
+
 	update_tile_info()
 
 	is_moving = false
 	player_manager.is_moving = false
-	roll_button.disabled = false
+
+	turn_manager.finish_action(sent_to_jail)
+
+	if sent_to_jail:
+		turn_manager.set_message(
+			"Bạn đã bị đưa vào tù"
+		)
 
 
 func move_player(
@@ -106,9 +192,10 @@ func move_player(
 		return
 
 	for i in range(steps):
+		var old_position: int = player.tile_position
 
 		var new_position: int = (
-			player.tile_position + 1
+			old_position + 1
 		) % board.tile_positions.size()
 
 		var target: Vector3 = \
@@ -127,17 +214,61 @@ func move_player(
 
 		player.set_tile_position(new_position)
 
+		# Di qua hoac den o xuat phat
+		if old_position == 39 and new_position == 0:
+			player_manager.reward_pass_go(
+				player_index
+			)
+
 		player_manager.refresh_token_positions()
 
 		position_label.text = "Vị trí: %d" % \
 			player.tile_position
 
-	print(
-		"[Movement] ",
-		player.player_name,
-		" landed on tile ",
-		player.tile_position
+
+func resolve_current_tile(
+	player: PlayerData
+) -> bool:
+
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(
+			player.tile_position
+		)
+
+	var tile_type: String = str(
+		tile.get("type", "")
 	)
+
+	match tile_type:
+		"go_to_jail":
+			player_manager.send_player_to_jail(
+				player.player_id
+			)
+
+			return true
+
+		"start":
+			print("[Tile] GO")
+
+		"property", "station", "utility":
+			print("[Tile] Property")
+
+		"tax":
+			print("[Tile] Tax")
+
+		"chance":
+			print("[Tile] Chance")
+
+		"fortune":
+			print("[Tile] Fortune")
+
+		"jail":
+			print("[Tile] Visiting jail")
+
+		"parking":
+			print("[Tile] Free parking")
+
+	return false
 
 
 func update_tile_info() -> void:
@@ -151,7 +282,9 @@ func update_tile_info() -> void:
 		player.tile_position
 
 	var tile: Dictionary = \
-		BoardDataManager.get_tile(current_position)
+		BoardDataManager.get_tile(
+			current_position
+		)
 
 	position_label.text = "Vị trí: %d" % \
 		current_position
@@ -183,10 +316,14 @@ func update_tile_info() -> void:
 			tile_price_label.text = "Rút thẻ Khí Vận"
 
 		"jail":
-			tile_price_label.text = "Thăm tù"
+			if player.is_in_jail:
+				tile_price_label.text = "Đang ở tù"
+			else:
+				tile_price_label.text = "Thăm tù"
 
 		"parking":
-			tile_price_label.text = "Bãi đậu xe miễn phí"
+			tile_price_label.text = \
+				"Bãi đậu xe miễn phí"
 
 		"go_to_jail":
 			tile_price_label.text = "Đi đến nhà tù"
@@ -194,29 +331,52 @@ func update_tile_info() -> void:
 		_:
 			tile_price_label.text = "Ô đặc biệt"
 
-	print(
-		"[TileInfo] ",
-		player.player_name,
-		" - Tile ",
-		current_position,
-		" - ",
-		tile_name_label.text
-	)
+
+func update_turn_interface() -> void:
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		return
+
+	turn_label.text = "Vòng %d | Lượt %d\n%s" % [
+		turn_manager.round_number,
+		turn_manager.turn_number,
+		player.player_name
+	]
+
+	status_label.text = \
+		turn_manager.status_message
+
+	roll_button.disabled = \
+		not turn_manager.can_roll()
 
 
-func _on_active_player_changed(
-	_player_id: int
+func _on_turn_state_changed(
+	_new_state: int
 ) -> void:
+	update_turn_interface()
 
+
+func _on_turn_changed() -> void:
 	dice_label.text = "Xúc xắc: 0"
-
-	update_tile_info()
 
 	var player: PlayerData = \
 		player_manager.get_active_player()
 
-	if player != null:
-		print(
-			"[Main] Active player: ",
-			player.player_name
-		)
+	# Tam thoi cho ra tu khi den luot tiep theo
+	# Luat o tu day du se duoc trien khai sau
+	if player != null and player.is_in_jail:
+		player.is_in_jail = false
+		player.jail_turns = 0
+
+		player.data_changed.emit()
+
+	update_tile_info()
+	update_turn_interface()
+
+
+func _on_message_changed(
+	message: String
+) -> void:
+	status_label.text = message

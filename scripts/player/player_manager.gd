@@ -20,6 +20,7 @@ const PLAYER_COLORS: Array[Color] = [
 
 @export_range(2, 6, 1) var player_count: int = 4
 @export var starting_money: int = 1500
+@export var go_salary: int = 200
 
 @onready var board = $"../Board"
 @onready var players_root: Node3D = $"../Players"
@@ -247,3 +248,40 @@ func get_token_offset(
 
 func _on_player_data_changed() -> void:
 	players_updated.emit()
+
+
+func reward_pass_go(player_index: int) -> void:
+	var player: PlayerData = get_player(player_index)
+
+	if player == null:
+		return
+
+	player.add_money(go_salary)
+
+	print(
+		"[PlayerManager] ",
+		player.player_name,
+		" passed GO. Received $",
+		go_salary
+	)
+
+
+
+func send_player_to_jail(player_index: int) -> void:
+	var player: PlayerData = get_player(player_index)
+
+	if player == null:
+		return
+
+	player.is_in_jail = true
+	player.jail_turns = 0
+
+	player.set_tile_position(10)
+
+	refresh_token_positions()
+
+	print(
+		"[PlayerManager] ",
+		player.player_name,
+		" sent to jail"
+	)
