@@ -158,6 +158,9 @@ func create_tile(
 
 	create_tile_label(tile, data, is_corner)
 	create_tile_icon(tile, data)
+	
+	# Day 04 - Tao Collision cho o dat
+	create_tile_collision(tile, tile_id, mesh.size)
 
 
 func make_material(color: Color) -> StandardMaterial3D:
@@ -456,3 +459,33 @@ func create_board_decoration() -> void:
 		Color("#D4AB45"),
 		Vector3(-2.8, 0.10, 2.8)
 	)
+
+
+
+func create_tile_collision(
+	tile: MeshInstance3D,
+	tile_id: int,
+	mesh_size: Vector3
+) -> void:
+
+	var body := StaticBody3D.new()
+	body.name = "TileBody"
+
+	# Luu ID cua o dat
+	body.set_meta("tile_id", tile_id)
+
+	# Su dung Physics Layer 2 cho o dat
+	body.collision_layer = 2
+	body.collision_mask = 0
+
+	var collision := CollisionShape3D.new()
+
+	var shape := BoxShape3D.new()
+	shape.size = mesh_size
+
+	collision.shape = shape
+
+	body.add_child(collision)
+	tile.add_child(body)
+	
+	print("[Collision] Created tile: ", tile_id)
