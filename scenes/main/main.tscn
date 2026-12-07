@@ -5,18 +5,19 @@
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abfyu"]
 shading_mode = 0
-albedo_color = Color(0.8509804, 0.9098039, 0.8352941, 1)
+albedo_color = Color(0.4745098, 0.36078432, 0.2509804, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_maojl"]
-size = Vector3(12, 0.3, 12)
+size = Vector3(14.3, 0.3, 14.3)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jt3ei"]
 albedo_color = Color(0.90588236, 0.29803923, 0.23529412, 1)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_maojl"]
-top_radius = 0.2
-bottom_radius = 0.3
+top_radius = 0.18
+bottom_radius = 0.28
 height = 0.6
+radial_segments = 32
 
 [sub_resource type="Environment" id="Environment_ox50r"]
 background_mode = 1
@@ -44,14 +45,13 @@ material_override = SubResource("StandardMaterial3D_jt3ei")
 mesh = SubResource("CylinderMesh_maojl")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=8488549]
-transform = Transform3D(1, 0, 0, 0, 0.70710677, 0.70710677, 0, -0.70710677, 0.70710677, 0, 16, 16)
+transform = Transform3D(1, 0, 0, 0, 0.515038, 0.85716724, 0, -0.85716724, 0.515038, 0, 20, 12)
 projection = 1
 current = true
-size = 15.0
+size = 19.0
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=2142876115]
 transform = Transform3D(0.8660254, 0.43301272, -0.24999999, 0, 0.49999997, 0.86602545, 0.5, -0.75, 0.43301266, 0, 0, 0)
-light_energy = 0.2
 shadow_enabled = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=749582277]

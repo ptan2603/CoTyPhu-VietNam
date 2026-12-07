@@ -1,8 +1,14 @@
 
 extends Node3D
 
-const BOARD_SIZE: int = 11
-const TILE_SIZE: float = 1.0
+const CORNER_SIZE: float = 2.0
+const TILE_WIDTH: float = 1.1
+const TILE_DEPTH: float = 2.0
+const TILE_HEIGHT: float = 0.12
+
+const INNER_SIZE: float = TILE_WIDTH * 9.0
+const HALF_BOARD: float = INNER_SIZE / 2.0 + CORNER_SIZE
+const EDGE_CENTER: float = HALF_BOARD - CORNER_SIZE / 2.0
 
 var tile_positions: Array[Vector3] = []
 
@@ -13,102 +19,195 @@ func _ready() -> void:
 		return
 
 	generate_board()
+	create_center_area()
+	create_board_decoration()
 
 
 func generate_board() -> void:
-	var half: float = (BOARD_SIZE - 1) / 2.0
+	tile_positions.clear()
 
-	# Canh trai: duoi len tren
-	for z in range(BOARD_SIZE - 1, -1, -1):
-		create_tile(-half, z - half)
+	for tile_id in range(40):
+		var data: Dictionary = BoardDataManager.get_tile(tile_id)
 
-	# Canh tren: trai sang phai
-	for x in range(1, BOARD_SIZE):
-		create_tile(x - half, -half)
+		var tile_position: Vector3 = get_tile_position(tile_id)
+		var tile_rotation: float = get_tile_rotation(tile_id)
 
-	# Canh phai: tren xuong duoi
-	for z in range(1, BOARD_SIZE):
-		create_tile(half, z - half)
+		create_tile(
+			tile_id,
+			data,
+			tile_position,
+			tile_rotation
+		)
+		
 
-	# Canh duoi: phai sang trai
-	for x in range(BOARD_SIZE - 2, 0, -1):
-		create_tile(x - half, half)
-
-	print("Total tiles: ", tile_positions.size())
+	print("Day 03 - Total tiles: ", tile_positions.size())
 
 
-func create_tile(x: float, z: float) -> void:
-	var tile_id: int = tile_positions.size()
+func get_tile_position(tile_id: int) -> Vector3:
+	var offset: float = 0.0
 
-	var data: Dictionary = \
-		BoardDataManager.get_tile(tile_id)
+	match tile_id:
+		0:
+			return Vector3(-EDGE_CENTER, 0, EDGE_CENTER)
+
+		10:
+			return Vector3(-EDGE_CENTER, 0, -EDGE_CENTER)
+
+		20:
+			return Vector3(EDGE_CENTER, 0, -EDGE_CENTER)
+
+		30:
+			return Vector3(EDGE_CENTER, 0, EDGE_CENTER)
+
+	if tile_id < 10:
+		offset = INNER_SIZE / 2.0 - (tile_id - 0.5) * TILE_WIDTH
+
+		return Vector3(-EDGE_CENTER, 0, offset)
+
+	elif tile_id < 20:
+		offset = -INNER_SIZE / 2.0 + (tile_id - 10.5) * TILE_WIDTH
+
+		return Vector3(offset, 0, -EDGE_CENTER)
+
+	elif tile_id < 30:
+		offset = -INNER_SIZE / 2.0 + (tile_id - 20.5) * TILE_WIDTH
+
+		return Vector3(EDGE_CENTER, 0, offset)
+
+	else:
+		offset = INNER_SIZE / 2.0 - (tile_id - 30.5) * TILE_WIDTH
+
+		return Vector3(offset, 0, EDGE_CENTER)
+
+
+func get_tile_rotation(tile_id: int) -> float:
+	if tile_id % 10 == 0:
+		return 0.0
+
+	# Cạnh trái
+	if tile_id < 10:
+		return -90.0
+
+	# Cạnh trên
+	elif tile_id < 20:
+		return 180.0
+
+	# Cạnh phải
+	elif tile_id < 30:
+		return 90.0
+
+	# Cạnh dưới
+	return 0.0
+
+
+func create_tile(
+	tile_id: int,
+	data: Dictionary,
+	tile_position: Vector3,
+	tile_rotation: float
+) -> void:
+
+	var is_corner: bool = tile_id % 10 == 0
 
 	var tile := MeshInstance3D.new()
 	tile.name = "Tile_%02d" % tile_id
 
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.94, 0.12, 0.94)
+
+	if is_corner:
+		mesh.size = Vector3(
+			CORNER_SIZE - 0.03,
+			TILE_HEIGHT,
+			CORNER_SIZE - 0.03
+		)
+	else:
+		mesh.size = Vector3(
+			TILE_WIDTH - 0.03,
+			TILE_HEIGHT,
+			TILE_DEPTH - 0.03
+		)
+
 	tile.mesh = mesh
 
-	tile.position = Vector3(
-		x * TILE_SIZE,
-		0.06,
-		z * TILE_SIZE
-	)
+	tile.position = tile_position
+	tile.position.y = TILE_HEIGHT / 2.0
 
-	var material := StandardMaterial3D.new()
+	tile.rotation_degrees.y = tile_rotation
 
-	material.shading_mode = \
-		BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	if tile_id % 10 == 0:
-		material.albedo_color = Color("#E5B86B")
+	if is_corner:
+		tile.material_override = make_material(
+			Color("#E9D3A1")
+		)
 	else:
-		material.albedo_color = Color("#F5F0E6")
-
-	tile.material_override = material
+		tile.material_override = make_material(
+			Color("#FAF5E8")
+		)
 
 	add_child(tile)
 
 	tile_positions.append(
-		Vector3(tile.position.x, 0.12, tile.position.z)
+		Vector3(
+			tile_position.x,
+			TILE_HEIGHT,
+			tile_position.z
+		)
 	)
 
-	create_color_strip(tile, data)
-	create_tile_label(tile, data)
+	if not is_corner:
+		create_color_strip(tile, data)
+
+	create_tile_label(tile, data, is_corner)
+	create_tile_icon(tile, data)
+
+
+func make_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+
+	material.albedo_color = color
+
+	material.shading_mode = \
+		BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	return material
 
 
 func create_color_strip(
 	tile: MeshInstance3D,
 	data: Dictionary
 ) -> void:
+
 	var strip := MeshInstance3D.new()
 	strip.name = "ColorStrip"
 
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.90, 0.02, 0.20)
-	strip.mesh = mesh
 
-	strip.position = Vector3(0, 0.07, -0.34)
-
-	var material := StandardMaterial3D.new()
-
-	material.albedo_color = Color(
-		data.get("color", "#FFFFFF")
+	mesh.size = Vector3(
+		TILE_WIDTH - 0.05,
+		0.02,
+		0.35
 	)
 
-	material.shading_mode = \
-		BaseMaterial3D.SHADING_MODE_UNSHADED
+	strip.mesh = mesh
 
-	strip.material_override = material
+	strip.position = Vector3(
+		0,
+		TILE_HEIGHT / 2.0 + 0.01,
+		-0.80
+	)
+
+	strip.material_override = make_material(
+		Color(data.get("color", "#FFFFFF"))
+	)
 
 	tile.add_child(strip)
 
 
 func create_tile_label(
 	tile: MeshInstance3D,
-	data: Dictionary
+	data: Dictionary,
+	is_corner: bool
 ) -> void:
+
 	var label := Label3D.new()
 	label.name = "TileLabel"
 
@@ -117,15 +216,26 @@ func create_tile_label(
 	)
 
 	var price: int = int(data.get("price", 0))
+	var amount: int = int(data.get("amount", 0))
 
 	label.text = tile_name
 
 	if price > 0:
 		label.text += "\n$%d" % price
 
+	elif amount > 0:
+		label.text += "\n$%d" % amount
+
 	label.font_size = 48
-	label.pixel_size = 0.003
+	label.pixel_size = 0.0035
 	label.width = 270
+
+	if is_corner:
+		label.font_size = 64
+		label.width = 480
+		label.position = Vector3(0, 0.08, 0)
+	else:
+		label.position = Vector3(0, 0.08, 0.05)
 
 	label.autowrap_mode = \
 		TextServer.AUTOWRAP_WORD_SMART
@@ -134,9 +244,215 @@ func create_tile_label(
 		HORIZONTAL_ALIGNMENT_CENTER
 
 	label.rotation_degrees.x = -90
-	label.position = Vector3(0, 0.075, 0.08)
 
 	label.modulate = Color("#263746")
 	label.outline_size = 0
+	
+	if str(data.get("type", "")) != "property":
+
+		label.position.z = -0.15
 
 	tile.add_child(label)
+
+
+func create_center_area() -> void:
+	var center := MeshInstance3D.new()
+	center.name = "CenterArea"
+
+	var mesh := BoxMesh.new()
+
+	mesh.size = Vector3(
+		INNER_SIZE - 0.04,
+		0.04,
+		INNER_SIZE - 0.04
+	)
+
+	center.mesh = mesh
+	center.position = Vector3(0, 0.02, 0)
+
+	center.material_override = make_material(
+		Color("#D9E8D5")
+	)
+
+	add_child(center)
+	
+	
+	
+func create_tile_icon(
+	tile: MeshInstance3D,
+	data: Dictionary
+) -> void:
+
+	var tile_type: String = str(
+		data.get("type", "")
+	)
+
+	var icon_text: String = ""
+
+	match tile_type:
+		"chance":
+			icon_text = "?"
+
+		"fortune":
+			icon_text = "$"
+
+		"station":
+			icon_text = "BUS"
+
+		"utility":
+			var tile_name: String = str(
+				data.get("name", "")
+			)
+
+			if "điện" in tile_name.to_lower():
+				icon_text = "E"
+			else:
+				icon_text = "W"
+
+		"tax":
+			icon_text = "TAX"
+
+		"start":
+			icon_text = "GO"
+
+		"parking":
+			icon_text = "P"
+
+		"jail", "go_to_jail":
+			icon_text = "!"
+
+		_:
+			return
+
+	var icon := Label3D.new()
+	icon.name = "TileIcon"
+
+	icon.text = icon_text
+	icon.font_size = 64
+	icon.pixel_size = 0.0045
+
+	icon.rotation_degrees.x = -90
+
+	icon.position = Vector3(
+		0,
+		0.085,
+		0.55
+	)
+
+	icon.modulate = Color(
+		data.get("color", "#263746")
+	).darkened(0.25)
+
+	icon.outline_size = 0
+
+	tile.add_child(icon)
+	
+	
+	
+func create_board_title() -> void:
+	var title := Label3D.new()
+
+	title.name = "BoardTitle"
+
+	title.text = "CỜ TỶ PHÚ\nVIỆT NAM"
+
+	title.font_size = 120
+	title.pixel_size = 0.009
+
+	title.horizontal_alignment = \
+		HORIZONTAL_ALIGNMENT_CENTER
+
+	title.modulate = Color("#315C40")
+
+	title.outline_size = 0
+
+	title.rotation_degrees = Vector3(
+		-90,
+		25,
+		0
+	)
+
+	title.position = Vector3(
+		0,
+		0.06,
+		0
+	)
+
+	add_child(title)
+	
+	
+	
+func create_card_deck(
+	deck_name: String,
+	deck_text: String,
+	deck_color: Color,
+	deck_position: Vector3
+) -> void:
+
+	var deck := MeshInstance3D.new()
+	deck.name = deck_name
+
+	var mesh := BoxMesh.new()
+
+	mesh.size = Vector3(
+		2.5,
+		0.12,
+		1.5
+	)
+
+	deck.mesh = mesh
+	deck.position = deck_position
+
+	deck.rotation_degrees.y = 25
+
+	deck.material_override = make_material(
+		deck_color
+	)
+
+	add_child(deck)
+
+	var label := Label3D.new()
+	label.name = "DeckLabel"
+
+	label.text = deck_text
+
+	label.font_size = 72
+	label.pixel_size = 0.004
+
+	label.modulate = Color.WHITE
+
+	label.outline_size = 0
+
+	label.horizontal_alignment = \
+		HORIZONTAL_ALIGNMENT_CENTER
+
+	label.rotation_degrees.x = -90
+
+	label.position = Vector3(
+		0,
+		0.07,
+		0
+	)
+
+	deck.add_child(label)
+	
+	
+	
+	
+	
+func create_board_decoration() -> void:
+	create_board_title()
+
+	create_card_deck(
+		"ChanceDeck",
+		"?\nCƠ HỘI",
+		Color("#C24C76"),
+		Vector3(2.8, 0.10, -2.8)
+	)
+
+	create_card_deck(
+		"FortuneDeck",
+		"$\nKHÍ VẬN",
+		Color("#D4AB45"),
+		Vector3(-2.8, 0.10, 2.8)
+	)
