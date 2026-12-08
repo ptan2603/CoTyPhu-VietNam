@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="CoTyPhu"
-run/main_scene="uid://ch3oy4ht1pa88"
+run/main_scene="uid://cp13qmc64yp2f"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

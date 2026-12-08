@@ -7,6 +7,12 @@ extends Node3D
 
 @onready var turn_manager: TurnManager = $TurnManager
 
+@onready var property_manager: PropertyManager = \
+	$PropertyManager
+
+@onready var property_panel: PropertyPanel = \
+	$UI/PropertyPanel
+
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
 
@@ -98,6 +104,7 @@ func create_turn_interface() -> void:
 	hud.move_child(status_label, 1)
 
 
+
 func roll_dice() -> void:
 	if is_moving:
 		return
@@ -116,11 +123,15 @@ func roll_dice() -> void:
 
 	var dice_1: int = randi_range(1, 6)
 	var dice_2: int = randi_range(1, 6)
+
 	var total: int = dice_1 + dice_2
 
-	dice_label.text = "Xúc xắc: %d + %d = %d" % [
-		dice_1, dice_2, total
-	]
+	dice_label.text = \
+		"Xúc xắc: %d + %d = %d" % [
+			dice_1,
+			dice_2,
+			total
+		]
 
 	var must_go_to_jail: bool = \
 		turn_manager.register_dice(
@@ -128,7 +139,6 @@ func roll_dice() -> void:
 			dice_2
 		)
 
-	# Tung doi 3 lan lien tiep
 	if must_go_to_jail:
 		player_manager.send_player_to_jail(
 			player.player_id
@@ -147,7 +157,6 @@ func roll_dice() -> void:
 
 		return
 
-	# Di chuyen quan co
 	turn_manager.begin_movement()
 
 	await move_player(
@@ -155,23 +164,43 @@ func roll_dice() -> void:
 		total
 	)
 
-	# Xu ly o dat
 	turn_manager.begin_tile_resolution()
 
+	# Cho xu ly mua dat hoac tra tien thue
 	var sent_to_jail: bool = \
-		resolve_current_tile(player)
+		await resolve_current_tile(player)
 
 	update_tile_info()
 
 	is_moving = false
 	player_manager.is_moving = false
 
-	turn_manager.finish_action(sent_to_jail)
+	var force_end: bool = (
+		sent_to_jail
+		or player.is_bankrupt
+	)
 
-	if sent_to_jail:
+	var result_message: String = \
+		turn_manager.status_message
+
+	turn_manager.finish_action(force_end)
+
+	if player.is_bankrupt:
+		turn_manager.set_message(
+			"Người chơi đã phá sản"
+		)
+
+	elif sent_to_jail:
 		turn_manager.set_message(
 			"Bạn đã bị đưa vào tù"
 		)
+
+	elif result_message != "Đang xử lý ô đất...":
+		turn_manager.set_message(
+			result_message + " | " +
+			turn_manager.status_message
+		)
+
 
 
 func move_player(
@@ -226,20 +255,23 @@ func move_player(
 			player.tile_position
 
 
+
 func resolve_current_tile(
 	player: PlayerData
 ) -> bool:
 
-	var tile: Dictionary = \
-		BoardDataManager.get_tile(
-			player.tile_position
-		)
+	var tile_id: int = player.tile_position
 
-	var tile_type: String = str(
-		tile.get("type", "")
-	)
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	var tile_type: String = \
+		str(tile.get("type", ""))
 
 	match tile_type:
+		"property", "station", "utility":
+			await resolve_property(player)
+
 		"go_to_jail":
 			player_manager.send_player_to_jail(
 				player.player_id
@@ -249,9 +281,6 @@ func resolve_current_tile(
 
 		"start":
 			print("[Tile] GO")
-
-		"property", "station", "utility":
-			print("[Tile] Property")
 
 		"tax":
 			print("[Tile] Tax")
@@ -269,6 +298,7 @@ func resolve_current_tile(
 			print("[Tile] Free parking")
 
 	return false
+
 
 
 func update_tile_info() -> void:
@@ -299,8 +329,41 @@ func update_tile_info() -> void:
 
 	match tile_type:
 		"property", "station", "utility":
-			tile_price_label.text = "Giá mua: $%d" % \
-				int(tile.get("price", 0))
+			var owner_id: int = \
+				property_manager.get_owner_id(
+					current_position
+				)
+
+			var price: int = \
+				property_manager.get_price(
+					current_position
+				)
+
+			var rent: int = \
+				property_manager.get_rent(
+					current_position
+				)
+
+			if owner_id == -1:
+				tile_price_label.text = \
+					"Giá mua: $%d\nChưa có chủ" % price
+
+			else:
+				var owner: PlayerData = \
+					player_manager.get_player(
+						owner_id
+					)
+
+				if owner != null:
+					tile_price_label.text = \
+						"Chủ sở hữu: %s\nTiền thuê: $%d" % [
+							owner.player_name,
+							rent
+						]
+
+				else:
+					tile_price_label.text = \
+						"Không tìm thấy chủ sở hữu"
 
 		"tax":
 			tile_price_label.text = "Tiền thuế: $%d" % \
@@ -380,3 +443,106 @@ func _on_message_changed(
 	message: String
 ) -> void:
 	status_label.text = message
+
+
+
+func resolve_property(
+	player: PlayerData
+) -> void:
+
+	var tile_id: int = player.tile_position
+
+	if not property_manager.is_purchasable(tile_id):
+		return
+
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	var owner_id: int = \
+		property_manager.get_owner_id(tile_id)
+
+	# Truong hop 1: Dat chua co chu
+	if owner_id == -1:
+
+		var price: int = \
+			property_manager.get_price(tile_id)
+
+		var rent: int = \
+			property_manager.get_rent(tile_id)
+
+		var can_purchase: bool = \
+			property_manager.can_buy(
+				player.player_id,
+				tile_id
+			)
+
+		turn_manager.set_message(
+			"Chờ quyết định mua đất"
+		)
+
+		property_panel.show_property(
+			tile,
+			player,
+			price,
+			rent,
+			can_purchase
+		)
+
+		var wants_to_buy: bool = \
+			await property_panel.decision_made
+
+		if wants_to_buy:
+			var success: bool = \
+				property_manager.buy_property(
+					player.player_id,
+					tile_id
+				)
+
+			if success:
+				turn_manager.set_message(
+					"Đã mua đất với giá $%d" % price
+				)
+
+			else:
+				turn_manager.set_message(
+					"Không thể mua đất"
+				)
+
+		else:
+			turn_manager.set_message(
+				"Đã bỏ qua mua đất"
+			)
+
+		return
+
+	# Truong hop 2: Dat cua chinh minh
+	if owner_id == player.player_id:
+		turn_manager.set_message(
+			"Bạn đang đứng trên đất của mình"
+		)
+
+		return
+
+	# Truong hop 3: Dat cua nguoi khac
+	var owner: PlayerData = \
+		player_manager.get_player(owner_id)
+
+	if owner == null:
+		return
+
+	var result: Dictionary = \
+		property_manager.pay_rent(
+			player.player_id,
+			tile_id
+		)
+
+	var amount: int = int(
+		result.get("paid", 0)
+	)
+
+	turn_manager.set_message(
+		"Đã trả $%d tiền thuê cho %s" % [
+			amount,
+			owner.player_name
+		]
+	)

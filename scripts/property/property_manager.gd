@@ -1,0 +1,291 @@
+
+class_name PropertyManager
+extends Node
+
+signal ownership_changed(tile_id: int)
+
+@onready var player_manager = $"../PlayerManager"
+@onready var board = $"../Board"
+
+# Key: ID o dat
+# Value: ID nguoi so huu
+var property_owners: Dictionary = {}
+
+# Dau hieu chu so huu tren ban co
+var ownership_markers: Dictionary = {}
+
+
+func is_purchasable(tile_id: int) -> bool:
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	var tile_type: String = \
+		str(tile.get("type", ""))
+
+	return tile_type in [
+		"property",
+		"station",
+		"utility"
+	] and get_price(tile_id) > 0
+
+
+func get_price(tile_id: int) -> int:
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	return int(tile.get("price", 0))
+
+
+func get_rent(tile_id: int) -> int:
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	var rent_value = tile.get("rent", null)
+
+	if rent_value is int or rent_value is float:
+		return maxi(0, int(rent_value))
+
+	# Cong thuc tien thue tam thoi
+	return maxi(
+		1,
+		int(get_price(tile_id) * 0.1)
+	)
+
+
+func get_owner_id(tile_id: int) -> int:
+	return int(
+		property_owners.get(tile_id, -1)
+	)
+
+
+func has_owner(tile_id: int) -> bool:
+	return get_owner_id(tile_id) != -1
+
+
+func can_buy(
+	player_id: int,
+	tile_id: int
+) -> bool:
+
+	if not is_purchasable(tile_id):
+		return false
+
+	if has_owner(tile_id):
+		return false
+
+	var player: PlayerData = \
+		player_manager.get_player(player_id)
+
+	if player == null:
+		return false
+
+	if player.is_bankrupt:
+		return false
+
+	if player.tile_position != tile_id:
+		return false
+
+	return player.can_afford(
+		get_price(tile_id)
+	)
+
+
+func buy_property(
+	player_id: int,
+	tile_id: int
+) -> bool:
+
+	if not can_buy(player_id, tile_id):
+		return false
+
+	var player: PlayerData = \
+		player_manager.get_player(player_id)
+
+	var price: int = get_price(tile_id)
+
+	if not player.remove_money(price):
+		return false
+
+	property_owners[tile_id] = player_id
+
+	player.add_property(tile_id)
+
+	update_ownership_marker(tile_id)
+
+	ownership_changed.emit(tile_id)
+
+	print(
+		"[Property] ",
+		player.player_name,
+		" purchased tile ",
+		tile_id,
+		" for $",
+		price
+	)
+
+	return true
+
+
+func pay_rent(
+	player_id: int,
+	tile_id: int
+) -> Dictionary:
+
+	var result: Dictionary = {
+		"paid": 0,
+		"rent": 0,
+		"owner_id": -1,
+		"bankrupt": false
+	}
+
+	var owner_id: int = get_owner_id(tile_id)
+
+	if owner_id == -1:
+		return result
+
+	if owner_id == player_id:
+		return result
+
+	var player: PlayerData = \
+		player_manager.get_player(player_id)
+
+	var owner: PlayerData = \
+		player_manager.get_player(owner_id)
+
+	if player == null or owner == null:
+		return result
+
+	if player.is_bankrupt or owner.is_bankrupt:
+		return result
+
+	if player.tile_position != tile_id:
+		return result
+
+	var rent: int = get_rent(tile_id)
+
+	var amount: int = mini(
+		maxi(player.money, 0),
+		rent
+	)
+
+	if amount > 0:
+		if not player.remove_money(amount):
+			return result
+
+		owner.add_money(amount)
+
+	result["paid"] = amount
+	result["rent"] = rent
+	result["owner_id"] = owner_id
+
+	# Pha san tam thoi neu khong du tien
+	if amount < rent:
+		player.is_bankrupt = true
+
+		release_player_properties(player_id)
+
+		player.data_changed.emit()
+
+		result["bankrupt"] = true
+
+	print(
+		"[Property] ",
+		player.player_name,
+		" paid $",
+		amount,
+		" to ",
+		owner.player_name
+	)
+
+	return result
+
+
+func release_player_properties(
+	player_id: int
+) -> void:
+
+	var player: PlayerData = \
+		player_manager.get_player(player_id)
+
+	if player == null:
+		return
+
+	for tile_id in property_owners.keys():
+		if get_owner_id(tile_id) != player_id:
+			continue
+
+		property_owners.erase(tile_id)
+
+		player.remove_property(tile_id)
+
+		update_ownership_marker(tile_id)
+
+		ownership_changed.emit(tile_id)
+
+
+func update_ownership_marker(
+	tile_id: int
+) -> void:
+
+	if ownership_markers.has(tile_id):
+		var old_marker = ownership_markers[tile_id]
+
+		if is_instance_valid(old_marker):
+			old_marker.queue_free()
+
+		ownership_markers.erase(tile_id)
+
+	var owner_id: int = get_owner_id(tile_id)
+
+	if owner_id == -1:
+		return
+
+	var owner: PlayerData = \
+		player_manager.get_player(owner_id)
+
+	if owner == null:
+		return
+
+	if tile_id < 0:
+		return
+
+	if tile_id >= board.tile_positions.size():
+		return
+
+	var marker := MeshInstance3D.new()
+
+	marker.name = "OwnerMarker_%d" % tile_id
+
+	var mesh := BoxMesh.new()
+
+	mesh.size = Vector3(0.80, 0.08, 0.16)
+
+	marker.mesh = mesh
+
+	var material := StandardMaterial3D.new()
+
+	material.albedo_color = owner.player_color
+
+	material.shading_mode = \
+		BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	marker.material_override = material
+
+	board.add_child(marker)
+
+	var tile_rotation: float = \
+		board.get_tile_rotation(tile_id)
+
+	var offset := Vector3(0, 0.05, 0.80)
+
+	offset = offset.rotated(
+		Vector3.UP,
+		deg_to_rad(tile_rotation)
+	)
+
+	marker.position = \
+		board.tile_positions[tile_id] + offset
+
+	marker.rotation_degrees.y = tile_rotation
+
+	ownership_markers[tile_id] = marker

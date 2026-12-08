@@ -6,8 +6,10 @@
 [ext_resource type="Script" uid="uid://cfx8yrr8u7kli" path="res://scripts/ui/tile_info_panel.gd" id="4_6q06x"]
 [ext_resource type="Script" uid="uid://dverg3pbjg3gv" path="res://scripts/board/board_interaction.gd" id="4_l3cfh"]
 [ext_resource type="Script" uid="uid://ba1tg5avkdbw5" path="res://scripts/ui/players_panel.gd" id="5_hujxm"]
+[ext_resource type="Script" uid="uid://bysrxks2kvqt" path="res://scripts/ui/property_panel.gd" id="6_a8run"]
 [ext_resource type="Script" uid="uid://cx132vbp82ahc" path="res://scripts/player/player_manager.gd" id="6_ow5a4"]
 [ext_resource type="Script" uid="uid://c47jqiokpp2uh" path="res://scripts/core/turn_manager.gd" id="8_yyfjg"]
+[ext_resource type="Script" uid="uid://dvp2dcjn4ed71" path="res://scripts/property/property_manager.gd" id="9_b1x3f"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abfyu"]
 shading_mode = 0
@@ -163,6 +165,13 @@ offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("5_hujxm")
 
+[node name="PropertyPanel" type="Control" parent="UI" unique_id=1146327560]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("6_a8run")
+
 [node name="BoardInteraction" type="Node" parent="." unique_id=875836067]
 script = ExtResource("4_l3cfh")
 
@@ -171,3 +180,6 @@ script = ExtResource("6_ow5a4")
 
 [node name="TurnManager" type="Node" parent="." unique_id=1029578108]
 script = ExtResource("8_yyfjg")
+
+[node name="PropertyManager" type="Node" parent="." unique_id=717478094]
+script = ExtResource("9_b1x3f")
