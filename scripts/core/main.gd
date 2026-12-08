@@ -30,6 +30,8 @@ extends Node3D
 	
 @onready var jail_panel: JailPanel = $UI/JailPanel
 
+@onready var upgrade_panel: UpgradePanel = $UI/UpgradePanel
+
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
 
@@ -94,6 +96,7 @@ func _ready() -> void:
 	)
 
 	turn_manager.start_game()
+
 
 	print("[Main] Day 06 initialized")
 
@@ -563,6 +566,12 @@ func update_tile_info() -> void:
 							building_manager.get_level_text(
 								current_position
 							)
+						if building_manager.owns_full_group(
+							owner_id,
+							current_position
+						):
+							tile_price_label.text += \
+								"\nBonus nhóm màu: x2 tiền thuê"
 
 
 				else:
@@ -736,12 +745,23 @@ func resolve_property(
 		return
 
 	# Truong hop 2: Dat cua chinh minh
+	
 	if owner_id == player.player_id:
-		turn_manager.set_message(
-			"Bạn đang đứng trên đất của mình"
+
+		var tile_type: String = str(
+			tile.get("type", "")
 		)
 
+		if tile_type == "property":
+			await resolve_property_upgrade(player)
+
+		else:
+			turn_manager.set_message(
+				"Bạn đang đứng trên tài sản của mình"
+			)
+
 		return
+
 
 	# Truong hop 3: Dat cua nguoi khac
 	var owner: PlayerData = \
@@ -786,26 +806,35 @@ func create_build_interface() -> void:
 	)
 
 	hud.add_child(build_button)
+	build_button.hide()
 
+
+#func _on_build_button_pressed() -> void:
+	#if not building_manager.is_build_phase():
+		#return
+#
+	#building_panel.open_panel()
+#
+	#update_build_button()
 
 func _on_build_button_pressed() -> void:
-	if not building_manager.is_build_phase():
-		return
-
-	building_panel.open_panel()
-
-	update_build_button()
-
-
+	return
+	
+#func update_build_button() -> void:
+	#if not is_instance_valid(build_button):
+		#return
+#
+	#build_button.disabled = (
+		#not building_manager.is_build_phase()
+		#or building_panel.visible
+	#)
+	
 func update_build_button() -> void:
 	if not is_instance_valid(build_button):
 		return
 
-	build_button.disabled = (
-		not building_manager.is_build_phase()
-		or building_panel.visible
-	)
-
+	build_button.disabled = true
+	build_button.hide()
 
 func _on_building_changed(
 	_tile_id: int
@@ -1153,3 +1182,101 @@ func _on_jail_card_pressed() -> void:
 
 	update_tile_info()
 	update_turn_interface()
+
+
+func resolve_property_upgrade(
+	player: PlayerData
+) -> void:
+
+	var tile_id: int = player.tile_position
+
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	if str(tile.get("type", "")) != "property":
+		return
+
+	if property_manager.get_owner_id(tile_id) != \
+		player.player_id:
+		return
+
+	var level: int = \
+		building_manager.get_level(tile_id)
+
+	# Da co khach san
+	if level >= 5:
+		turn_manager.set_message(
+			"Bất động sản đã đạt cấp tối đa"
+		)
+
+		return
+
+	var cost: int = \
+		building_manager.get_build_cost(tile_id)
+
+	var current_rent: int = \
+		property_manager.get_rent(tile_id)
+
+	var next_rent: int = \
+		property_manager.get_rent_at_level(
+			tile_id,
+			level + 1
+		)
+
+	var has_color_bonus: bool = \
+		building_manager.owns_full_group(
+			player.player_id,
+			tile_id
+		)
+
+	var build_error: String = \
+		building_manager.get_build_error(
+			player.player_id,
+			tile_id
+		)
+
+	turn_manager.set_message(
+		"Chờ quyết định nâng cấp bất động sản"
+	)
+
+	upgrade_panel.show_upgrade(
+		tile,
+		player,
+		level,
+		cost,
+		current_rent,
+		next_rent,
+		has_color_bonus,
+		build_error
+	)
+
+	# Cho nguoi choi lua chon
+	var wants_upgrade: bool = \
+		await upgrade_panel.decision_made
+
+	if not wants_upgrade:
+		turn_manager.set_message(
+			"Đã bỏ qua nâng cấp bất động sản"
+		)
+
+		return
+
+	var success: bool = building_manager.build(
+		player.player_id,
+		tile_id
+	)
+
+	if success:
+		turn_manager.set_message(
+			"Đã nâng cấp %s thành %s" % [
+				str(tile.get("name", "")),
+				building_manager.get_level_text(tile_id)
+			]
+		)
+
+	else:
+		turn_manager.set_message(
+			"Không thể nâng cấp bất động sản"
+		)
+
+	update_tile_info()

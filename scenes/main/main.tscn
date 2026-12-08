@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://c47jqiokpp2uh" path="res://scripts/core/turn_manager.gd" id="8_yyfjg"]
 [ext_resource type="Script" uid="uid://dvp2dcjn4ed71" path="res://scripts/property/property_manager.gd" id="9_b1x3f"]
 [ext_resource type="Script" uid="uid://bpobeoaumprw0" path="res://scripts/ui/jail_panel.gd" id="9_hxu8e"]
+[ext_resource type="Script" uid="uid://c2smy5qiory0u" path="res://scripts/ui/upgrade_panel.gd" id="10_nvumn"]
 [ext_resource type="Script" uid="uid://bnb1rj33tfwow" path="res://scripts/property/building_manager.gd" id="11_ouso4"]
 [ext_resource type="Script" uid="uid://b4xrgl8hl7qhw" path="res://scripts/cards/card_manager.gd" id="13_th5th"]
 [ext_resource type="Script" uid="uid://cft0b57v1of24" path="res://scripts/board/special_tile_manager.gd" id="14_7smn1"]
@@ -198,6 +199,13 @@ anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("9_hxu8e")
+
+[node name="UpgradePanel" type="Control" parent="UI" unique_id=1177445912]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("10_nvumn")
 
 [node name="BoardInteraction" type="Node" parent="." unique_id=875836067]
 script = ExtResource("4_l3cfh")

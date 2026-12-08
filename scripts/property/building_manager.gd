@@ -118,13 +118,11 @@ func is_build_phase() -> bool:
 	)
 
 
+
 func get_build_error(
 	player_id: int,
 	tile_id: int
 ) -> String:
-
-	if not is_build_phase():
-		return "Chưa thể xây dựng lúc này"
 
 	if player_manager.active_player_index != player_id:
 		return "Chưa đến lượt của bạn"
@@ -138,6 +136,18 @@ func get_build_error(
 	if player.is_bankrupt:
 		return "Người chơi đã phá sản"
 
+	if player.is_in_jail:
+		return "Người chơi đang ở tù"
+
+	# Chi nang cap trong giai doan xu ly o dich
+	if turn_manager.current_state != \
+		TurnManager.TurnState.RESOLVING_TILE:
+		return "Chưa đến thời điểm nâng cấp"
+
+	# Phai dung dung tai o dat
+	if player.tile_position != tile_id:
+		return "Bạn chưa đứng tại ô đất này"
+
 	var tile: Dictionary = \
 		BoardDataManager.get_tile(tile_id)
 
@@ -147,34 +157,21 @@ func get_build_error(
 	if property_manager.get_owner_id(tile_id) != player_id:
 		return "Bạn không sở hữu ô đất này"
 
-	if not owns_full_group(player_id, tile_id):
-		return "Chưa sở hữu đủ nhóm màu"
-
 	var level: int = get_level(tile_id)
 
 	if level >= 5:
-		return "Đã có khách sạn"
-
-	var group: String = \
-		str(tile.get("group", ""))
-
-	var group_tiles: Array[int] = \
-		get_group_tiles(group)
-
-	# Xay dung dong deu
-	for id in group_tiles:
-		if get_level(id) < level:
-			return "Cần nâng cấp các ô cùng nhóm trước"
+		return "Đã đạt cấp tối đa"
 
 	var cost: int = get_build_cost(tile_id)
 
 	if cost <= 0:
-		return "Chưa có dữ liệu giá xây dựng"
+		return "Chưa có dữ liệu giá nâng cấp"
 
 	if not player.can_afford(cost):
-		return "Không đủ tiền xây dựng"
+		return "Không đủ tiền nâng cấp"
 
 	return ""
+
 
 
 func can_build(
