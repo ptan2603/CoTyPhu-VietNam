@@ -77,6 +77,10 @@ func _ready() -> void:
 		_on_building_changed
 	)
 
+	property_manager.mortgage_changed.connect(
+		_on_mortgage_changed
+)
+
 	building_panel.panel_closed.connect(
 		_on_building_panel_closed
 	)
@@ -97,6 +101,31 @@ func _ready() -> void:
 
 	turn_manager.start_game()
 
+# TEST DAY 11.1
+
+	var test_player: PlayerData = \
+		player_manager.get_active_player()
+
+	for tile_id in [1, 3, 5]:
+
+		test_player.set_tile_position(tile_id)
+
+		property_manager.buy_property(
+			test_player.player_id,
+			tile_id
+		)
+
+	# Tao tam 2 nha de kiem thu ban
+	building_manager.building_levels[1] = 5
+
+	building_manager.update_building_model(1)
+
+	test_player.set_tile_position(0)
+
+	player_manager.refresh_token_positions()
+
+	update_tile_info()
+	update_turn_interface()
 
 	print("[Main] Day 06 initialized")
 
@@ -559,6 +588,12 @@ func update_tile_info() -> void:
 							owner.player_name,
 							rent
 						]
+						
+					if property_manager.is_mortgaged(
+						current_position
+					):
+						tile_price_label.text += \
+							"\nĐANG THẾ CHẤP"
 
 					if tile_type == "property":
 						tile_price_label.text += \
@@ -566,7 +601,7 @@ func update_tile_info() -> void:
 							building_manager.get_level_text(
 								current_position
 							)
-						if building_manager.owns_full_group(
+						if property_manager.has_color_bonus(
 							owner_id,
 							current_position
 						):
@@ -769,7 +804,13 @@ func resolve_property(
 
 	if owner == null:
 		return
-
+	
+	if property_manager.is_mortgaged(tile_id):
+		turn_manager.set_message(
+			"Tài sản đang thế chấp - Không thu tiền thuê"
+		)
+		return
+		
 	var result: Dictionary = \
 		property_manager.pay_rent(
 			player.player_id,
@@ -795,7 +836,7 @@ func create_build_interface() -> void:
 
 	build_button.name = "BuildButton"
 
-	build_button.text = "Xây dựng"
+	build_button.text = "Quản lý tài sản"
 
 	build_button.custom_minimum_size.y = 40
 
@@ -806,35 +847,58 @@ func create_build_interface() -> void:
 	)
 
 	hud.add_child(build_button)
-	build_button.hide()
 
-
-#func _on_build_button_pressed() -> void:
-	#if not building_manager.is_build_phase():
-		#return
-#
-	#building_panel.open_panel()
-#
-	#update_build_button()
 
 func _on_build_button_pressed() -> void:
-	return
-	
-#func update_build_button() -> void:
-	#if not is_instance_valid(build_button):
-		#return
-#
-	#build_button.disabled = (
-		#not building_manager.is_build_phase()
-		#or building_panel.visible
-	#)
+
+	if is_moving:
+		return
+
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		return
+
+	if player.is_in_jail and jail_panel.visible:
+		return
+
+	if not property_manager.can_manage_assets(
+		player.player_id
+	):
+		return
+
+	building_panel.open_panel()
+
+	update_turn_interface()
+
 	
 func update_build_button() -> void:
+
 	if not is_instance_valid(build_button):
 		return
 
-	build_button.disabled = true
-	build_button.hide()
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	build_button.show()
+
+	if player == null:
+		build_button.disabled = true
+		return
+
+	build_button.disabled = (
+		not property_manager.can_manage_assets(
+			player.player_id
+		)
+		or building_panel.visible
+		or is_moving
+		or player.owned_properties.is_empty()
+		or (
+			player.is_in_jail
+			and turn_manager.can_roll()
+		)
+	)
 
 func _on_building_changed(
 	_tile_id: int
@@ -1224,10 +1288,10 @@ func resolve_property_upgrade(
 		)
 
 	var has_color_bonus: bool = \
-		building_manager.owns_full_group(
+		property_manager.has_color_bonus(
 			player.player_id,
 			tile_id
-		)
+	)
 
 	var build_error: String = \
 		building_manager.get_build_error(
@@ -1280,3 +1344,12 @@ func resolve_property_upgrade(
 		)
 
 	update_tile_info()
+
+
+func _on_mortgage_changed(
+	_tile_id: int
+) -> void:
+
+	update_tile_info()
+
+	update_turn_interface()

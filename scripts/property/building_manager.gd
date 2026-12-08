@@ -156,7 +156,10 @@ func get_build_error(
 
 	if property_manager.get_owner_id(tile_id) != player_id:
 		return "Bạn không sở hữu ô đất này"
-
+		
+	if property_manager.is_mortgaged(tile_id):
+		return "Cần giải chấp trước khi nâng cấp"
+	
 	var level: int = get_level(tile_id)
 
 	if level >= 5:
@@ -381,3 +384,105 @@ func create_box(
 	parent.add_child(instance)
 
 	instance.position = box_position
+
+func get_sell_price(tile_id: int) -> int:
+	var level: int = get_level(tile_id)
+
+	if level <= 0:
+		return 0
+
+	var tile: Dictionary = \
+		BoardDataManager.get_tile(tile_id)
+
+	if str(tile.get("type", "")) != "property":
+		return 0
+
+	var original_cost: int = 0
+
+	if level == 5:
+		original_cost = int(
+			tile.get("hotel_price", 0)
+		)
+	else:
+		original_cost = int(
+			tile.get("house_price", 0)
+		)
+
+	return floori(original_cost * 0.5)
+
+
+func get_sell_error(
+	player_id: int,
+	tile_id: int
+) -> String:
+
+	if not property_manager.can_manage_assets(player_id):
+		return "Chưa thể quản lý tài sản"
+
+	if property_manager.get_owner_id(tile_id) != player_id:
+		return "Bạn không sở hữu ô đất này"
+
+	if property_manager.is_mortgaged(tile_id):
+		return "Đất đang thế chấp"
+
+	if get_level(tile_id) <= 0:
+		return "Không có công trình để bán"
+
+	if get_sell_price(tile_id) <= 0:
+		return "Không có dữ liệu giá bán"
+
+	return ""
+	
+func can_sell(
+	player_id: int,
+	tile_id: int
+) -> bool:
+
+	return get_sell_error(
+		player_id,
+		tile_id
+	).is_empty()
+
+func sell_building(
+	player_id: int,
+	tile_id: int
+) -> bool:
+
+	if not can_sell(player_id, tile_id):
+		return false
+
+	var player: PlayerData = \
+		player_manager.get_player(player_id)
+
+	if player == null:
+		return false
+
+	var sell_price: int = \
+		get_sell_price(tile_id)
+
+	var new_level: int = \
+		get_level(tile_id) - 1
+
+	if new_level == 0:
+		building_levels.erase(tile_id)
+	else:
+		building_levels[tile_id] = new_level
+
+	update_building_model(tile_id)
+
+	player.add_money(sell_price)
+
+	building_changed.emit(tile_id)
+
+	print(
+		"[Building] ",
+		player.player_name,
+		" sold building on tile ",
+		tile_id,
+		" | New level: ",
+		new_level,
+		" | Received: $",
+		sell_price
+	)
+
+	return true
