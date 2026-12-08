@@ -28,6 +28,8 @@ extends Node3D
 @onready var card_panel: CardPanel = \
 	$UI/CardPanel
 	
+@onready var jail_panel: JailPanel = $UI/JailPanel
+
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
 
@@ -49,8 +51,8 @@ var turn_label: Label
 var status_label: Label
 
 var build_button: Button
-var jail_pay_button: Button
-var jail_card_button: Button
+#var jail_pay_button: Button
+#var jail_card_button: Button
 
 func _ready() -> void:
 	dice_label.text = "Xúc xắc: 0"
@@ -92,7 +94,7 @@ func _ready() -> void:
 	)
 
 	turn_manager.start_game()
-	
+
 	print("[Main] Day 06 initialized")
 
 
@@ -626,20 +628,34 @@ func _on_turn_state_changed(
 
 
 
+
 func _on_turn_changed() -> void:
 	dice_label.text = "Xúc xắc: 0"
 
 	var player: PlayerData = \
 		player_manager.get_active_player()
 
-	if player != null and player.is_in_jail:
+	if player == null:
+		return
+
+	print(
+		"[Turn] Player: ", player.player_name,
+		" | Jail: ", player.is_in_jail,
+		" | Jail turns: ", player.jail_turns,
+		" | Free cards: ", player.jail_free_cards
+	)
+
+	if player.is_in_jail:
 		turn_manager.set_message(
-			"Đang ở tù - Đã thử %d/3 lượt" % \
+			"Bạn đang ở tù - Đã thử %d/3 lượt" %
 			player.jail_turns
 		)
 
 	update_tile_info()
 	update_turn_interface()
+
+	update_jail_interface.call_deferred()
+
 
 
 
@@ -1007,52 +1023,32 @@ func resolve_card_tile(
 
 
 func create_jail_interface() -> void:
-	var hud = $UI/HUD/VBoxContainer
+	jail_panel.roll_requested.connect(roll_dice)
 
-	jail_pay_button = Button.new()
-
-	jail_pay_button.name = "JailPayButton"
-	jail_pay_button.text = "Trả $50 để ra tù"
-	jail_pay_button.custom_minimum_size.y = 40
-
-	jail_pay_button.pressed.connect(
+	jail_panel.pay_requested.connect(
 		_on_jail_pay_pressed
 	)
 
-	hud.add_child(jail_pay_button)
-
-	jail_pay_button.hide()
-
-	jail_card_button = Button.new()
-
-	jail_card_button.name = "JailCardButton"
-	jail_card_button.text = "Sử dụng thẻ miễn tù"
-	jail_card_button.custom_minimum_size.y = 40
-
-	jail_card_button.pressed.connect(
+	jail_panel.card_requested.connect(
 		_on_jail_card_pressed
 	)
 
-	hud.add_child(jail_card_button)
+	jail_panel.hide()
 
-	jail_card_button.hide()
 
 
 func update_jail_interface() -> void:
-	if not is_instance_valid(jail_pay_button):
-		return
-
-	if not is_instance_valid(jail_card_button):
+	if not is_instance_valid(jail_panel):
 		return
 
 	var player: PlayerData = \
 		player_manager.get_active_player()
 
 	if player == null:
-		jail_pay_button.hide()
-		jail_card_button.hide()
+		jail_panel.hide()
 		return
 
+	# Kiem tra dieu kien hien thi
 	var can_choose: bool = (
 		player.is_in_jail
 		and not player.is_bankrupt
@@ -1061,27 +1057,35 @@ func update_jail_interface() -> void:
 		and not building_panel.visible
 	)
 
-	jail_pay_button.visible = can_choose
-	jail_card_button.visible = can_choose
-
-	jail_pay_button.disabled = (
-		not can_choose
-		or not player.can_afford(50)
+	print(
+		"[Jail UI] Player: ", player.player_name,
+		" | In jail: ", player.is_in_jail,
+		" | Can roll: ", turn_manager.can_roll(),
+		" | Moving: ", is_moving,
+		" | Building: ", building_panel.visible,
+		" | Show panel: ", can_choose
 	)
 
-	jail_card_button.disabled = (
-		not can_choose
-		or player.jail_free_cards <= 0
-	)
+	if can_choose:
+		jail_panel.show_jail(player)
 
-	jail_card_button.text = \
-		"Sử dụng thẻ miễn tù (%d)" % \
-		player.jail_free_cards
-
-	if player.is_in_jail:
 		roll_button.text = "Tung xúc xắc ra tù"
+
+		# Chi cho phep thao tac qua JailPanel
+		roll_button.disabled = true
+
 	else:
+		jail_panel.hide()
+
 		roll_button.text = "Tung xúc xắc"
+
+		roll_button.disabled = (
+			not turn_manager.can_roll()
+			or is_moving
+			or building_panel.visible
+		)
+
+
 
 
 
@@ -1098,15 +1102,25 @@ func _on_jail_pay_pressed() -> void:
 	if player == null:
 		return
 
+	if not player.is_in_jail:
+		return
+
 	if special_tile_manager.pay_jail_fine(
 		player.player_id
 	):
 		turn_manager.set_message(
-			"Đã trả $50 để ra tù"
+			"Đã trả $50 để ra tù. Hãy tung xúc xắc."
 		)
 
-		update_tile_info()
-		update_turn_interface()
+	else:
+		turn_manager.set_message(
+			"Không thể thanh toán tiền ra tù"
+		)
+
+	update_tile_info()
+	update_turn_interface()
+
+
 
 
 func _on_jail_card_pressed() -> void:
@@ -1122,12 +1136,20 @@ func _on_jail_card_pressed() -> void:
 	if player == null:
 		return
 
+	if not player.is_in_jail:
+		return
+
 	if special_tile_manager.use_jail_card(
 		player.player_id
 	):
 		turn_manager.set_message(
-			"Đã sử dụng thẻ miễn tù"
+			"Đã sử dụng thẻ miễn tù. Hãy tung xúc xắc."
 		)
 
-		update_tile_info()
-		update_turn_interface()
+	else:
+		turn_manager.set_message(
+			"Không thể sử dụng thẻ miễn tù"
+		)
+
+	update_tile_info()
+	update_turn_interface()

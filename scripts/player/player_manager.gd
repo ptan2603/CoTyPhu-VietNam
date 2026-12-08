@@ -279,11 +279,14 @@ func send_player_to_jail(player_index: int) -> void:
 	player.set_tile_position(10)
 
 	refresh_token_positions()
+	
+	player.data_changed.emit()
 
 	print(
-		"[PlayerManager] ",
+		"[Jail] ",
 		player.player_name,
-		" sent to jail"
+		" | is_in_jail = ",
+		player.is_in_jail
 	)
 	
 
