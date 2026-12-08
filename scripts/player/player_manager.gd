@@ -285,3 +285,25 @@ func send_player_to_jail(player_index: int) -> void:
 		player.player_name,
 		" sent to jail"
 	)
+	
+
+func release_player_from_jail(
+	player_id: int
+) -> void:
+
+	var player: PlayerData = \
+		get_player(player_id)
+
+	if player == null:
+		return
+
+	player.is_in_jail = false
+	player.jail_turns = 0
+
+	player.data_changed.emit()
+
+	print(
+		"[Jail] ",
+		player.player_name,
+		" released from jail"
+	)

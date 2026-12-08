@@ -1,0 +1,122 @@
+
+{
+  "deck_name": "Cơ Hội",
+  "version": 1,
+  "cards": [
+	{
+	  "id": 0,
+	  "title": "Trở về điểm xuất phát",
+	  "description": "Tiến đến ô Bắt đầu và nhận $200.",
+	  "action": "move_to",
+	  "target": 0,
+	  "collect_go": true
+	},
+	{
+	  "id": 1,
+	  "title": "Đầu tư thành công",
+	  "description": "Nhận $150 từ ngân hàng.",
+	  "action": "receive_money",
+	  "amount": 150
+	},
+	{
+	  "id": 2,
+	  "title": "Vi phạm giao thông",
+	  "description": "Nộp phạt $15.",
+	  "action": "pay_money",
+	  "amount": 15
+	},
+	{
+	  "id": 3,
+	  "title": "Tham quan Nguyễn Huệ",
+	  "description": "Tiến đến ô Nguyễn Huệ.",
+	  "action": "move_to",
+	  "target": 39,
+	  "collect_go": true
+	},
+	{
+	  "id": 4,
+	  "title": "Đi tù",
+	  "description": "Đi thẳng vào tù. Không nhận tiền qua ô Bắt đầu.",
+	  "action": "go_to_jail"
+	},
+	{
+	  "id": 5,
+	  "title": "Thẻ miễn tù",
+	  "description": "Nhận một thẻ miễn tù.",
+	  "action": "get_out_of_jail"
+	},
+	{
+	  "id": 6,
+	  "title": "Lùi lại",
+	  "description": "Lùi lại 3 ô.",
+	  "action": "move_relative",
+	  "steps": -3
+	},
+	{
+	  "id": 7,
+	  "title": "Sửa chữa bất động sản",
+	  "description": "Trả $25 cho mỗi nhà và $100 cho mỗi khách sạn.",
+	  "action": "repair",
+	  "house_fee": 25,
+	  "hotel_fee": 100
+	},
+	{
+	  "id": 8,
+	  "title": "Thưởng kinh doanh",
+	  "description": "Nhận $100.",
+	  "action": "receive_money",
+	  "amount": 100
+	},
+	{
+	  "id": 9,
+	  "title": "Chi phí quảng cáo",
+	  "description": "Thanh toán $50.",
+	  "action": "pay_money",
+	  "amount": 50
+	},
+	{
+	  "id": 10,
+	  "title": "Chuyến xe Miền Đông",
+	  "description": "Tiến đến Bến xe Miền Đông.",
+	  "action": "move_to",
+	  "target": 15,
+	  "collect_go": true
+	},
+	{
+	  "id": 11,
+	  "title": "Ghé đường Hoàng Văn Thụ",
+	  "description": "Tiến đến ô Hoàng Văn Thụ.",
+	  "action": "move_to",
+	  "target": 11,
+	  "collect_go": true
+	},
+	{
+	  "id": 12,
+	  "title": "Nhận cổ tức",
+	  "description": "Nhận $50.",
+	  "action": "receive_money",
+	  "amount": 50
+	},
+	{
+	  "id": 13,
+	  "title": "Chi phí vận chuyển",
+	  "description": "Thanh toán $30.",
+	  "action": "pay_money",
+	  "amount": 30
+	},
+	{
+	  "id": 14,
+	  "title": "Hợp đồng mới",
+	  "description": "Nhận $200.",
+	  "action": "receive_money",
+	  "amount": 200
+	},
+	{
+	  "id": 15,
+	  "title": "Phí bảo trì",
+	  "description": "Thanh toán $75.",
+	  "action": "pay_money",
+	  "amount": 75
+	}
+  ]
+}

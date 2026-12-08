@@ -1,0 +1,119 @@
+
+{
+  "deck_name": "Khí Vận",
+  "version": 1,
+  "cards": [
+	{
+	  "id": 0,
+	  "title": "Ngân hàng chuyển nhầm",
+	  "description": "Nhận $200.",
+	  "action": "receive_money",
+	  "amount": 200
+	},
+	{
+	  "id": 1,
+	  "title": "Chi phí khám bệnh",
+	  "description": "Thanh toán $50.",
+	  "action": "pay_money",
+	  "amount": 50
+	},
+	{
+	  "id": 2,
+	  "title": "Nhận tiền bảo hiểm",
+	  "description": "Nhận $100.",
+	  "action": "receive_money",
+	  "amount": 100
+	},
+	{
+	  "id": 3,
+	  "title": "Đi tù",
+	  "description": "Đi thẳng vào tù.",
+	  "action": "go_to_jail"
+	},
+	{
+	  "id": 4,
+	  "title": "Thẻ miễn tù",
+	  "description": "Nhận một thẻ miễn tù.",
+	  "action": "get_out_of_jail"
+	},
+	{
+	  "id": 5,
+	  "title": "Hoàn thuế",
+	  "description": "Nhận $20.",
+	  "action": "receive_money",
+	  "amount": 20
+	},
+	{
+	  "id": 6,
+	  "title": "Chi phí bệnh viện",
+	  "description": "Thanh toán $100.",
+	  "action": "pay_money",
+	  "amount": 100
+	},
+	{
+	  "id": 7,
+	  "title": "Nhận tiền thừa kế",
+	  "description": "Nhận $100.",
+	  "action": "receive_money",
+	  "amount": 100
+	},
+	{
+	  "id": 8,
+	  "title": "Học phí",
+	  "description": "Thanh toán $50.",
+	  "action": "pay_money",
+	  "amount": 50
+	},
+	{
+	  "id": 9,
+	  "title": "Trúng giải thưởng",
+	  "description": "Nhận $25.",
+	  "action": "receive_money",
+	  "amount": 25
+	},
+	{
+	  "id": 10,
+	  "title": "Sửa chữa nhà cửa",
+	  "description": "Trả $40 cho mỗi nhà và $115 cho mỗi khách sạn.",
+	  "action": "repair",
+	  "house_fee": 40,
+	  "hotel_fee": 115
+	},
+	{
+	  "id": 11,
+	  "title": "Nhận tiền tiết kiệm",
+	  "description": "Nhận $100.",
+	  "action": "receive_money",
+	  "amount": 100
+	},
+	{
+	  "id": 12,
+	  "title": "Về điểm xuất phát",
+	  "description": "Tiến đến ô Bắt đầu và nhận $200.",
+	  "action": "move_to",
+	  "target": 0,
+	  "collect_go": true
+	},
+	{
+	  "id": 13,
+	  "title": "Thưởng cuối năm",
+	  "description": "Nhận $50.",
+	  "action": "receive_money",
+	  "amount": 50
+	},
+	{
+	  "id": 14,
+	  "title": "Đóng góp cộng đồng",
+	  "description": "Thanh toán $25.",
+	  "action": "pay_money",
+	  "amount": 25
+	},
+	{
+	  "id": 15,
+	  "title": "Quà sinh nhật",
+	  "description": "Nhận $10 từ ngân hàng.",
+	  "action": "receive_money",
+	  "amount": 10
+	}
+  ]
+}

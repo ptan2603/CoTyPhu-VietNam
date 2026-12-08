@@ -18,6 +18,15 @@ extends Node3D
 
 @onready var building_panel: BuildingPanel = \
 	$UI/BuildingPanel
+
+@onready var card_manager: CardManager = \
+	$CardManager
+
+@onready var special_tile_manager: SpecialTileManager = \
+	$SpecialTileManager
+
+@onready var card_panel: CardPanel = \
+	$UI/CardPanel
 	
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
@@ -40,6 +49,8 @@ var turn_label: Label
 var status_label: Label
 
 var build_button: Button
+var jail_pay_button: Button
+var jail_card_button: Button
 
 func _ready() -> void:
 	dice_label.text = "Xúc xắc: 0"
@@ -55,8 +66,8 @@ func _ready() -> void:
 		return
 
 	create_turn_interface()
-	
 	create_build_interface()
+	create_jail_interface()
 
 	building_manager.building_changed.connect(
 		_on_building_changed
@@ -122,10 +133,11 @@ func create_turn_interface() -> void:
 
 
 
+
 func roll_dice() -> void:
 	if building_panel.visible:
 		return
-	
+
 	if is_moving:
 		return
 
@@ -133,6 +145,9 @@ func roll_dice() -> void:
 		player_manager.get_active_player()
 
 	if player == null:
+		return
+
+	if player.is_bankrupt:
 		return
 
 	if not turn_manager.begin_roll():
@@ -153,11 +168,90 @@ func roll_dice() -> void:
 			total
 		]
 
-	var must_go_to_jail: bool = \
-		turn_manager.register_dice(
-			dice_1,
-			dice_2
+	var released_from_jail: bool = false
+
+	# ====================================
+	# XU LY KHI NGUOI CHOI DANG O TU
+	# ====================================
+
+	if player.is_in_jail:
+
+		var jail_result: Dictionary = \
+			special_tile_manager.register_jail_roll(
+				player.player_id,
+				dice_1,
+				dice_2
+			)
+
+		var jail_type: String = str(
+			jail_result.get("type", "")
 		)
+
+		match jail_type:
+
+			"stay_in_jail":
+				is_moving = false
+				player_manager.is_moving = false
+
+				turn_manager.finish_action(true)
+
+				turn_manager.set_message(
+					"Chưa tung được đôi. Ở tù %d/3 lượt" % \
+					player.jail_turns
+				)
+
+				update_tile_info()
+				update_turn_interface()
+
+				return
+
+			"released":
+				released_from_jail = true
+
+			"forced_payment":
+				var fine: int = int(
+					jail_result.get("amount", 50)
+				)
+
+				var paid: bool = pay_bank(
+					player,
+					fine,
+					"Tiền phạt ra tù"
+				)
+
+				if not paid:
+					is_moving = false
+					player_manager.is_moving = false
+
+					turn_manager.finish_action(true)
+
+					turn_manager.set_message(
+						"Không đủ tiền ra tù. Đã phá sản"
+					)
+
+					update_tile_info()
+					update_turn_interface()
+
+					return
+
+				player_manager.release_player_from_jail(
+					player.player_id
+				)
+
+				released_from_jail = true
+
+	# ====================================
+	# XU LY XUC XAC DOI
+	# ====================================
+
+	var must_go_to_jail: bool = false
+
+	if not released_from_jail:
+		must_go_to_jail = \
+			turn_manager.register_dice(
+				dice_1,
+				dice_2
+			)
 
 	if must_go_to_jail:
 		player_manager.send_player_to_jail(
@@ -175,7 +269,13 @@ func roll_dice() -> void:
 			"Tung đôi 3 lần! Đi vào tù"
 		)
 
+		update_turn_interface()
+
 		return
+
+	# ====================================
+	# DI CHUYEN QUAN CO
+	# ====================================
 
 	turn_manager.begin_movement()
 
@@ -184,9 +284,12 @@ func roll_dice() -> void:
 		total
 	)
 
+	# ====================================
+	# XU LY O DICH
+	# ====================================
+
 	turn_manager.begin_tile_resolution()
 
-	# Cho xu ly mua dat hoac tra tien thue
 	var sent_to_jail: bool = \
 		await resolve_current_tile(player)
 
@@ -195,9 +298,14 @@ func roll_dice() -> void:
 	is_moving = false
 	player_manager.is_moving = false
 
+	# ====================================
+	# HOAN TAT HANH DONG
+	# ====================================
+
 	var force_end: bool = (
 		sent_to_jail
 		or player.is_bankrupt
+		or released_from_jail
 	)
 
 	var result_message: String = \
@@ -221,11 +329,16 @@ func roll_dice() -> void:
 			turn_manager.status_message
 		)
 
+	update_turn_interface()
+
+
+
 
 
 func move_player(
 	player_index: int,
-	steps: int
+	steps: int,
+	collect_go: bool = true
 ) -> void:
 
 	var player: PlayerData = \
@@ -240,12 +353,18 @@ func move_player(
 	if not is_instance_valid(token):
 		return
 
-	for i in range(steps):
+	var direction: int = 1
+
+	if steps < 0:
+		direction = -1
+
+	for i in range(absi(steps)):
 		var old_position: int = player.tile_position
 
-		var new_position: int = (
-			old_position + 1
-		) % board.tile_positions.size()
+		var new_position: int = posmod(
+			old_position + direction,
+			board.tile_positions.size()
+		)
 
 		var target: Vector3 = \
 			board.tile_positions[new_position]
@@ -263,11 +382,12 @@ func move_player(
 
 		player.set_tile_position(new_position)
 
-		# Di qua hoac den o xuat phat
-		if old_position == 39 and new_position == 0:
-			player_manager.reward_pass_go(
-				player_index
-			)
+		# Chi nhan tien GO khi di tien
+		if collect_go and direction == 1:
+			if old_position == 39 and new_position == 0:
+				player_manager.reward_pass_go(
+					player_index
+				)
 
 		player_manager.refresh_token_positions()
 
@@ -276,9 +396,28 @@ func move_player(
 
 
 
+
+
 func resolve_current_tile(
-	player: PlayerData
+	player: PlayerData,
+	depth: int = 0
 ) -> bool:
+
+	if player == null:
+		return false
+
+	if player.is_bankrupt:
+		return false
+
+	# Gioi han chuoi xu ly the de tranh lap vo han
+	if depth >= 16:
+		push_warning("Card resolution limit reached")
+
+		turn_manager.set_message(
+			"Đã đạt giới hạn xử lý thẻ liên tiếp"
+		)
+
+		return false
 
 	var tile_id: int = player.tile_position
 
@@ -288,7 +427,15 @@ func resolve_current_tile(
 	var tile_type: String = \
 		str(tile.get("type", ""))
 
+	print(
+		"[Tile] ID: ",
+		tile_id,
+		" - Type: ",
+		tile_type
+	)
+
 	match tile_type:
+
 		"property", "station", "utility":
 			await resolve_property(player)
 
@@ -297,27 +444,53 @@ func resolve_current_tile(
 				player.player_id
 			)
 
+			turn_manager.set_message(
+				"Bạn đã bị đưa vào tù"
+			)
+
 			return true
 
 		"start":
-			print("[Tile] GO")
+			turn_manager.set_message(
+				"Đã đến ô Bắt đầu"
+			)
 
 		"tax":
-			print("[Tile] Tax")
+			var amount: int = \
+				special_tile_manager.get_tax(tile_id)
+
+			pay_bank(
+				player,
+				amount,
+				str(tile.get("name", "Thuế"))
+			)
 
 		"chance":
-			print("[Tile] Chance")
+			return await resolve_card_tile(
+				player,
+				"chance",
+				depth
+			)
 
 		"fortune":
-			print("[Tile] Fortune")
+			return await resolve_card_tile(
+				player,
+				"fortune",
+				depth
+			)
 
 		"jail":
-			print("[Tile] Visiting jail")
+			turn_manager.set_message(
+				"Đang thăm tù"
+			)
 
 		"parking":
-			print("[Tile] Free parking")
+			turn_manager.set_message(
+				"Nghỉ tại bãi đậu xe miễn phí"
+			)
 
 	return false
+
 
 
 
@@ -443,6 +616,7 @@ func update_turn_interface() -> void:
 	roll_button.disabled = \
 		not turn_manager.can_roll()
 	update_build_button()
+	update_jail_interface()
 
 
 func _on_turn_state_changed(
@@ -451,22 +625,22 @@ func _on_turn_state_changed(
 	update_turn_interface()
 
 
+
 func _on_turn_changed() -> void:
 	dice_label.text = "Xúc xắc: 0"
 
 	var player: PlayerData = \
 		player_manager.get_active_player()
 
-	# Tam thoi cho ra tu khi den luot tiep theo
-	# Luat o tu day du se duoc trien khai sau
 	if player != null and player.is_in_jail:
-		player.is_in_jail = false
-		player.jail_turns = 0
-
-		player.data_changed.emit()
+		turn_manager.set_message(
+			"Đang ở tù - Đã thử %d/3 lượt" % \
+			player.jail_turns
+		)
 
 	update_tile_info()
 	update_turn_interface()
+
 
 
 func _on_message_changed(
@@ -626,3 +800,334 @@ func _on_building_changed(
 
 func _on_building_panel_closed() -> void:
 	update_turn_interface()
+
+
+func pay_bank(
+	player: PlayerData,
+	amount: int,
+	reason: String
+) -> bool:
+
+	if player == null:
+		return false
+
+	if player.is_bankrupt:
+		return false
+
+	if amount <= 0:
+		turn_manager.set_message(
+			"%s: Không mất tiền" % reason
+		)
+
+		return true
+
+	# Du tien thanh toan
+	if player.can_afford(amount):
+		player.remove_money(amount)
+
+		turn_manager.set_message(
+			"%s: Đã thanh toán $%d" % [
+				reason,
+				amount
+			]
+		)
+
+		print(
+			"[Bank] ",
+			player.player_name,
+			" paid $",
+			amount
+		)
+
+		return true
+
+	# Khong du tien thanh toan
+	var remaining_money: int = maxi(
+		0,
+		player.money
+	)
+
+	if remaining_money > 0:
+		player.remove_money(remaining_money)
+
+	player.is_bankrupt = true
+
+	property_manager.release_player_properties(
+		player.player_id
+	)
+
+	player.data_changed.emit()
+
+	turn_manager.set_message(
+		"%s: Không đủ tiền, người chơi phá sản" % reason
+	)
+
+	print(
+		"[Bank] ",
+		player.player_name,
+		" is bankrupt"
+	)
+
+	return false
+
+
+func resolve_card_tile(
+	player: PlayerData,
+	deck_type: String,
+	depth: int = 0
+) -> bool:
+
+	var card: Dictionary = \
+		card_manager.draw_card(deck_type)
+
+	if card.is_empty():
+		turn_manager.set_message(
+			"Không thể rút thẻ"
+		)
+
+		return false
+
+	var deck_name: String = "Cơ Hội"
+
+	if deck_type == "fortune":
+		deck_name = "Khí Vận"
+
+	turn_manager.set_message(
+		"Đang rút thẻ %s" % deck_name
+	)
+
+	# Hien thi the
+	card_panel.show_card(
+		deck_type,
+		card
+	)
+
+	# Cho nguoi choi nhan Xac nhan
+	await card_panel.card_confirmed
+
+	# Xu ly hieu ung cua the
+	var result: Dictionary = \
+		special_tile_manager.resolve_card(
+			player.player_id,
+			card
+		)
+
+	var result_type: String = str(
+		result.get("type", "none")
+	)
+
+	match result_type:
+
+		"none":
+			turn_manager.set_message(
+				str(
+					result.get(
+						"message",
+						"Đã xử lý thẻ"
+					)
+				)
+			)
+
+		"payment":
+			var amount: int = int(
+				result.get("amount", 0)
+			)
+
+			pay_bank(
+				player,
+				amount,
+				str(card.get("title", deck_name))
+			)
+
+		"jail":
+			turn_manager.set_message(
+				"Rút thẻ đi tù"
+			)
+
+			return true
+
+		"move_to":
+			var target: int = posmod(
+				int(result.get("target", 0)),
+				40
+			)
+
+			var steps: int = posmod(
+				target - player.tile_position,
+				40
+			)
+
+			var collect_go: bool = bool(
+				result.get("collect_go", true)
+			)
+
+			turn_manager.set_message(
+				"Di chuyển đến ô %d" % target
+			)
+
+			await move_player(
+				player.player_id,
+				steps,
+				collect_go
+			)
+
+			update_tile_info()
+
+			return await resolve_current_tile(
+				player,
+				depth + 1
+			)
+
+		"move_relative":
+			var steps: int = int(
+				result.get("steps", 0)
+			)
+
+			turn_manager.set_message(
+				"Di chuyển %d ô" % steps
+			)
+
+			await move_player(
+				player.player_id,
+				steps,
+				steps > 0
+			)
+
+			update_tile_info()
+
+			return await resolve_current_tile(
+				player,
+				depth + 1
+			)
+
+	update_tile_info()
+
+	return false
+
+
+
+func create_jail_interface() -> void:
+	var hud = $UI/HUD/VBoxContainer
+
+	jail_pay_button = Button.new()
+
+	jail_pay_button.name = "JailPayButton"
+	jail_pay_button.text = "Trả $50 để ra tù"
+	jail_pay_button.custom_minimum_size.y = 40
+
+	jail_pay_button.pressed.connect(
+		_on_jail_pay_pressed
+	)
+
+	hud.add_child(jail_pay_button)
+
+	jail_pay_button.hide()
+
+	jail_card_button = Button.new()
+
+	jail_card_button.name = "JailCardButton"
+	jail_card_button.text = "Sử dụng thẻ miễn tù"
+	jail_card_button.custom_minimum_size.y = 40
+
+	jail_card_button.pressed.connect(
+		_on_jail_card_pressed
+	)
+
+	hud.add_child(jail_card_button)
+
+	jail_card_button.hide()
+
+
+func update_jail_interface() -> void:
+	if not is_instance_valid(jail_pay_button):
+		return
+
+	if not is_instance_valid(jail_card_button):
+		return
+
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		jail_pay_button.hide()
+		jail_card_button.hide()
+		return
+
+	var can_choose: bool = (
+		player.is_in_jail
+		and not player.is_bankrupt
+		and turn_manager.can_roll()
+		and not is_moving
+		and not building_panel.visible
+	)
+
+	jail_pay_button.visible = can_choose
+	jail_card_button.visible = can_choose
+
+	jail_pay_button.disabled = (
+		not can_choose
+		or not player.can_afford(50)
+	)
+
+	jail_card_button.disabled = (
+		not can_choose
+		or player.jail_free_cards <= 0
+	)
+
+	jail_card_button.text = \
+		"Sử dụng thẻ miễn tù (%d)" % \
+		player.jail_free_cards
+
+	if player.is_in_jail:
+		roll_button.text = "Tung xúc xắc ra tù"
+	else:
+		roll_button.text = "Tung xúc xắc"
+
+
+
+func _on_jail_pay_pressed() -> void:
+	if is_moving or building_panel.visible:
+		return
+
+	if not turn_manager.can_roll():
+		return
+
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		return
+
+	if special_tile_manager.pay_jail_fine(
+		player.player_id
+	):
+		turn_manager.set_message(
+			"Đã trả $50 để ra tù"
+		)
+
+		update_tile_info()
+		update_turn_interface()
+
+
+func _on_jail_card_pressed() -> void:
+	if is_moving or building_panel.visible:
+		return
+
+	if not turn_manager.can_roll():
+		return
+
+	var player: PlayerData = \
+		player_manager.get_active_player()
+
+	if player == null:
+		return
+
+	if special_tile_manager.use_jail_card(
+		player.player_id
+	):
+		turn_manager.set_message(
+			"Đã sử dụng thẻ miễn tù"
+		)
+
+		update_tile_info()
+		update_turn_interface()

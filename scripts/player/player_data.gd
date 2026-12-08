@@ -15,6 +15,7 @@ var owned_properties: Array[int] = []
 
 var is_in_jail: bool = false
 var jail_turns: int = 0
+var jail_free_cards: int = 0
 
 var is_bankrupt: bool = false
 
@@ -96,5 +97,21 @@ func to_dictionary() -> Dictionary:
 		"owned_properties": owned_properties.duplicate(),
 		"is_in_jail": is_in_jail,
 		"jail_turns": jail_turns,
+		"jail_free_cards": jail_free_cards,
 		"is_bankrupt": is_bankrupt
 	}
+
+
+func add_jail_free_card() -> void:
+	jail_free_cards += 1
+	data_changed.emit()
+
+
+func use_jail_free_card() -> bool:
+	if jail_free_cards <= 0:
+		return false
+
+	jail_free_cards -= 1
+	data_changed.emit()
+
+	return true
