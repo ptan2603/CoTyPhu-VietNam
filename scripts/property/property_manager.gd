@@ -7,6 +7,8 @@ signal ownership_changed(tile_id: int)
 @onready var player_manager = $"../PlayerManager"
 @onready var board = $"../Board"
 
+@onready var building_manager = $"../BuildingManager"
+
 # Key: ID o dat
 # Value: ID nguoi so huu
 var property_owners: Dictionary = {}
@@ -36,20 +38,73 @@ func get_price(tile_id: int) -> int:
 	return int(tile.get("price", 0))
 
 
+
 func get_rent(tile_id: int) -> int:
 	var tile: Dictionary = \
 		BoardDataManager.get_tile(tile_id)
 
+	var tile_type: String = \
+		str(tile.get("type", ""))
+
 	var rent_value = tile.get("rent", null)
 
-	if rent_value is int or rent_value is float:
-		return maxi(0, int(rent_value))
+	var base_rent: int = 0
 
-	# Cong thuc tien thue tam thoi
-	return maxi(
-		1,
-		int(get_price(tile_id) * 0.1)
+	if rent_value is int or rent_value is float:
+		base_rent = maxi(0, int(rent_value))
+	else:
+		base_rent = maxi(
+			1,
+			int(get_price(tile_id) * 0.1)
+		)
+
+	# Ben xe va dien nuoc van dung tien thue co dinh
+	if tile_type != "property":
+		return base_rent
+
+	if not is_instance_valid(building_manager):
+		return base_rent
+
+	var owner_id: int = get_owner_id(tile_id)
+
+	if owner_id == -1:
+		return base_rent
+
+	var level: int = \
+		building_manager.get_level(tile_id)
+
+	# Dat trong nhung so huu du nhom
+	if level == 0:
+		if building_manager.owns_full_group(
+			owner_id,
+			tile_id
+		):
+			return base_rent * 2
+
+		return base_rent
+
+	# Tien thue theo cap do xay dung
+	var rent_levels = tile.get(
+		"rent_levels",
+		[]
 	)
+
+	if rent_levels is Array:
+		if level < rent_levels.size():
+			return maxi(
+				0,
+				int(rent_levels[level])
+			)
+
+	# Cong thuc du phong
+	var multipliers: Array[int] = [
+		1, 5, 15, 45, 80, 125
+	]
+
+	return base_rent * multipliers[
+		clampi(level, 0, 5)
+	]
+
 
 
 func get_owner_id(tile_id: int) -> int:

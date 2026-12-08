@@ -13,6 +13,12 @@ extends Node3D
 @onready var property_panel: PropertyPanel = \
 	$UI/PropertyPanel
 
+@onready var building_manager: BuildingManager = \
+	$BuildingManager
+
+@onready var building_panel: BuildingPanel = \
+	$UI/BuildingPanel
+	
 @onready var dice_label: Label = \
 	$UI/HUD/VBoxContainer/DiceLabel
 
@@ -33,6 +39,7 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 
+var build_button: Button
 
 func _ready() -> void:
 	dice_label.text = "Xúc xắc: 0"
@@ -48,6 +55,16 @@ func _ready() -> void:
 		return
 
 	create_turn_interface()
+	
+	create_build_interface()
+
+	building_manager.building_changed.connect(
+		_on_building_changed
+	)
+
+	building_panel.panel_closed.connect(
+		_on_building_panel_closed
+	)
 
 	roll_button.pressed.connect(roll_dice)
 
@@ -64,7 +81,7 @@ func _ready() -> void:
 	)
 
 	turn_manager.start_game()
-
+	
 	print("[Main] Day 06 initialized")
 
 
@@ -106,6 +123,9 @@ func create_turn_interface() -> void:
 
 
 func roll_dice() -> void:
+	if building_panel.visible:
+		return
+	
 	if is_moving:
 		return
 
@@ -354,12 +374,21 @@ func update_tile_info() -> void:
 						owner_id
 					)
 
+				
 				if owner != null:
 					tile_price_label.text = \
 						"Chủ sở hữu: %s\nTiền thuê: $%d" % [
 							owner.player_name,
 							rent
 						]
+
+					if tile_type == "property":
+						tile_price_label.text += \
+							"\n%s" % \
+							building_manager.get_level_text(
+								current_position
+							)
+
 
 				else:
 					tile_price_label.text = \
@@ -413,6 +442,7 @@ func update_turn_interface() -> void:
 
 	roll_button.disabled = \
 		not turn_manager.can_roll()
+	update_build_button()
 
 
 func _on_turn_state_changed(
@@ -546,3 +576,53 @@ func resolve_property(
 			owner.player_name
 		]
 	)
+
+
+func create_build_interface() -> void:
+	var hud = $UI/HUD/VBoxContainer
+
+	build_button = Button.new()
+
+	build_button.name = "BuildButton"
+
+	build_button.text = "Xây dựng"
+
+	build_button.custom_minimum_size.y = 40
+
+	build_button.disabled = true
+
+	build_button.pressed.connect(
+		_on_build_button_pressed
+	)
+
+	hud.add_child(build_button)
+
+
+func _on_build_button_pressed() -> void:
+	if not building_manager.is_build_phase():
+		return
+
+	building_panel.open_panel()
+
+	update_build_button()
+
+
+func update_build_button() -> void:
+	if not is_instance_valid(build_button):
+		return
+
+	build_button.disabled = (
+		not building_manager.is_build_phase()
+		or building_panel.visible
+	)
+
+
+func _on_building_changed(
+	_tile_id: int
+) -> void:
+
+	update_tile_info()
+
+
+func _on_building_panel_closed() -> void:
+	update_turn_interface()

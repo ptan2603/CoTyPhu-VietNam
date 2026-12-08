@@ -41,7 +41,7 @@ func setup_layout() -> void:
 	# Vi tri va kich thuoc bang nguoi choi
 	offset_left = 20.0
 	offset_right = 320.0
-	offset_top = 300.0
+	offset_top = 440.0
 	offset_bottom = -20.0
 
 	mouse_filter = Control.MOUSE_FILTER_STOP
