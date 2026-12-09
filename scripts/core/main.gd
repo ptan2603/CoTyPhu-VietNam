@@ -100,37 +100,34 @@ func _ready() -> void:
 	property_target_panel.name = "PropertyTargetPanel"
 	$UI.add_child(property_target_panel)
 	turn_manager.start_game()
-	
-# TEST DAY 13.2 - START
+
+# TEST DAY 13.3 - START
 
 	var p1: PlayerData = player_manager.get_player(0)
 
-	# Mua tai san dau tien
+	# Mua tai san dau tien voi 2 nha
 	p1.set_tile_position(1)
 	property_manager.buy_property(0, 1, 2)
 
-	# Mua tai san thu hai
+	# Mua tai san thu hai voi 3 nha
 	p1.set_tile_position(3)
 	property_manager.buy_property(0, 3, 3)
 
-	# Hai nguoi dang o tu
-	player_manager.send_player_to_jail(1)
-	player_manager.send_player_to_jail(2)
-
-	# Nguoi choi 1 co Lam phat
-	property_effects.grant_inflation(0)
-
-	p1.money = 20
-	p1.data_changed.emit()
-
-	p1.set_tile_position(7)
+	# Chuan bi di vao o Le hoi
+	p1.set_tile_position(17)
+	
+	property_effects.apply_card(
+		0,
+		"festival",
+		1
+	)
 
 	player_manager.refresh_token_positions()
 	update_tile_info()
 	update_turn_interface()
 
-# TEST DAY 13.2 - END
-	
+# TEST DAY 13.3 - END
+
 	#update_tile_info()
 	#update_turn_interface()
 
@@ -201,7 +198,8 @@ func roll_dice() -> void:
 	#var dice_2: int = randi_range(1, 6)
 	var dice_1: int = 1
 	var dice_2: int = 2
-	
+
+
 	var total: int = dice_1 + dice_2
 
 	dice_label.text = \
@@ -529,14 +527,28 @@ func resolve_current_tile(
 			else:
 				turn_manager.set_message("Thăm tù miễn phí")
 
-		"parking":
-			turn_manager.set_message(
-				"Nghỉ tại bãi đậu xe miễn phí"
-			)
+		"festival":
+			await resolve_festival_square(player)
 
 	return false
 
 
+
+
+func resolve_festival_square(player: PlayerData) -> void:
+	var ids: Array[int] = property_effects.targets(player.player_id, "festival")
+	if ids.is_empty():
+		var active_tile: int = property_effects.festival_tile
+		if active_tile >= 0 and property_manager.get_owner_id(active_tile) == player.player_id:
+			turn_manager.set_message("Giữ nguyên lễ hội hiện tại")
+		else:
+			turn_manager.set_message("Không có tài sản phù hợp để tổ chức lễ hội")
+		return
+
+	property_target_panel.open_targets("Quảng trường Lễ hội", ids, property_manager, player_manager)
+	var chosen: int = await property_target_panel.target_selected
+	turn_manager.set_message(property_effects.apply_card(player.player_id, "festival", chosen))
+	update_tile_info()
 
 
 func update_tile_info() -> void:
@@ -638,9 +650,8 @@ func update_tile_info() -> void:
 			else:
 				tile_price_label.text = "Phí thăm tù: $%d (chưa tính Lạm phát)" % special_tile_manager.get_jail_visit_fee(player.player_id)
 
-		"parking":
-			tile_price_label.text = \
-				"Bãi đậu xe miễn phí"
+		"festival":
+			tile_price_label.text = "Tổ chức lễ hội miễn phí - Tiền thuê x3"
 
 		"go_to_jail":
 			tile_price_label.text = "Đi đến nhà tù"
@@ -840,16 +851,6 @@ func resolve_card_tile(
 	var card: Dictionary = \
 		card_manager.draw_card(deck_type)
 		
-	# TEST CARD - START
-
-	card = {
-		"title": "Lạm phát",
-		"description": "Khoản phí tiếp theo bị nhân đôi.",
-		"action": "inflation"
-	}
-
-	# TEST CARD - END
-	
 	if card.is_empty():
 		turn_manager.set_message(
 			"Không thể rút thẻ"

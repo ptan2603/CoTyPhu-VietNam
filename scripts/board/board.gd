@@ -221,7 +221,7 @@ func create_tile_label(
 	var price: int = int(data.get("price", 0))
 	var amount: int = int(data.get("amount", 0))
 
-	label.text = tile_name
+	label.text = "Lễ hội" if str(data.get("type", "")) == "festival" else tile_name
 
 	if price > 0:
 		label.text += "\n$%d" % price
@@ -318,8 +318,8 @@ func create_tile_icon(
 		"start":
 			icon_text = "GO"
 
-		"parking":
-			icon_text = "P"
+		"festival":
+			icon_text = "LH"
 
 		"jail", "go_to_jail":
 			icon_text = "!"

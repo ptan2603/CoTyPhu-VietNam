@@ -106,8 +106,8 @@ func get_type_name(tile_type: String) -> String:
 		"jail":
 			return "Nhà tù"
 
-		"parking":
-			return "Bãi đậu xe"
+		"festival":
+			return "Quảng trường Lễ hội"
 
 		"go_to_jail":
 			return "Đi tù"
@@ -145,8 +145,8 @@ func get_default_description(
 		"jail":
 			return "Khu vực nhà tù."
 
-		"parking":
-			return "Khu vực bãi đậu xe."
+		"festival":
+			return "Tổ chức lễ hội miễn phí trên tài sản của bạn. Tiền thuê x3."
 
 		"go_to_jail":
 			return "Ô đưa người chơi vào tù."
