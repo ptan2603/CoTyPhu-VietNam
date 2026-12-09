@@ -11,6 +11,8 @@ var player_color: Color = Color.WHITE
 var money: int = 1500
 var tile_position: int = 0
 
+var property_purchase_count: int = 0
+
 var owned_properties: Array[int] = []
 
 var is_in_jail: bool = false
@@ -94,6 +96,7 @@ func to_dictionary() -> Dictionary:
 		"player_color": player_color.to_html(),
 		"money": money,
 		"tile_position": tile_position,
+		"property_purchase_count": property_purchase_count,
 		"owned_properties": owned_properties.duplicate(),
 		"is_in_jail": is_in_jail,
 		"jail_turns": jail_turns,

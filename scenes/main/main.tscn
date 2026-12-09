@@ -212,7 +212,6 @@ script = ExtResource("4_l3cfh")
 
 [node name="PlayerManager" type="Node" parent="." unique_id=455392827]
 script = ExtResource("6_ow5a4")
-starting_money = 500
 
 [node name="TurnManager" type="Node" parent="." unique_id=1029578108]
 script = ExtResource("8_yyfjg")

@@ -59,7 +59,7 @@ func show_tile(tile_id: int) -> void:
 	)
 
 	if price > 0:
-		tile_price_label.text = "Giá mua: $%d" % price
+		tile_price_label.text = "Giá mua từ: $%d" % (price + int(data.get("house_price", 0)) if tile_type == "property" else price)
 		tile_price_label.show()
 
 	elif amount != 0:

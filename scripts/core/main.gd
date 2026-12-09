@@ -99,8 +99,8 @@ func _ready() -> void:
 	property_target_panel = PropertyTargetPanel.new()
 	property_target_panel.name = "PropertyTargetPanel"
 	$UI.add_child(property_target_panel)
-	
 	turn_manager.start_game()
+	
 	
 	update_tile_info()
 	update_turn_interface()
@@ -170,7 +170,7 @@ func roll_dice() -> void:
 
 	var dice_1: int = randi_range(1, 6)
 	var dice_2: int = randi_range(1, 6)
-
+	
 	var total: int = dice_1 + dice_2
 
 	dice_label.text = \
@@ -551,7 +551,7 @@ func update_tile_info() -> void:
 
 			if owner_id == -1:
 				tile_price_label.text = \
-					"Giá mua: $%d\nChưa có chủ" % price
+					"Giá mua từ: $%d\nChưa có chủ" % property_manager.get_purchase_price(current_position, 1 if tile_type == "property" else 0)
 
 			else:
 				var owner: PlayerData = \
@@ -697,58 +697,18 @@ func resolve_property(
 	var owner_id: int = \
 		property_manager.get_owner_id(tile_id)
 
-	# Truong hop 1: Dat chua co chu
 	if owner_id == -1:
-
-		var price: int = \
-			property_manager.get_price(tile_id)
-
-		var rent: int = \
-			property_manager.get_rent(tile_id)
-
-		var can_purchase: bool = \
-			property_manager.can_buy(
-				player.player_id,
-				tile_id
-			)
-
-		turn_manager.set_message(
-			"Chờ quyết định mua đất"
-		)
-
-		property_panel.show_property(
-			tile,
-			player,
-			price,
-			rent,
-			can_purchase
-		)
-
-		var wants_to_buy: bool = \
-			await property_panel.decision_made
-
-		if wants_to_buy:
-			var success: bool = \
-				property_manager.buy_property(
-					player.player_id,
-					tile_id
-				)
-
-			if success:
-				turn_manager.set_message(
-					"Đã mua đất với giá $%d" % price
-				)
-
+		turn_manager.set_message("Chờ quyết định mua bất động sản")
+		property_panel.show_property(tile, player, property_manager)
+		var level: int = await property_panel.decision_made
+		if level >= 0:
+			var price: int = property_manager.get_purchase_price(tile_id, level)
+			if property_manager.buy_property(player.player_id, tile_id, level):
+				turn_manager.set_message("Đã mua tài sản với giá $%d" % price)
 			else:
-				turn_manager.set_message(
-					"Không thể mua đất"
-				)
-
+				turn_manager.set_message("Không thể mua tài sản")
 		else:
-			turn_manager.set_message(
-				"Đã bỏ qua mua đất"
-			)
-
+			turn_manager.set_message("Đã bỏ qua mua tài sản")
 		return
 
 	# Truong hop 2: Dat cua chinh minh
@@ -781,7 +741,9 @@ func resolve_property(
 	if rent_due == 0:
 		turn_manager.set_message("Ô đang cúp điện: miễn tiền thuê")
 		return
-	await settle_debt(player, rent_due, "Tiền thuê", owner)
+	var discounted: int = property_effects.consume_coupon(player.player_id, rent_due)
+	var reason: String = "Tiền thuê (giảm 50%)" if discounted != rent_due else "Tiền thuê"
+	await settle_debt(player, discounted, reason, owner)
 
 
 
@@ -823,6 +785,7 @@ func settle_debt(player: PlayerData, amount: int, reason: String, creditor: Play
 	if paid < amount:
 		player.is_bankrupt = true
 		player.jail_free_cards = 0
+		property_effects.rent_coupons.erase(player.player_id)
 		player.data_changed.emit()
 		turn_manager.set_message("%s: Đã trả $%d/%d, hết tài sản và phá sản" % [reason, paid, amount])
 		return false
@@ -838,7 +801,17 @@ func resolve_card_tile(
 
 	var card: Dictionary = \
 		card_manager.draw_card(deck_type)
+	
+	# TEST CARD - START
 
+	#card = {
+		#"title": "Động đất",
+		#"description": "Phá hủy một cấp nhà.",
+		#"action": "earthquake"
+	#}
+
+	# TEST CARD - END
+		
 	if card.is_empty():
 		turn_manager.set_message(
 			"Không thể rút thẻ"
@@ -865,17 +838,23 @@ func resolve_card_tile(
 	await card_panel.card_confirmed
 
 	var action: String = str(card.get("action", ""))
+	if action == "rent_coupon":
+		turn_manager.set_message(property_effects.grant_coupon(player.player_id))
+		return false
+	if action == "tourism_grant":
+		turn_manager.set_message(property_effects.tourism_grant(player.player_id))
+		return false
 	if action == "visit_festival":
 		var destination: int = property_effects.festival_destination(player.player_id)
 		if destination == -1:
-			turn_manager.set_message("Không có lễ hội đối thủ phù hợp")
+			turn_manager.set_message("Không có lễ hội phù hợp")
 			return false
 		turn_manager.set_message("Di chuyển đến lễ hội")
 		await move_player(player.player_id, posmod(destination - player.tile_position, 40), false)
 		update_tile_info()
 		await resolve_property(player)
 		return false
-	if action in ["power_outage", "protect_property", "earthquake", "gift_property", "festival"]:
+	if action in ["power_outage", "protect_property", "earthquake", "gift_property", "festival", "emergency_repair", "building_grant", "storm", "cancel_festival"]:
 		var ids: Array[int] = property_effects.targets(player.player_id, action)
 		if ids.is_empty():
 			turn_manager.set_message("Không có tài sản phù hợp")

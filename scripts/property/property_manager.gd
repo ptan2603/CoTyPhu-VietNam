@@ -208,67 +208,54 @@ func has_owner(tile_id: int) -> bool:
 	return get_owner_id(tile_id) != -1
 
 
-func can_buy(
-	player_id: int,
-	tile_id: int
-) -> bool:
+func get_max_initial_level(player_id: int, tile_id: int) -> int:
+	var player: PlayerData = player_manager.get_player(player_id)
+	if player == null or str(BoardDataManager.get_tile(tile_id).get("type", "")) != "property":
+		return 0
+	return 2 if player.property_purchase_count == 0 else 3
 
-	if not is_purchasable(tile_id):
+
+func get_purchase_price(tile_id: int, level: int) -> int:
+	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
+	return get_price(tile_id) + level * int(tile.get("house_price", 0))
+
+
+func can_buy(player_id: int, tile_id: int, level: int = -1) -> bool:
+	if not is_purchasable(tile_id) or has_owner(tile_id) or debt_player_id != -1:
 		return false
-
-	if has_owner(tile_id):
+	var player: PlayerData = player_manager.get_player(player_id)
+	if player == null or player.is_bankrupt or player.tile_position != tile_id:
 		return false
-
-	var player: PlayerData = \
-		player_manager.get_player(player_id)
-
-	if player == null:
+	var is_land: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property"
+	if level == -1:
+		level = 1 if is_land else 0
+	if is_land:
+		if level < 1 or level > get_max_initial_level(player_id, tile_id):
+			return false
+	elif level != 0:
 		return false
+	return player.can_afford(get_purchase_price(tile_id, level))
 
-	if player.is_bankrupt:
+
+func buy_property(player_id: int, tile_id: int, level: int = -1) -> bool:
+	if level == -1:
+		level = 1 if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" else 0
+	if not can_buy(player_id, tile_id, level):
 		return false
-
-	if player.tile_position != tile_id:
-		return false
-
-	return player.can_afford(
-		get_price(tile_id)
-	)
-
-
-func buy_property(
-	player_id: int,
-	tile_id: int
-) -> bool:
-
-	if not can_buy(player_id, tile_id):
-		return false
-
-	var player: PlayerData = \
-		player_manager.get_player(player_id)
-
-	var price: int = get_price(tile_id)
-
+	var player: PlayerData = player_manager.get_player(player_id)
+	var price: int = get_purchase_price(tile_id, level)
 	if not player.remove_money(price):
 		return false
-
 	property_owners[tile_id] = player_id
-
+	if level > 0:
+		player.property_purchase_count += 1
+		building_manager.building_levels[tile_id] = level
+		building_manager.update_building_model(tile_id)
 	player.add_property(tile_id)
-
 	update_ownership_marker(tile_id)
-
 	ownership_changed.emit(tile_id)
-
-	print(
-		"[Property] ",
-		player.player_name,
-		" purchased tile ",
-		tile_id,
-		" for $",
-		price
-	)
-
+	if level > 0:
+		building_manager.building_changed.emit(tile_id)
 	return true
 
 

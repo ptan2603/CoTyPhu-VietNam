@@ -1,6 +1,6 @@
 {
   "deck_name": "Cơ Hội",
-  "version": 3,
+  "version": 4,
   "cards": [
 	{
 	  "id": 0,
@@ -126,20 +126,32 @@
 	{
 	  "id": 17,
 	  "title": "Động đất",
-	  "description": "Chọn đất đối thủ để giảm một cấp nhà hoặc mất đất trống.",
+	  "description": "Chọn bất động sản đối thủ để giảm một nhà. Nếu chỉ còn một nhà, mất quyền sở hữu. Không áp dụng cho khách sạn.",
 	  "action": "earthquake"
 	},
 	{
 	  "id": 18,
 	  "title": "Lễ hội",
-	  "description": "Chọn một tài sản của bạn để tổ chức lễ hội. Tiền thuê tăng gấp 3 lần. Lễ hội trước đó sẽ kết thúc.",
+	  "description": "Tổ chức lễ hội trên tài sản của bạn, tiền thuê x3. Lễ hội cũ kết thúc.",
 	  "action": "festival"
 	},
 	{
 	  "id": 19,
 	  "title": "Tham dự lễ hội",
-	  "description": "Di chuyển đến ô lễ hội của đối thủ và trả tiền thuê. Nếu ô đang bị cúp điện, bạn được miễn phí.",
+	  "description": "Di chuyển đến ô lễ hội, kể cả của mình. Miễn tiền thuê nếu là tài sản của mình hoặc đang cúp điện.",
 	  "action": "visit_festival"
+	},
+	{
+	  "id": 20,
+	  "title": "Mưa bão",
+	  "description": "Giảm 50% tiền thuê của một tài sản đối thủ trong 2 vòng.",
+	  "action": "storm"
+	},
+	{
+	  "id": 21,
+	  "title": "Hủy lễ hội",
+	  "description": "Hủy lễ hội của đối thủ nếu không có lá chắn.",
+	  "action": "cancel_festival"
 	}
   ]
 }

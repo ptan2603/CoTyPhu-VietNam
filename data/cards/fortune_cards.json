@@ -1,6 +1,6 @@
 {
   "deck_name": "Khí Vận",
-  "version": 3,
+  "version": 4,
   "cards": [
 	{
 	  "id": 0,
@@ -129,8 +129,32 @@
 	{
 	  "id": 18,
 	  "title": "Lễ hội",
-	  "description": "Chọn một tài sản của bạn để tổ chức lễ hội. Tiền thuê tăng gấp 3 lần. Lễ hội trước đó sẽ kết thúc.",
+	  "description": "Tổ chức lễ hội trên tài sản của bạn, tiền thuê x3. Lễ hội cũ kết thúc.",
 	  "action": "festival"
+	},
+	{
+	  "id": 19,
+	  "title": "Sửa chữa khẩn cấp",
+	  "description": "Khôi phục điện cho một tài sản của bạn.",
+	  "action": "emergency_repair"
+	},
+	{
+	  "id": 20,
+	  "title": "Tài trợ xây dựng",
+	  "description": "Nâng cấp miễn phí một cấp cho tài sản có 1 đến 3 nhà. Không nâng cấp thành khách sạn.",
+	  "action": "building_grant"
+	},
+	{
+	  "id": 21,
+	  "title": "Phiếu giảm giá",
+	  "description": "Giảm 50% tiền thuê dương tiếp theo.",
+	  "action": "rent_coupon"
+	},
+	{
+	  "id": 22,
+	  "title": "Trợ cấp du lịch",
+	  "description": "Nhận $300 nếu sở hữu ô lễ hội.",
+	  "action": "tourism_grant"
 	}
   ]
 }
