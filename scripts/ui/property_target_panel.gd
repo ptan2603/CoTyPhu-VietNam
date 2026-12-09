@@ -40,7 +40,7 @@ func open_targets(title: String, ids: Array[int], properties: PropertyManager, p
 		var tile: Dictionary = BoardDataManager.get_tile(tile_id)
 		var owner: PlayerData = players.get_player(properties.get_owner_id(tile_id))
 		var button := Button.new()
-		button.text = "%s | %s" % [str(tile.get("name", "")), owner.player_name]
+		button.text = "%s | %s | %s" % [str(tile.get("name", "")), owner.player_name, properties.building_manager.get_level_text(tile_id)]
 		button.custom_minimum_size.y = 44
 		button.pressed.connect(_choose.bind(tile_id))
 		items.add_child(button)
@@ -53,3 +53,19 @@ func _choose(tile_id: int) -> void:
 	pending = false
 	hide()
 	target_selected.emit(tile_id)
+
+
+func open_recipients(ids: Array[int], players: Node) -> void:
+	heading.text = "Tặng tài sản — Chọn người nhận"
+	for child in items.get_children():
+		items.remove_child(child)
+		child.queue_free()
+	for id in ids:
+		var player: PlayerData = players.get_player(id)
+		var button := Button.new()
+		button.text = player.player_name
+		button.custom_minimum_size.y = 44
+		button.pressed.connect(_choose.bind(id))
+		items.add_child(button)
+	pending = true
+	show()

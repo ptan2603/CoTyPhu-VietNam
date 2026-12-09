@@ -413,3 +413,27 @@ func liquidate_properties(player_id: int, tile_ids: Array[int]) -> int:
 		ownership_changed.emit(tile_id)
 	player.add_money(total)
 	return total
+
+
+func transfer_property(from_id: int, to_id: int, tile_id: int) -> bool:
+	if from_id == to_id or get_owner_id(tile_id) != from_id or not is_purchasable(tile_id) or building_manager.get_level(tile_id) >= 5 or debt_player_id != -1:
+		return false
+	var giver: PlayerData = player_manager.get_player(from_id)
+	var receiver: PlayerData = player_manager.get_player(to_id)
+	if giver == null or receiver == null or giver.is_bankrupt or receiver.is_bankrupt:
+		return false
+	property_owners[tile_id] = to_id
+	giver.remove_property(tile_id)
+	receiver.add_property(tile_id)
+	update_ownership_marker(tile_id)
+	ownership_changed.emit(tile_id)
+	return true
+
+func revoke_property(tile_id: int) -> void:
+	var owner: PlayerData = player_manager.get_player(get_owner_id(tile_id))
+	if owner == null:
+		return
+	property_owners.erase(tile_id)
+	owner.remove_property(tile_id)
+	update_ownership_marker(tile_id)
+	ownership_changed.emit(tile_id)

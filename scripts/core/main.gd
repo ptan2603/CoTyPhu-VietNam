@@ -99,8 +99,9 @@ func _ready() -> void:
 	property_target_panel = PropertyTargetPanel.new()
 	property_target_panel.name = "PropertyTargetPanel"
 	$UI.add_child(property_target_panel)
+	
 	turn_manager.start_game()
-
+	
 	update_tile_info()
 	update_turn_interface()
 
@@ -864,14 +865,32 @@ func resolve_card_tile(
 	await card_panel.card_confirmed
 
 	var action: String = str(card.get("action", ""))
-	if action in ["power_outage", "protect_property"]:
+	if action == "visit_festival":
+		var destination: int = property_effects.festival_destination(player.player_id)
+		if destination == -1:
+			turn_manager.set_message("Không có lễ hội đối thủ phù hợp")
+			return false
+		turn_manager.set_message("Di chuyển đến lễ hội")
+		await move_player(player.player_id, posmod(destination - player.tile_position, 40), false)
+		update_tile_info()
+		await resolve_property(player)
+		return false
+	if action in ["power_outage", "protect_property", "earthquake", "gift_property", "festival"]:
 		var ids: Array[int] = property_effects.targets(player.player_id, action)
 		if ids.is_empty():
 			turn_manager.set_message("Không có tài sản phù hợp")
 			return false
 		property_target_panel.open_targets(str(card.get("title", "")), ids, property_manager, player_manager)
 		var chosen: int = await property_target_panel.target_selected
-		turn_manager.set_message(property_effects.apply_card(player.player_id, action, chosen))
+		var recipient_id: int = -1
+		if action == "gift_property":
+			var recipients: Array[int] = property_effects.recipients(player.player_id)
+			if recipients.is_empty():
+				turn_manager.set_message("Không có người nhận phù hợp")
+				return false
+			property_target_panel.open_recipients(recipients, player_manager)
+			recipient_id = await property_target_panel.target_selected
+		turn_manager.set_message(property_effects.apply_card(player.player_id, action, chosen, recipient_id))
 		update_tile_info()
 		return false
 

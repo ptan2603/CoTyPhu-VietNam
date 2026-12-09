@@ -1,6 +1,6 @@
 {
   "deck_name": "Cơ Hội",
-  "version": 2,
+  "version": 3,
   "cards": [
 	{
 	  "id": 0,
@@ -122,6 +122,24 @@
 	  "title": "Cúp điện",
 	  "description": "Chọn tài sản đối thủ: miễn tiền thuê trong 3 vòng.",
 	  "action": "power_outage"
+	},
+	{
+	  "id": 17,
+	  "title": "Động đất",
+	  "description": "Chọn đất đối thủ để giảm một cấp nhà hoặc mất đất trống.",
+	  "action": "earthquake"
+	},
+	{
+	  "id": 18,
+	  "title": "Lễ hội",
+	  "description": "Chọn một tài sản của bạn để tổ chức lễ hội. Tiền thuê tăng gấp 3 lần. Lễ hội trước đó sẽ kết thúc.",
+	  "action": "festival"
+	},
+	{
+	  "id": 19,
+	  "title": "Tham dự lễ hội",
+	  "description": "Di chuyển đến ô lễ hội của đối thủ và trả tiền thuê. Nếu ô đang bị cúp điện, bạn được miễn phí.",
+	  "action": "visit_festival"
 	}
   ]
 }

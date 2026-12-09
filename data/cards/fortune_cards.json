@@ -1,6 +1,6 @@
 {
   "deck_name": "Khí Vận",
-  "version": 2,
+  "version": 3,
   "cards": [
 	{
 	  "id": 0,
@@ -119,6 +119,18 @@
 	  "title": "Bảo vệ",
 	  "description": "Chọn tài sản của bạn để chặn một lần tấn công.",
 	  "action": "protect_property"
+	},
+	{
+	  "id": 17,
+	  "title": "Tặng tài sản",
+	  "description": "Chọn tài sản không có khách sạn và người nhận.",
+	  "action": "gift_property"
+	},
+	{
+	  "id": 18,
+	  "title": "Lễ hội",
+	  "description": "Chọn một tài sản của bạn để tổ chức lễ hội. Tiền thuê tăng gấp 3 lần. Lễ hội trước đó sẽ kết thúc.",
+	  "action": "festival"
 	}
   ]
 }
