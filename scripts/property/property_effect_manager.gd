@@ -9,6 +9,7 @@ var shields: Dictionary = {}
 var festival_tile: int = -1
 var storms: Dictionary = {}
 var rent_coupons: Dictionary = {}
+var inflation: Dictionary = {}
 @onready var players = $"../PlayerManager"
 @onready var buildings = $"../BuildingManager"
 var markers: Dictionary = {}
@@ -198,3 +199,18 @@ func _refresh(tile_id: int) -> void:
 	board.add_child(marker)
 	marker.position = board.tile_positions[tile_id] + Vector3(0, 0.95, 0)
 	markers[tile_id] = marker
+
+func grant_inflation(player_id: int) -> String:
+	if inflation.has(player_id):
+		return "Bạn đã có hiệu ứng Lạm phát"
+	inflation[player_id] = true
+	return "Lạm phát: khoản phí tiếp theo x2"
+
+func preview_fee(player_id: int, amount: int) -> int:
+	return amount * 2 if inflation.has(player_id) else amount
+
+func consume_inflation(player_id: int, amount: int) -> int:
+	if amount > 0 and inflation.has(player_id):
+		inflation.erase(player_id)
+		return amount * 2
+	return amount

@@ -101,9 +101,38 @@ func _ready() -> void:
 	$UI.add_child(property_target_panel)
 	turn_manager.start_game()
 	
-	
+# TEST DAY 13.2 - START
+
+	var p1: PlayerData = player_manager.get_player(0)
+
+	# Mua tai san dau tien
+	p1.set_tile_position(1)
+	property_manager.buy_property(0, 1, 2)
+
+	# Mua tai san thu hai
+	p1.set_tile_position(3)
+	property_manager.buy_property(0, 3, 3)
+
+	# Hai nguoi dang o tu
+	player_manager.send_player_to_jail(1)
+	player_manager.send_player_to_jail(2)
+
+	# Nguoi choi 1 co Lam phat
+	property_effects.grant_inflation(0)
+
+	p1.money = 20
+	p1.data_changed.emit()
+
+	p1.set_tile_position(7)
+
+	player_manager.refresh_token_positions()
 	update_tile_info()
 	update_turn_interface()
+
+# TEST DAY 13.2 - END
+	
+	#update_tile_info()
+	#update_turn_interface()
 
 	print("[Main] Day 11.2 initialized")
 
@@ -168,8 +197,10 @@ func roll_dice() -> void:
 	is_moving = true
 	player_manager.is_moving = true
 
-	var dice_1: int = randi_range(1, 6)
-	var dice_2: int = randi_range(1, 6)
+	#var dice_1: int = randi_range(1, 6)
+	#var dice_2: int = randi_range(1, 6)
+	var dice_1: int = 1
+	var dice_2: int = 2
 	
 	var total: int = dice_1 + dice_2
 
@@ -492,9 +523,11 @@ func resolve_current_tile(
 			)
 
 		"jail":
-			turn_manager.set_message(
-				"Đang thăm tù"
-			)
+			var visit_fee: int = special_tile_manager.get_jail_visit_fee(player.player_id)
+			if not player.is_in_jail and visit_fee > 0:
+				await pay_bank(player, visit_fee, "Phí thăm tù")
+			else:
+				turn_manager.set_message("Thăm tù miễn phí")
 
 		"parking":
 			turn_manager.set_message(
@@ -603,7 +636,7 @@ func update_tile_info() -> void:
 			if player.is_in_jail:
 				tile_price_label.text = "Đang ở tù"
 			else:
-				tile_price_label.text = "Thăm tù"
+				tile_price_label.text = "Phí thăm tù: $%d (chưa tính Lạm phát)" % special_tile_manager.get_jail_visit_fee(player.player_id)
 
 		"parking":
 			tile_price_label.text = \
@@ -741,9 +774,7 @@ func resolve_property(
 	if rent_due == 0:
 		turn_manager.set_message("Ô đang cúp điện: miễn tiền thuê")
 		return
-	var discounted: int = property_effects.consume_coupon(player.player_id, rent_due)
-	var reason: String = "Tiền thuê (giảm 50%)" if discounted != rent_due else "Tiền thuê"
-	await settle_debt(player, discounted, reason, owner)
+	await settle_debt(player, rent_due, "Tiền thuê", owner, true)
 
 
 
@@ -757,11 +788,17 @@ func _on_building_changed(
 func pay_bank(player: PlayerData, amount: int, reason: String) -> bool:
 	return await settle_debt(player, amount, reason)
 
-func settle_debt(player: PlayerData, amount: int, reason: String, creditor: PlayerData = null) -> bool:
+func settle_debt(player: PlayerData, amount: int, reason: String, creditor: PlayerData = null, is_rent: bool = false) -> bool:
 	if player == null or player.is_bankrupt or property_manager.debt_player_id != -1:
 		return false
 	if amount <= 0:
 		return true
+	if property_effects.inflation.has(player.player_id):
+		amount = property_effects.consume_inflation(player.player_id, amount)
+		reason += " (Lạm phát x2)"
+	if is_rent and property_effects.rent_coupons.has(player.player_id):
+		amount = property_effects.consume_coupon(player.player_id, amount)
+		reason += " (giảm 50%)"
 	var recipient: String = "Ngân hàng"
 	if creditor != null:
 		recipient = creditor.player_name
@@ -786,6 +823,7 @@ func settle_debt(player: PlayerData, amount: int, reason: String, creditor: Play
 		player.is_bankrupt = true
 		player.jail_free_cards = 0
 		property_effects.rent_coupons.erase(player.player_id)
+		property_effects.inflation.erase(player.player_id)
 		player.data_changed.emit()
 		turn_manager.set_message("%s: Đã trả $%d/%d, hết tài sản và phá sản" % [reason, paid, amount])
 		return false
@@ -801,17 +839,17 @@ func resolve_card_tile(
 
 	var card: Dictionary = \
 		card_manager.draw_card(deck_type)
-	
+		
 	# TEST CARD - START
 
-	#card = {
-		#"title": "Động đất",
-		#"description": "Phá hủy một cấp nhà.",
-		#"action": "earthquake"
-	#}
+	card = {
+		"title": "Lạm phát",
+		"description": "Khoản phí tiếp theo bị nhân đôi.",
+		"action": "inflation"
+	}
 
 	# TEST CARD - END
-		
+	
 	if card.is_empty():
 		turn_manager.set_message(
 			"Không thể rút thẻ"
@@ -838,6 +876,9 @@ func resolve_card_tile(
 	await card_panel.card_confirmed
 
 	var action: String = str(card.get("action", ""))
+	if action == "inflation":
+		turn_manager.set_message(property_effects.grant_inflation(player.player_id))
+		return false
 	if action == "rent_coupon":
 		turn_manager.set_message(property_effects.grant_coupon(player.player_id))
 		return false
@@ -1019,7 +1060,7 @@ func update_jail_interface() -> void:
 	)
 
 	if can_choose:
-		jail_panel.show_jail(player)
+		jail_panel.show_jail(player, special_tile_manager.get_jail_fine(player.player_id))
 
 		roll_button.text = "Tung xúc xắc ra tù"
 
@@ -1057,11 +1098,12 @@ func _on_jail_pay_pressed() -> void:
 	if not player.is_in_jail:
 		return
 
+	var fine: int = special_tile_manager.get_jail_fine(player.player_id)
 	if special_tile_manager.pay_jail_fine(
 		player.player_id
 	):
 		turn_manager.set_message(
-			"Đã trả $50 để ra tù. Hãy tung xúc xắc."
+			"Đã trả $%d để ra tù. Hãy tung xúc xắc." % fine
 		)
 
 	else:

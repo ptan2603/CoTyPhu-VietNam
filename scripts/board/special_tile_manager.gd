@@ -149,7 +149,7 @@ func can_pay_jail_fine(player_id: int) -> bool:
 	return (
 		player.is_in_jail
 		and not player.is_bankrupt
-		and player.can_afford(JAIL_FINE)
+		and player.can_afford(get_jail_fine(player_id))
 	)
 
 
@@ -160,13 +160,14 @@ func pay_jail_fine(player_id: int) -> bool:
 	var player: PlayerData = \
 		player_manager.get_player(player_id)
 
-	if not player.remove_money(JAIL_FINE):
+	var fine: int = get_jail_fine(player_id)
+	if not player.remove_money(fine):
 		return false
 
-	player_manager.release_player_from_jail(
-		player_id
-	)
-
+	var effects = get_node_or_null("../PropertyEffectManager")
+	if effects != null:
+		effects.consume_inflation(player_id, JAIL_FINE)
+	player_manager.release_player_from_jail(player_id)
 	return true
 
 
@@ -231,3 +232,17 @@ func register_jail_roll(
 		"type": "stay_in_jail",
 		"force_end": true
 	}
+
+func get_jail_fine(player_id: int) -> int:
+	var effects = get_node_or_null("../PropertyEffectManager")
+	if effects != null:
+		return effects.preview_fee(player_id, JAIL_FINE)
+	return JAIL_FINE
+
+func get_jail_visit_fee(visitor_id: int) -> int:
+	var count: int = 0
+	for id in range(player_manager.get_player_count()):
+		var prisoner: PlayerData = player_manager.get_player(id)
+		if prisoner != null and id != visitor_id and prisoner.is_in_jail and not prisoner.is_bankrupt:
+			count += 1
+	return count * 50

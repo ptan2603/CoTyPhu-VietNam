@@ -187,7 +187,7 @@ func create_interface() -> void:
 	content.add_child(card_button)
 
 
-func show_jail(player: PlayerData) -> void:
+func show_jail(player: PlayerData, fine: int = 50) -> void:
 	if player == null:
 		return
 
@@ -205,7 +205,8 @@ func show_jail(player: PlayerData) -> void:
 	roll_button.disabled = false
 
 	pay_button.disabled = \
-		not player.can_afford(50)
+		not player.can_afford(fine)
+	pay_button.text = "Trả $%d để ra tù" % fine
 
 	card_button.disabled = \
 		player.jail_free_cards <= 0

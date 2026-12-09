@@ -1,6 +1,6 @@
 {
   "deck_name": "Cơ Hội",
-  "version": 4,
+  "version": 5,
   "cards": [
 	{
 	  "id": 0,
@@ -152,6 +152,12 @@
 	  "title": "Hủy lễ hội",
 	  "description": "Hủy lễ hội của đối thủ nếu không có lá chắn.",
 	  "action": "cancel_festival"
+	},
+	{
+	  "id": 22,
+	  "title": "Lạm phát",
+	  "description": "Khoản phí bắt buộc tiếp theo của bạn bị nhân đôi. Không áp dụng khi mua hoặc nâng cấp tài sản.",
+	  "action": "inflation"
 	}
   ]
 }
