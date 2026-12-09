@@ -1,0 +1,55 @@
+class_name PropertyTargetPanel
+extends Control
+
+signal target_selected(tile_id: int)
+var items: VBoxContainer
+var heading: Label
+var pending: bool = false
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.75)
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 360
+	center.add_child(panel)
+	var content := VBoxContainer.new()
+	panel.add_child(content)
+	heading = Label.new()
+	content.add_child(heading)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 280
+	content.add_child(scroll)
+	items = VBoxContainer.new()
+	items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(items)
+	hide()
+
+func open_targets(title: String, ids: Array[int], properties: PropertyManager, players: Node) -> void:
+	heading.text = title + " — Chọn một tài sản"
+	for child in items.get_children():
+		items.remove_child(child)
+		child.queue_free()
+	for tile_id in ids:
+		var tile: Dictionary = BoardDataManager.get_tile(tile_id)
+		var owner: PlayerData = players.get_player(properties.get_owner_id(tile_id))
+		var button := Button.new()
+		button.text = "%s | %s" % [str(tile.get("name", "")), owner.player_name]
+		button.custom_minimum_size.y = 44
+		button.pressed.connect(_choose.bind(tile_id))
+		items.add_child(button)
+	pending = true
+	show()
+
+func _choose(tile_id: int) -> void:
+	if not pending:
+		return
+	pending = false
+	hide()
+	target_selected.emit(tile_id)

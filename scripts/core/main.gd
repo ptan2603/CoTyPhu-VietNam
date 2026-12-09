@@ -47,12 +47,14 @@ extends Node3D
 @onready var tile_price_label: Label = \
 	$UI/HUD/VBoxContainer/TilePriceLabel
 
+var property_effects: PropertyEffectManager
+var property_target_panel: PropertyTargetPanel
+
 var is_moving: bool = false
 
 var turn_label: Label
 var status_label: Label
 
-var build_button: Button
 #var jail_pay_button: Button
 #var jail_card_button: Button
 
@@ -70,20 +72,12 @@ func _ready() -> void:
 		return
 
 	create_turn_interface()
-	create_build_interface()
 	create_jail_interface()
 
 	building_manager.building_changed.connect(
 		_on_building_changed
 	)
 
-	property_manager.mortgage_changed.connect(
-		_on_mortgage_changed
-)
-
-	building_panel.panel_closed.connect(
-		_on_building_panel_closed
-	)
 
 	roll_button.pressed.connect(roll_dice)
 
@@ -99,35 +93,18 @@ func _ready() -> void:
 		_on_message_changed
 	)
 
+	property_effects = PropertyEffectManager.new()
+	property_effects.name = "PropertyEffectManager"
+	add_child(property_effects)
+	property_target_panel = PropertyTargetPanel.new()
+	property_target_panel.name = "PropertyTargetPanel"
+	$UI.add_child(property_target_panel)
 	turn_manager.start_game()
-
-# TEST DAY 11.1
-
-	var test_player: PlayerData = \
-		player_manager.get_active_player()
-
-	for tile_id in [1, 3, 5]:
-
-		test_player.set_tile_position(tile_id)
-
-		property_manager.buy_property(
-			test_player.player_id,
-			tile_id
-		)
-
-	# Tao tam 2 nha de kiem thu ban
-	building_manager.building_levels[1] = 5
-
-	building_manager.update_building_model(1)
-
-	test_player.set_tile_position(0)
-
-	player_manager.refresh_token_positions()
 
 	update_tile_info()
 	update_turn_interface()
 
-	print("[Main] Day 06 initialized")
+	print("[Main] Day 11.2 initialized")
 
 
 func create_turn_interface() -> void:
@@ -247,7 +224,7 @@ func roll_dice() -> void:
 					jail_result.get("amount", 50)
 				)
 
-				var paid: bool = pay_bank(
+				var paid: bool = await pay_bank(
 					player,
 					fine,
 					"Tiền phạt ra tù"
@@ -493,7 +470,7 @@ func resolve_current_tile(
 			var amount: int = \
 				special_tile_manager.get_tax(tile_id)
 
-			pay_bank(
+			await pay_bank(
 				player,
 				amount,
 				str(tile.get("name", "Thuế"))
@@ -589,11 +566,6 @@ func update_tile_info() -> void:
 							rent
 						]
 						
-					if property_manager.is_mortgaged(
-						current_position
-					):
-						tile_price_label.text += \
-							"\nĐANG THẾ CHẤP"
 
 					if tile_type == "property":
 						tile_price_label.text += \
@@ -661,7 +633,6 @@ func update_turn_interface() -> void:
 
 	roll_button.disabled = \
 		not turn_manager.can_roll()
-	update_build_button()
 	update_jail_interface()
 
 
@@ -805,100 +776,13 @@ func resolve_property(
 	if owner == null:
 		return
 	
-	if property_manager.is_mortgaged(tile_id):
-		turn_manager.set_message(
-			"Tài sản đang thế chấp - Không thu tiền thuê"
-		)
+	var rent_due: int = property_manager.get_rent(tile_id)
+	if rent_due == 0:
+		turn_manager.set_message("Ô đang cúp điện: miễn tiền thuê")
 		return
-		
-	var result: Dictionary = \
-		property_manager.pay_rent(
-			player.player_id,
-			tile_id
-		)
-
-	var amount: int = int(
-		result.get("paid", 0)
-	)
-
-	turn_manager.set_message(
-		"Đã trả $%d tiền thuê cho %s" % [
-			amount,
-			owner.player_name
-		]
-	)
+	await settle_debt(player, rent_due, "Tiền thuê", owner)
 
 
-func create_build_interface() -> void:
-	var hud = $UI/HUD/VBoxContainer
-
-	build_button = Button.new()
-
-	build_button.name = "BuildButton"
-
-	build_button.text = "Quản lý tài sản"
-
-	build_button.custom_minimum_size.y = 40
-
-	build_button.disabled = true
-
-	build_button.pressed.connect(
-		_on_build_button_pressed
-	)
-
-	hud.add_child(build_button)
-
-
-func _on_build_button_pressed() -> void:
-
-	if is_moving:
-		return
-
-	var player: PlayerData = \
-		player_manager.get_active_player()
-
-	if player == null:
-		return
-
-	if player.is_in_jail and jail_panel.visible:
-		return
-
-	if not property_manager.can_manage_assets(
-		player.player_id
-	):
-		return
-
-	building_panel.open_panel()
-
-	update_turn_interface()
-
-	
-func update_build_button() -> void:
-
-	if not is_instance_valid(build_button):
-		return
-
-	var player: PlayerData = \
-		player_manager.get_active_player()
-
-	build_button.show()
-
-	if player == null:
-		build_button.disabled = true
-		return
-
-	build_button.disabled = (
-		not property_manager.can_manage_assets(
-			player.player_id
-		)
-		or building_panel.visible
-		or is_moving
-		or player.owned_properties.is_empty()
-		or (
-			player.is_in_jail
-			and turn_manager.can_roll()
-		)
-	)
 
 func _on_building_changed(
 	_tile_id: int
@@ -907,77 +791,42 @@ func _on_building_changed(
 	update_tile_info()
 
 
-func _on_building_panel_closed() -> void:
-	update_turn_interface()
+func pay_bank(player: PlayerData, amount: int, reason: String) -> bool:
+	return await settle_debt(player, amount, reason)
 
-
-func pay_bank(
-	player: PlayerData,
-	amount: int,
-	reason: String
-) -> bool:
-
-	if player == null:
+func settle_debt(player: PlayerData, amount: int, reason: String, creditor: PlayerData = null) -> bool:
+	if player == null or player.is_bankrupt or property_manager.debt_player_id != -1:
 		return false
-
-	if player.is_bankrupt:
-		return false
-
 	if amount <= 0:
-		turn_manager.set_message(
-			"%s: Không mất tiền" % reason
-		)
-
 		return true
-
-	# Du tien thanh toan
-	if player.can_afford(amount):
-		player.remove_money(amount)
-
-		turn_manager.set_message(
-			"%s: Đã thanh toán $%d" % [
-				reason,
-				amount
-			]
-		)
-
-		print(
-			"[Bank] ",
-			player.player_name,
-			" paid $",
-			amount
-		)
-
-		return true
-
-	# Khong du tien thanh toan
-	var remaining_money: int = maxi(
-		0,
-		player.money
-	)
-
-	if remaining_money > 0:
-		player.remove_money(remaining_money)
-
-	player.is_bankrupt = true
-
-	property_manager.release_player_properties(
-		player.player_id
-	)
-
-	player.data_changed.emit()
-
-	turn_manager.set_message(
-		"%s: Không đủ tiền, người chơi phá sản" % reason
-	)
-
-	print(
-		"[Bank] ",
-		player.player_name,
-		" is bankrupt"
-	)
-
-	return false
+	var recipient: String = "Ngân hàng"
+	if creditor != null:
+		recipient = creditor.player_name
+	property_manager.debt_player_id = player.player_id
+	property_manager.debt_amount = amount
+	while not player.can_afford(amount):
+		if property_manager.get_liquidatable_tiles(player.player_id).is_empty():
+			break
+		turn_manager.set_message("Thiếu tiền: cần thanh lý tài sản")
+		building_panel.show_debt(player, amount, reason, recipient)
+		var selected: Array[int] = await building_panel.sale_requested
+		property_manager.liquidate_properties(player.player_id, selected)
+	building_panel.hide()
+	property_manager.debt_player_id = -1
+	property_manager.debt_amount = 0
+	var paid: int = mini(maxi(0, player.money), amount)
+	if paid > 0:
+		player.remove_money(paid)
+		if creditor != null:
+			creditor.add_money(paid)
+	if paid < amount:
+		player.is_bankrupt = true
+		player.jail_free_cards = 0
+		player.data_changed.emit()
+		turn_manager.set_message("%s: Đã trả $%d/%d, hết tài sản và phá sản" % [reason, paid, amount])
+		return false
+	turn_manager.set_message("%s: Đã trả $%d cho %s" % [reason, paid, recipient])
+	return true
 
 
 func resolve_card_tile(
@@ -1014,6 +863,18 @@ func resolve_card_tile(
 	# Cho nguoi choi nhan Xac nhan
 	await card_panel.card_confirmed
 
+	var action: String = str(card.get("action", ""))
+	if action in ["power_outage", "protect_property"]:
+		var ids: Array[int] = property_effects.targets(player.player_id, action)
+		if ids.is_empty():
+			turn_manager.set_message("Không có tài sản phù hợp")
+			return false
+		property_target_panel.open_targets(str(card.get("title", "")), ids, property_manager, player_manager)
+		var chosen: int = await property_target_panel.target_selected
+		turn_manager.set_message(property_effects.apply_card(player.player_id, action, chosen))
+		update_tile_info()
+		return false
+
 	# Xu ly hieu ung cua the
 	var result: Dictionary = \
 		special_tile_manager.resolve_card(
@@ -1042,7 +903,7 @@ func resolve_card_tile(
 				result.get("amount", 0)
 			)
 
-			pay_bank(
+			await pay_bank(
 				player,
 				amount,
 				str(card.get("title", deck_name))
@@ -1344,12 +1205,3 @@ func resolve_property_upgrade(
 		)
 
 	update_tile_info()
-
-
-func _on_mortgage_changed(
-	_tile_id: int
-) -> void:
-
-	update_tile_info()
-
-	update_turn_interface()

@@ -1,7 +1,6 @@
-
 {
   "deck_name": "Cơ Hội",
-  "version": 1,
+  "version": 2,
   "cards": [
 	{
 	  "id": 0,
@@ -117,6 +116,12 @@
 	  "description": "Thanh toán $75.",
 	  "action": "pay_money",
 	  "amount": 75
+	},
+	{
+	  "id": 16,
+	  "title": "Cúp điện",
+	  "description": "Chọn tài sản đối thủ: miễn tiền thuê trong 3 vòng.",
+	  "action": "power_outage"
 	}
   ]
 }

@@ -1,7 +1,6 @@
-
 {
   "deck_name": "Khí Vận",
-  "version": 1,
+  "version": 2,
   "cards": [
 	{
 	  "id": 0,
@@ -114,6 +113,12 @@
 	  "description": "Nhận $10 từ ngân hàng.",
 	  "action": "receive_money",
 	  "amount": 10
+	},
+	{
+	  "id": 16,
+	  "title": "Bảo vệ",
+	  "description": "Chọn tài sản của bạn để chặn một lần tấn công.",
+	  "action": "protect_property"
 	}
   ]
 }
