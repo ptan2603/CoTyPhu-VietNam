@@ -54,6 +54,7 @@ var is_moving: bool = false
 
 var turn_label: Label
 var status_label: Label
+var clock_label: Label
 
 #var jail_pay_button: Button
 #var jail_card_button: Button
@@ -99,37 +100,11 @@ func _ready() -> void:
 	property_target_panel = PropertyTargetPanel.new()
 	property_target_panel.name = "PropertyTargetPanel"
 	$UI.add_child(property_target_panel)
+	turn_manager.game_finished.connect(_on_game_finished)
 	turn_manager.start_game()
 
-# TEST DAY 13.3 - START
-
-	var p1: PlayerData = player_manager.get_player(0)
-
-	# Mua tai san dau tien voi 2 nha
-	p1.set_tile_position(1)
-	property_manager.buy_property(0, 1, 2)
-
-	# Mua tai san thu hai voi 3 nha
-	p1.set_tile_position(3)
-	property_manager.buy_property(0, 3, 3)
-
-	# Chuan bi di vao o Le hoi
-	p1.set_tile_position(17)
-	
-	property_effects.apply_card(
-		0,
-		"festival",
-		1
-	)
-
-	player_manager.refresh_token_positions()
 	update_tile_info()
 	update_turn_interface()
-
-# TEST DAY 13.3 - END
-
-	#update_tile_info()
-	#update_turn_interface()
 
 	print("[Main] Day 11.2 initialized")
 
@@ -168,6 +143,36 @@ func create_turn_interface() -> void:
 
 	hud.add_child(status_label)
 	hud.move_child(status_label, 1)
+	clock_label = Label.new()
+	clock_label.name = "ClockLabel"
+	hud.add_child(clock_label)
+	hud.move_child(clock_label, 2)
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(clock_label):
+		return
+	var seconds: int = int(turn_manager.elapsed_seconds)
+	var prefix: String = "Sinh tồn | Đã chơi "
+	if turn_manager.game_mode == TurnManager.GameMode.TIMED:
+		seconds = maxi(0, ceili(turn_manager.time_limit_minutes * 60 - turn_manager.elapsed_seconds))
+		prefix = "Giới hạn | Còn "
+	clock_label.text = prefix + "%02d:%02d:%02d" % [int(seconds / 3600.0), int(seconds / 60.0) % 60, seconds % 60]
+	if turn_manager.time_expired:
+		clock_label.text += " | Vòng cuối"
+	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+		clock_label.text += " | Kết thúc"
+
+
+func _on_game_finished(reason: String) -> void:
+	print("[GameOver] ", reason, " | Round: ", turn_manager.round_number)
+	if reason == "survival":
+		for player in player_manager.players:
+			if not player.is_bankrupt:
+				turn_manager.set_message("Chiến thắng: " + player.player_name)
+				return
+	turn_manager.set_message("Trận đấu kết thúc - Chờ bảng xếp hạng Day 14.2")
+
 
 
 
@@ -194,12 +199,10 @@ func roll_dice() -> void:
 	is_moving = true
 	player_manager.is_moving = true
 
-	#var dice_1: int = randi_range(1, 6)
-	#var dice_2: int = randi_range(1, 6)
-	var dice_1: int = 1
-	var dice_2: int = 2
+	var dice_1: int = randi_range(1, 6)
+	var dice_2: int = randi_range(1, 6)
 
-
+	
 	var total: int = dice_1 + dice_2
 
 	dice_label.text = \
@@ -235,6 +238,8 @@ func roll_dice() -> void:
 				player_manager.is_moving = false
 
 				turn_manager.finish_action(true)
+				if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+					return
 
 				turn_manager.set_message(
 					"Chưa tung được đôi. Ở tù %d/3 lượt" % \
@@ -265,6 +270,8 @@ func roll_dice() -> void:
 					player_manager.is_moving = false
 
 					turn_manager.finish_action(true)
+					if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+						return
 
 					turn_manager.set_message(
 						"Không đủ tiền ra tù. Đã phá sản"
@@ -305,6 +312,8 @@ func roll_dice() -> void:
 		player_manager.is_moving = false
 
 		turn_manager.finish_action(true)
+		if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+			return
 
 		turn_manager.set_message(
 			"Tung đôi 3 lần! Đi vào tù"
@@ -353,6 +362,8 @@ func roll_dice() -> void:
 		turn_manager.status_message
 
 	turn_manager.finish_action(force_end)
+	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+		return
 
 	if player.is_bankrupt:
 		turn_manager.set_message(

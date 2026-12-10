@@ -3,6 +3,7 @@ class_name TurnManager
 extends Node
 
 signal state_changed(new_state: int)
+signal game_finished(reason: String)
 signal turn_changed
 signal message_changed(message: String)
 
@@ -17,6 +18,16 @@ enum TurnState {
 
 @onready var player_manager = $"../PlayerManager"
 
+enum GameMode { SURVIVAL, TIMED }
+
+@export var game_mode: GameMode = GameMode.SURVIVAL
+@export_range(1, 180, 1) var time_limit_minutes: int = 60
+var elapsed_seconds: float = 0.0
+var time_expired: bool = false
+var game_started: bool = false
+var finish_reason: String = ""
+var last_tick_ms: int = 0
+
 var current_state: TurnState = TurnState.WAITING_ROLL
 
 var turn_number: int = 1
@@ -28,7 +39,48 @@ var rolled_double: bool = false
 var status_message: String = "Chờ tung xúc xắc"
 
 
+func _process(_delta: float) -> void:
+	if game_started and current_state != TurnState.GAME_OVER:
+		update_clock()
+
+
+func update_clock() -> void:
+	if not game_started or current_state == TurnState.GAME_OVER:
+		return
+	var now: int = Time.get_ticks_msec()
+	elapsed_seconds += float(now - last_tick_ms) / 1000.0
+	last_tick_ms = now
+	if game_mode == GameMode.TIMED and elapsed_seconds >= time_limit_minutes * 60:
+		time_expired = true
+
+
+func remaining_players() -> int:
+	var count: int = 0
+	for player in player_manager.players:
+		if not player.is_bankrupt:
+			count += 1
+	return count
+
+
+func finish_game(reason: String) -> void:
+	if current_state == TurnState.GAME_OVER:
+		return
+	update_clock()
+	finish_reason = reason
+	game_started = false
+	rolled_double = false
+	consecutive_doubles = 0
+	set_state(TurnState.GAME_OVER)
+	set_message("Trò chơi kết thúc: " + reason)
+	game_finished.emit(reason)
+
+
 func start_game() -> void:
+	elapsed_seconds = 0.0
+	time_expired = false
+	finish_reason = ""
+	last_tick_ms = Time.get_ticks_msec()
+	game_started = true
 	turn_number = 1
 	round_number = 1
 
@@ -127,6 +179,10 @@ func finish_action(
 	force_end: bool = false
 ) -> void:
 
+	if remaining_players() <= 1:
+		finish_game("survival")
+		return
+
 	if force_end:
 		rolled_double = false
 		consecutive_doubles = 0
@@ -150,17 +206,9 @@ func end_turn() -> void:
 
 	var count: int = player_manager.get_player_count()
 
-	var remaining_players: int = 0
-
-	for player in player_manager.players:
-		if not player.is_bankrupt:
-			remaining_players += 1
-
-	if remaining_players <= 1:
-		set_message("Trò chơi kết thúc")
-
-		set_state(TurnState.GAME_OVER)
-
+	update_clock()
+	if remaining_players() <= 1:
+		finish_game("survival")
 		return
 
 	var next_index: int = \
@@ -170,6 +218,9 @@ func end_turn() -> void:
 		next_index += 1
 
 		if next_index >= count:
+			if game_mode == GameMode.TIMED and time_expired:
+				finish_game("time_limit")
+				return
 			next_index = 0
 			round_number += 1
 
