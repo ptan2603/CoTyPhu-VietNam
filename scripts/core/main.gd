@@ -59,6 +59,7 @@ var status_label: Label
 var clock_label: Label
 var online_tween: Tween
 var snapshot_wait: float = 0.0
+var debt_ui_revision: int = -1
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
 
@@ -129,6 +130,8 @@ func _ready() -> void:
 		NetworkManager.host_upgrade_requested.connect(_host_upgrade)
 		NetworkManager.upgrade_retry.connect(_open_online_upgrade)
 		upgrade_panel.decision_made.connect(_submit_online_upgrade)
+		NetworkManager.host_sale_requested.connect(_host_sale)
+		building_panel.sale_requested.connect(NetworkManager.submit_sale)
 		NetworkManager.notify_main_loaded.call_deferred()
 		var leave := Button.new()
 		leave.text = "Rời trận online"
@@ -1347,6 +1350,7 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
+	
 	_send_match_snapshot.call_deferred()
 
 
@@ -1354,10 +1358,8 @@ func _host_online_roll(seat: int) -> void:
 	if not NetworkManager.is_host:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
-	
 	var d1: int = randi_range(1, 6)
 	var d2: int = randi_range(1, 6)
-	
 	var steps: int = d1 + d2
 	player.record_stat("dice_rolls")
 	if d1 == d2:
@@ -1417,6 +1419,8 @@ func _on_online_movement_end(seat: int, position: int, cash: int, stats: Diction
 		_open_online_purchase()
 	elif upgrade:
 		_open_online_upgrade()
+	elif rent_blocked and NetworkManager.is_host:
+		_continue_online_debt()
 	update_tile_info()
 	update_turn_interface()
 	print("[Move] Seat ", seat, " | Position ", position, " | Cash ", cash)
@@ -1432,6 +1436,7 @@ func _send_match_snapshot() -> void:
 
 func _on_match_snapshot(data: Dictionary) -> void:
 	MatchSnapshot.apply(self, data)
+	_refresh_online_debt_ui()
 
 
 func _open_online_purchase() -> void:
@@ -1524,7 +1529,8 @@ func _host_online_rent(player: PlayerData, tile_id: int) -> Dictionary:
 		due = ceili(due * 0.5)
 	if not player.can_afford(due) or not player.remove_money(due):
 		result["blocked"] = true
-		result["message"] = "Thiếu tiền thuê: $%d / $%d cho %s. Chờ hệ thống xử lý nợ Day 19; hãy rời trận." % [player.money, due, owner.player_name]
+		NetworkManager.pending_debt = {"debtor": player.player_id, "creditor": owner_id, "amount": due, "base": base, "reason": "Tiền thuê", "stat_key": "rent_paid"}
+		result["message"] = "Thiếu tiền thuê: $%d / $%d cho %s" % [player.money, due, owner.player_name]
 		print("[Rent] HOLD | Seat ", player.player_id, " | Tile ", tile_id, " | Due ", due)
 		return result
 	var inflated: int = property_effects.consume_inflation(player.player_id, base)
@@ -1535,3 +1541,89 @@ func _host_online_rent(player: PlayerData, tile_id: int) -> Dictionary:
 	result["message"] = "%s đã trả $%d tiền thuê cho %s" % [player.player_name, due, owner.player_name]
 	print("[Rent] Seat ", player.player_id, " | Owner ", owner_id, " | Tile ", tile_id, " | Paid ", due, " | Cash ", player.money, " | Owner cash ", owner.money)
 	return result
+
+
+# Host owns the debt amount and recipient; clients only select tile IDs.
+func _refresh_online_debt_ui() -> void:
+	var debt: Dictionary = NetworkManager.pending_debt
+	if not NetworkManager.local_can_move_action(5) or debt.is_empty():
+		building_panel.hide()
+		debt_ui_revision = -1
+		return
+	if debt_ui_revision == NetworkManager.action_revision:
+		return
+	var player: PlayerData = player_manager.get_player(int(debt["debtor"]))
+	var owner: PlayerData = player_manager.get_player(int(debt["creditor"]))
+	if player == null:
+		return
+	debt_ui_revision = NetworkManager.action_revision
+	building_panel.show_debt(player, int(debt["amount"]), str(debt["reason"]), owner.player_name if owner != null else "Ngân hàng")
+
+func _host_sale(seat: int, ids: Array[int]) -> void:
+	var debt: Dictionary = NetworkManager.pending_debt
+	if not NetworkManager.is_host or NetworkManager.move_phase != 5 or debt.is_empty() or int(debt["debtor"]) != seat:
+		return
+	var proceeds: int = property_manager.liquidate_properties(seat, ids)
+	print("[Debt] Sale seat ", seat, " | Proceeds ", proceeds)
+	_continue_online_debt()
+
+func _continue_online_debt() -> void:
+	if not NetworkManager.is_host or NetworkManager.move_phase != 5:
+		return
+	var debt: Dictionary = NetworkManager.pending_debt
+	if debt.is_empty():
+		return
+	var seat: int = int(debt["debtor"])
+	var player: PlayerData = player_manager.get_player(seat)
+	var due: int = int(debt["amount"])
+	property_manager.debt_player_id = seat
+	property_manager.debt_amount = due
+	if not player.can_afford(due) and not property_manager.get_liquidatable_tiles(seat).is_empty():
+		turn_manager.set_message("Thiếu tiền: cần thanh lý tài sản")
+		_refresh_online_debt_ui()
+		_send_match_snapshot()
+		return
+	var owner: PlayerData = player_manager.get_player(int(debt["creditor"]))
+	var paid: int = mini(maxi(0, player.money), due)
+	if paid > 0:
+		player.remove_money(paid)
+		player.record_stat(str(debt["stat_key"]), paid)
+		if owner != null:
+			owner.add_money(paid)
+			owner.record_stat("rent_received", paid)
+	var inflated: int = property_effects.consume_inflation(seat, int(debt["base"]))
+	property_effects.consume_coupon(seat, inflated)
+	property_manager.debt_player_id = -1
+	property_manager.debt_amount = 0
+	NetworkManager.pending_debt.clear()
+	NetworkManager.action_revision += 1
+	if paid < due:
+		player.is_bankrupt = true
+		player.is_in_jail = false
+		player.jail_turns = 0
+		player.jail_free_cards = 0
+		player.stats["bankruptcy_round"] = turn_manager.round_number
+		player.stats["bankruptcy_turn"] = turn_manager.turn_number
+		property_effects.rent_coupons.erase(seat)
+		property_effects.inflation.erase(seat)
+		property_manager.release_player_properties(seat)
+		NetworkManager.bankrupt_seats.append(seat)
+		player.data_changed.emit()
+		NetworkManager.move_phase = 6 if NetworkManager.bankrupt_seats.size() >= player_manager.get_player_count() - 1 else 2
+		turn_manager.set_message("%s phá sản: đã trả $%d/%d" % [player.player_name, paid, due])
+	else:
+		NetworkManager.move_phase = 0 if NetworkManager.purchase_again else 2
+		turn_manager.set_message("Đã thanh toán $%d tiền thuê" % paid)
+	print("[Debt] Paid ", paid, "/", due, " | Bankrupt ", player.is_bankrupt)
+	if NetworkManager.move_phase == 6:
+		turn_manager.game_started = false
+		turn_manager.set_state(TurnManager.TurnState.GAME_OVER)
+		turn_manager.set_message(turn_manager.status_message + " | Trận kết thúc - Rời trận online")
+	else:
+		turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
+	_refresh_online_debt_ui()
+	update_tile_info()
+	update_turn_interface()
+	_send_match_snapshot()
+	if player.is_bankrupt and NetworkManager.move_phase != 6:
+		NetworkManager.advance_solvent_turn.call_deferred()

@@ -14,6 +14,9 @@ signal host_purchase_requested(seat: int, level: int)
 signal purchase_retry
 signal host_upgrade_requested(seat: int, wants_upgrade: bool)
 signal upgrade_retry
+signal host_sale_requested(seat: int, ids: Array[int])
+var pending_debt: Dictionary = {}
+var bankrupt_seats: Array[int] = []
 var purchase_again: bool = false
 var snapshot_revision: int = 0
 var action_revision: int = 0
@@ -164,6 +167,8 @@ func disconnect_game() -> void:
 	players.clear()
 	match_started = false
 	loaded_peers.clear()
+	pending_debt.clear()
+	bankrupt_seats.clear()
 	snapshot_revision = 0
 	purchase_again = false
 	action_revision = 0
@@ -479,7 +484,7 @@ func receive_test_turn(active_seat: int, turn: int, round_number: int) -> void:
 
 
 func local_can_move_action(phase: int) -> bool:
-	return match_started and is_connected and turn_test_ready and move_phase == phase and int(match_seats.get(multiplayer.get_unique_id(), -1)) == test_active_seat
+	return match_started and is_connected and turn_test_ready and not bankrupt_seats.has(test_active_seat) and move_phase == phase and int(match_seats.get(multiplayer.get_unique_id(), -1)) == test_active_seat
 
 func submit_move_action(phase: int) -> void:
 	if not local_can_move_action(phase):
@@ -495,15 +500,14 @@ func request_move_action(phase: int, revision: int) -> void:
 		_handle_move_action(multiplayer.get_remote_sender_id(), phase, revision)
 
 func _handle_move_action(sender: int, phase: int, revision: int) -> void:
-	if not match_started or not turn_test_ready or revision != action_revision or phase != move_phase or phase not in [0, 2] or not can_act(sender, test_active_seat, match_seats):
+	if not match_started or not turn_test_ready or revision != action_revision or phase != move_phase or phase not in [0, 2] or bankrupt_seats.has(test_active_seat) or not can_act(sender, test_active_seat, match_seats):
 		print("[Move] DENY peer ", sender)
 		return
 	if phase == 0:
 		move_phase = 1
 		host_roll_requested.emit(test_active_seat)
 	else:
-		var next: int = (test_active_seat + 1) % match_seats.size()
-		receive_test_turn.rpc(next, test_turn + 1, test_round + (1 if next == 0 else 0))
+		advance_solvent_turn()
 
 @rpc("authority", "call_local", "reliable")
 func receive_movement(seat: int, d1: int, d2: int, steps: int) -> void:
@@ -622,3 +626,45 @@ func finish_upgrade() -> void:
 		return
 	move_phase = 0 if purchase_again else 2
 	action_revision += 1
+
+
+func advance_solvent_turn() -> void:
+	if not is_host or not match_started:
+		return
+	var next: int = test_active_seat
+	var next_round: int = test_round
+	for i in range(match_seats.size()):
+		next = (next + 1) % match_seats.size()
+		if next == 0:
+			next_round += 1
+		if not bankrupt_seats.has(next):
+			receive_test_turn.rpc(next, test_turn + 1, next_round)
+			return
+
+func submit_sale(ids: Array[int]) -> void:
+	if not local_can_move_action(5):
+		return
+	if is_host:
+		_handle_sale(1, ids, action_revision)
+	else:
+		request_sale.rpc_id(1, ids, action_revision)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_sale(ids: Array, revision: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_sale(multiplayer.get_remote_sender_id(), ids, revision)
+
+func _handle_sale(sender: int, ids: Array, revision: int) -> void:
+	if not is_host or not match_started or not turn_test_ready or move_phase != 5 or revision != action_revision or not can_act(sender, test_active_seat, match_seats):
+		print("[Debt] DENY peer ", sender)
+		return
+	var clean: Array[int] = []
+	if ids.size() <= 40:
+		for id in ids:
+			if typeof(id) != TYPE_INT or id < 0 or id >= 40 or clean.has(id):
+				clean.clear()
+				break
+			clean.append(id)
+	# Consume revision even on invalid selection so the UI can retry safely.
+	action_revision += 1
+	host_sale_requested.emit(test_active_seat, clean)
