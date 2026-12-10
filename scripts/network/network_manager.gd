@@ -9,6 +9,8 @@ signal network_turn_changed(active_seat: int, turn: int, round_number: int)
 signal movement_started(seat: int, d1: int, d2: int, steps: int)
 signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String)
 signal host_roll_requested(seat: int)
+signal host_round_boundary
+
 signal snapshot_received(data: Dictionary)
 signal host_purchase_requested(seat: int, level: int)
 signal purchase_retry
@@ -635,13 +637,16 @@ func finish_upgrade() -> void:
 
 
 func advance_solvent_turn() -> void:
-	if not is_host or not match_started:
+	if not is_host or not match_started or move_phase != 2:
 		return
 	var next: int = test_active_seat
 	var next_round: int = test_round
 	for i in range(match_seats.size()):
 		next = (next + 1) % match_seats.size()
 		if next == 0:
+			host_round_boundary.emit()
+			if move_phase == 6:
+				return
 			next_round += 1
 		if not bankrupt_seats.has(next):
 			receive_test_turn.rpc(next, test_turn + 1, next_round)

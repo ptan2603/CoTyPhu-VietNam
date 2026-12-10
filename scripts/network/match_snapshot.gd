@@ -76,6 +76,10 @@ static func apply(main: Node, data: Dictionary) -> void:
 	turns.round_number = int(data["round"])
 	turns.elapsed_seconds = float(data["elapsed_seconds"])
 	turns.time_expired = bool(data["time_expired"])
+	turns.finish_reason = str(data["finish_reason"])
+	main.match_results.assign(data["results"])
+	if int(data["move_phase"]) == 6:
+		turns.game_started = false
 	NetworkManager.test_active_seat = int(data["active_player_id"])
 	NetworkManager.test_turn = turns.turn_number
 	NetworkManager.test_round = turns.round_number

@@ -124,6 +124,7 @@ func _ready() -> void:
 		turn_manager.set_message("Online Day 17.3 - Chờ tất cả máy tải bàn cờ")
 		NetworkManager.network_turn_changed.connect(_on_network_test_turn)
 		NetworkManager.host_roll_requested.connect(_host_online_roll)
+		NetworkManager.host_round_boundary.connect(_host_round_boundary)
 		NetworkManager.movement_started.connect(_on_online_movement)
 		NetworkManager.movement_finished.connect(_on_online_movement_end)
 		NetworkManager.snapshot_received.connect(_on_match_snapshot)
@@ -205,13 +206,53 @@ func _process(_delta: float) -> void:
 		seconds = maxi(0, ceili(turn_manager.time_limit_minutes * 60 - turn_manager.elapsed_seconds))
 		prefix = "Giới hạn | Còn "
 	clock_label.text = prefix + "%02d:%02d:%02d" % [int(seconds / 3600.0), int(seconds / 60.0) % 60, seconds % 60]
-	if turn_manager.time_expired:
+	if turn_manager.time_expired and turn_manager.current_state != TurnManager.TurnState.GAME_OVER:
 		clock_label.text += " | Vòng cuối"
 	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
 		clock_label.text += " | Kết thúc"
 
 
 var match_results: Array[Dictionary] = []
+var online_results_shown: bool = false
+
+func _host_round_boundary() -> void:
+	if not NetworkManager.is_host or NetworkManager.move_phase != 2:
+		return
+	turn_manager.update_clock()
+	if turn_manager.remaining_players() <= 1:
+		_host_finish_online("survival")
+	elif turn_manager.game_mode == TurnManager.GameMode.TIMED and turn_manager.time_expired:
+		_host_finish_online("time_limit")
+
+func _host_finish_online(reason: String) -> void:
+	if not NetworkManager.is_host or not NetworkManager.match_started or online_results_shown:
+		return
+	NetworkManager.move_phase = 6
+	NetworkManager.action_revision += 1
+	NetworkManager.doubles_count = 0
+	NetworkManager.purchase_again = false
+	NetworkManager.pending_debt.clear()
+	NetworkManager.pending_card.clear()
+	NetworkManager.pending_target.clear()
+	property_manager.debt_player_id = -1
+	property_manager.debt_amount = 0
+	turn_manager.finish_game(reason)
+	_send_match_snapshot()
+
+func _show_online_results() -> void:
+	if online_results_shown or match_results.is_empty():
+		return
+	online_results_shown = true
+	property_panel.hide()
+	upgrade_panel.hide()
+	building_panel.hide()
+	card_panel.hide()
+	property_target_panel.hide()
+	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
+	game_over_panel.show_results(match_results, turn_manager.finish_reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
+	game_over_panel.replay_button.text = "RỜI TRẬN ONLINE"
+	update_turn_interface()
+
 
 func _on_game_finished(reason: String) -> void:
 	match_results = RankingManager.build_results(player_manager, property_manager, building_manager)
@@ -224,12 +265,18 @@ func _on_game_finished(reason: String) -> void:
 			winners.append(str(row["name"]))
 	turn_manager.set_message("Chiến thắng: " + ", ".join(winners) if not winners.is_empty() else "Không có người chiến thắng")
 
+	if NetworkManager.match_started:
+		_show_online_results()
+		return
 	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
 	game_over_panel.show_results(match_results, reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
 
 
 func _replay_match() -> void:
 	if turn_manager.current_state != TurnManager.TurnState.GAME_OVER:
+		return
+	if NetworkManager.match_started:
+		NetworkManager.leave_match()
 		return
 	var error: Error = get_tree().reload_current_scene()
 	if error != OK:
@@ -1363,8 +1410,6 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
-	
-	
 	_send_match_snapshot.call_deferred()
 
 
@@ -1476,6 +1521,8 @@ func _on_match_snapshot(data: Dictionary) -> void:
 	_refresh_online_debt_ui()
 	_refresh_online_card_ui()
 	_refresh_online_target_ui()
+	if NetworkManager.move_phase == 6:
+		_show_online_results()
 
 
 func _open_online_purchase() -> void:
@@ -1664,9 +1711,7 @@ func _continue_online_debt() -> void:
 			return
 	print("[Debt] Paid ", paid, "/", due, " | Bankrupt ", player.is_bankrupt)
 	if NetworkManager.move_phase == 6:
-		turn_manager.game_started = false
-		turn_manager.set_state(TurnManager.TurnState.GAME_OVER)
-		turn_manager.set_message(turn_manager.status_message + " | Trận kết thúc - Rời trận online")
+		_host_finish_online("survival")
 	else:
 		turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
 	_refresh_online_debt_ui()
