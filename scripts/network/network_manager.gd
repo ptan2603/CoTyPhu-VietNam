@@ -16,6 +16,8 @@ signal host_upgrade_requested(seat: int, wants_upgrade: bool)
 signal upgrade_retry
 signal host_sale_requested(seat: int, ids: Array[int])
 var pending_debt: Dictionary = {}
+var pending_card: Dictionary = {}
+signal special_requested(seat: int, choice: int)
 var bankrupt_seats: Array[int] = []
 var purchase_again: bool = false
 var snapshot_revision: int = 0
@@ -168,6 +170,7 @@ func disconnect_game() -> void:
 	match_started = false
 	loaded_peers.clear()
 	pending_debt.clear()
+	pending_card.clear()
 	bankrupt_seats.clear()
 	snapshot_revision = 0
 	purchase_again = false
@@ -518,11 +521,11 @@ func receive_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 	movement_started.emit(seat, d1, d2, steps)
 
 @rpc("authority", "call_local", "reliable")
-func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String) -> void:
+func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String, special: bool = false) -> void:
 	if not match_started or not turn_test_ready:
 		return
 	purchase_again = again
-	move_phase = 5 if rent_blocked else (3 if purchase else (4 if upgrade else (0 if again else 2)))
+	move_phase = 8 if special else 5 if rent_blocked else (3 if purchase else (4 if upgrade else (0 if again else 2)))
 	action_revision += 1
 	movement_finished.emit(seat, position, cash, stats, again, purchase, upgrade, rent_blocked, rent_message)
 
@@ -668,3 +671,23 @@ func _handle_sale(sender: int, ids: Array, revision: int) -> void:
 	# Consume revision even on invalid selection so the UI can retry safely.
 	action_revision += 1
 	host_sale_requested.emit(test_active_seat, clean)
+
+
+func submit_special(choice: int) -> void:
+	if not local_can_move_action(7 if choice == 2 else 0):
+		return
+	if is_host:
+		_handle_special(1, choice, action_revision)
+	else:
+		request_special.rpc_id(1, choice, action_revision)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_special(choice: int, revision: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_special(multiplayer.get_remote_sender_id(), choice, revision)
+
+func _handle_special(sender: int, choice: int, revision: int) -> void:
+	if not is_host or not match_started or not turn_test_ready or choice not in [0, 1, 2] or revision != action_revision or move_phase != (7 if choice == 2 else 0) or not can_act(sender, test_active_seat, match_seats) or bankrupt_seats.has(test_active_seat):
+		print("[Special] DENY peer ", sender)
+		return
+	special_requested.emit(test_active_seat, choice)

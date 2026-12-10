@@ -60,6 +60,8 @@ var clock_label: Label
 var online_tween: Tween
 var snapshot_wait: float = 0.0
 var debt_ui_revision: int = -1
+var card_ui_revision: int = -1
+var online_card_depth: int = 0
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
 
@@ -131,6 +133,8 @@ func _ready() -> void:
 		NetworkManager.upgrade_retry.connect(_open_online_upgrade)
 		upgrade_panel.decision_made.connect(_submit_online_upgrade)
 		NetworkManager.host_sale_requested.connect(_host_sale)
+		NetworkManager.special_requested.connect(_host_special_choice)
+		card_panel.card_confirmed.connect(func(): NetworkManager.submit_special(2))
 		building_panel.sale_requested.connect(NetworkManager.submit_sale)
 		NetworkManager.notify_main_loaded.call_deferred()
 		var leave := Button.new()
@@ -1175,6 +1179,9 @@ func update_jail_interface() -> void:
 
 
 func _on_jail_pay_pressed() -> void:
+	if NetworkManager.match_started:
+		NetworkManager.submit_special(0)
+		return
 	if is_moving or building_panel.visible:
 		return
 
@@ -1210,6 +1217,9 @@ func _on_jail_pay_pressed() -> void:
 
 
 func _on_jail_card_pressed() -> void:
+	if NetworkManager.match_started:
+		NetworkManager.submit_special(1)
+		return
 	if is_moving or building_panel.visible:
 		return
 
@@ -1350,7 +1360,6 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
-	
 	_send_match_snapshot.call_deferred()
 
 
@@ -1358,46 +1367,71 @@ func _host_online_roll(seat: int) -> void:
 	if not NetworkManager.is_host:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
+	
 	var d1: int = randi_range(1, 6)
 	var d2: int = randi_range(1, 6)
+	
 	var steps: int = d1 + d2
+	online_card_depth = 0
 	player.record_stat("dice_rolls")
 	if d1 == d2:
 		player.record_stat("doubles")
-		NetworkManager.doubles_count += 1
-	else:
+	if player.is_in_jail:
 		NetworkManager.doubles_count = 0
-	var again: bool = d1 == d2 and NetworkManager.doubles_count < 3
-	# Movement-only milestone: third double ends turn; jail rules in Day 19.
+		NetworkManager.purchase_again = false
+		var result: Dictionary = special_tile_manager.register_jail_roll(seat, d1, d2)
+		if result["type"] == "stay_in_jail":
+			await _online_travel(player, d1, d2, 0, false, false, false)
+			return
+		if result["type"] == "forced_payment":
+			await _online_travel(player, d1, d2, 0, false, false, false, true)
+			if NetworkManager.match_started and is_inside_tree():
+				_online_bank_debt(player, 50, "Phí ra tù bắt buộc", "jail_fees", {"steps": steps, "d1": d1, "d2": d2})
+			return
+		await _online_travel(player, d1, d2, steps, false)
+		return
+	NetworkManager.doubles_count = NetworkManager.doubles_count + 1 if d1 == d2 else 0
 	if NetworkManager.doubles_count >= 3:
-		steps = 0
+		player_manager.send_player_to_jail(seat)
+		await _online_travel(player, d1, d2, 0, false, false, false)
+		return
+	await _online_travel(player, d1, d2, steps, d1 == d2)
+
+
+func _online_travel(player: PlayerData, d1: int, d2: int, steps: int, again: bool, collect_go: bool = true, resolve_tile: bool = true, hold: bool = false) -> void:
+	var seat: int = player.player_id
 	var destination: int = posmod(player.tile_position + steps, 40)
-	if player.tile_position + steps >= 40:
+	if collect_go and steps > 0 and player.tile_position + steps >= 40:
 		player_manager.reward_pass_go(seat)
 	NetworkManager.receive_movement.rpc(seat, d1, d2, steps)
-	await get_tree().create_timer(maxf(0.1, steps * 0.18)).timeout
+	await get_tree().create_timer(maxf(0.1, absi(steps) * 0.18)).timeout
 	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
 		return
-	var purchase: bool = steps > 0 and property_manager.is_purchasable(destination) and property_manager.get_owner_id(destination) == -1
-	var upgrade: bool = steps > 0 and str(BoardDataManager.get_tile(destination).get("type", "")) == "property" and property_manager.get_owner_id(destination) == seat and building_manager.get_level(destination) < 5
+	var special: bool = hold or (resolve_tile and not property_manager.is_purchasable(destination))
+	var purchase: bool = resolve_tile and property_manager.is_purchasable(destination) and property_manager.get_owner_id(destination) == -1
+	var upgrade: bool = resolve_tile and str(BoardDataManager.get_tile(destination).get("type", "")) == "property" and property_manager.get_owner_id(destination) == seat and building_manager.get_level(destination) < 5
 	var rent_result: Dictionary = {"blocked": false, "message": ""}
-	if steps > 0 and property_manager.is_purchasable(destination):
+	if resolve_tile and property_manager.is_purchasable(destination):
 		rent_result = _host_online_rent(player, destination)
-	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase, upgrade, bool(rent_result["blocked"]), str(rent_result["message"]))
+	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase, upgrade, bool(rent_result["blocked"]), str(rent_result["message"]), special)
+	if special and not hold:
+		_online_resolve_special(player)
 
 
 func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 	var player: PlayerData = player_manager.get_player(seat)
 	var token: PlayerToken = player_manager.tokens[seat]
+	card_panel.hide()
 	is_moving = true
 	player_manager.is_moving = true
-	dice_label.text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
-	turn_manager.set_message("Đang di chuyển (Day 17.2)")
+	if d1 > 0:
+		dice_label.text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
+	turn_manager.set_message("Đang di chuyển")
 	turn_manager.set_state(TurnManager.TurnState.MOVING)
-	if steps > 0:
+	if steps != 0:
 		online_tween = create_tween()
-		for i in range(1, steps + 1):
-			var tile: int = posmod(player.tile_position + i, 40)
+		for i in range(1, absi(steps) + 1):
+			var tile: int = posmod(player.tile_position + i * (1 if steps > 0 else -1), 40)
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
 
 
@@ -1414,7 +1448,7 @@ func _on_online_movement_end(seat: int, position: int, cash: int, stats: Diction
 	turn_manager.set_message("Chờ quyết định mua tài sản" if purchase else ("Chờ quyết định nâng cấp" if upgrade else ("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt")))
 	if not rent_message.is_empty():
 		turn_manager.set_message(rent_message + (" | Tung thêm" if again and not rent_blocked else ""))
-	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if (purchase or upgrade or rent_blocked) else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
+	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if (purchase or upgrade or rent_blocked or NetworkManager.move_phase == 8) else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
 	if purchase:
 		_open_online_purchase()
 	elif upgrade:
@@ -1437,6 +1471,7 @@ func _send_match_snapshot() -> void:
 func _on_match_snapshot(data: Dictionary) -> void:
 	MatchSnapshot.apply(self, data)
 	_refresh_online_debt_ui()
+	_refresh_online_card_ui()
 
 
 func _open_online_purchase() -> void:
@@ -1570,7 +1605,7 @@ func _host_sale(seat: int, ids: Array[int]) -> void:
 func _continue_online_debt() -> void:
 	if not NetworkManager.is_host or NetworkManager.move_phase != 5:
 		return
-	var debt: Dictionary = NetworkManager.pending_debt
+	var debt: Dictionary = NetworkManager.pending_debt.duplicate(true)
 	if debt.is_empty():
 		return
 	var seat: int = int(debt["debtor"])
@@ -1587,12 +1622,14 @@ func _continue_online_debt() -> void:
 	var paid: int = mini(maxi(0, player.money), due)
 	if paid > 0:
 		player.remove_money(paid)
-		player.record_stat(str(debt["stat_key"]), paid)
+		if not str(debt["stat_key"]).is_empty():
+			player.record_stat(str(debt["stat_key"]), paid)
 		if owner != null:
 			owner.add_money(paid)
 			owner.record_stat("rent_received", paid)
 	var inflated: int = property_effects.consume_inflation(seat, int(debt["base"]))
-	property_effects.consume_coupon(seat, inflated)
+	if str(debt["stat_key"]) == "rent_paid":
+		property_effects.consume_coupon(seat, inflated)
 	property_manager.debt_player_id = -1
 	property_manager.debt_amount = 0
 	NetworkManager.pending_debt.clear()
@@ -1613,7 +1650,14 @@ func _continue_online_debt() -> void:
 		turn_manager.set_message("%s phá sản: đã trả $%d/%d" % [player.player_name, paid, due])
 	else:
 		NetworkManager.move_phase = 0 if NetworkManager.purchase_again else 2
-		turn_manager.set_message("Đã thanh toán $%d tiền thuê" % paid)
+		turn_manager.set_message("%s: Đã thanh toán $%d" % [str(debt["reason"]), paid])
+		if debt.has("resume") and not debt["resume"].is_empty():
+			NetworkManager.move_phase = 8
+			player_manager.release_player_from_jail(seat)
+			_refresh_online_debt_ui()
+			var resume: Dictionary = debt["resume"]
+			_online_travel.call_deferred(player, int(resume["d1"]), int(resume["d2"]), int(resume["steps"]), false)
+			return
 	print("[Debt] Paid ", paid, "/", due, " | Bankrupt ", player.is_bankrupt)
 	if NetworkManager.move_phase == 6:
 		turn_manager.game_started = false
@@ -1627,3 +1671,103 @@ func _continue_online_debt() -> void:
 	_send_match_snapshot()
 	if player.is_bankrupt and NetworkManager.move_phase != 6:
 		NetworkManager.advance_solvent_turn.call_deferred()
+
+
+func _online_finish(message: String, force_end: bool = false) -> void:
+	NetworkManager.move_phase = 0 if NetworkManager.purchase_again and not force_end else 2
+	NetworkManager.action_revision += 1
+	turn_manager.set_message(message)
+	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
+	_refresh_online_card_ui()
+	update_tile_info()
+	update_turn_interface()
+	_send_match_snapshot()
+
+func _online_bank_debt(player: PlayerData, base: int, reason: String, stat_key: String = "", resume: Dictionary = {}) -> void:
+	if base <= 0:
+		_online_finish(reason)
+		return
+	NetworkManager.pending_debt = {"debtor": player.player_id, "creditor": -1, "amount": property_effects.preview_fee(player.player_id, base), "base": base, "reason": reason, "stat_key": stat_key, "resume": resume}
+	NetworkManager.move_phase = 5
+	NetworkManager.action_revision += 1
+	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE)
+	_continue_online_debt()
+
+func _online_resolve_special(player: PlayerData) -> void:
+	var tile: Dictionary = BoardDataManager.get_tile(player.tile_position)
+	var kind: String = str(tile.get("type", ""))
+	match kind:
+		"tax":
+			_online_bank_debt(player, special_tile_manager.get_tax(player.tile_position), str(tile.get("name", "Thuế")), "tax_paid")
+		"jail":
+			_online_bank_debt(player, special_tile_manager.get_jail_visit_fee(player.player_id), "Phí thăm tù", "visit_fees")
+		"go_to_jail":
+			player_manager.send_player_to_jail(player.player_id)
+			NetworkManager.doubles_count = 0
+			_online_finish("Đã bị đưa vào tù", true)
+		"chance", "fortune":
+			if online_card_depth >= 16:
+				_online_finish("Giới hạn chuỗi thẻ")
+				return
+			online_card_depth += 1
+			var card: Dictionary = card_manager.draw_card(kind)
+			if card.is_empty():
+				_online_finish("Không thể rút thẻ")
+				return
+			player.record_stat("fortune_cards" if kind == "fortune" else "chance_cards")
+			NetworkManager.pending_card = {"deck": kind, "card": card}
+			NetworkManager.move_phase = 7
+			NetworkManager.action_revision += 1
+			turn_manager.set_message("Chờ xác nhận: " + str(card.get("title", "")))
+			_refresh_online_card_ui()
+			update_turn_interface()
+			_send_match_snapshot()
+		_:
+			_online_finish("Đã đến " + str(tile.get("name", "")))
+
+func _refresh_online_card_ui() -> void:
+	if NetworkManager.move_phase != 7 or NetworkManager.pending_card.is_empty():
+		card_panel.hide()
+		card_ui_revision = -1
+		return
+	if card_ui_revision == NetworkManager.action_revision:
+		return
+	card_ui_revision = NetworkManager.action_revision
+	card_panel.show_card(str(NetworkManager.pending_card["deck"]), NetworkManager.pending_card["card"])
+	card_panel.confirm_button.disabled = not NetworkManager.local_can_move_action(7)
+
+func _host_special_choice(seat: int, choice: int) -> void:
+	var player: PlayerData = player_manager.get_player(seat)
+	if choice in [0, 1]:
+		if not player.is_in_jail:
+			return
+		var ok: bool = special_tile_manager.pay_jail_fine(seat) if choice == 0 else special_tile_manager.use_jail_card(seat)
+		if ok:
+			NetworkManager.action_revision += 1
+			turn_manager.set_message("Đã ra tù - Hãy tung xúc xắc")
+		update_turn_interface()
+		_send_match_snapshot()
+		return
+	if NetworkManager.pending_card.is_empty():
+		return
+	var card: Dictionary = NetworkManager.pending_card["card"].duplicate(true)
+	NetworkManager.pending_card.clear()
+	NetworkManager.move_phase = 8
+	NetworkManager.action_revision += 1
+	_refresh_online_card_ui()
+	var action: String = str(card.get("action", ""))
+	if action not in ["receive_money", "pay_money", "move_to", "move_relative", "go_to_jail", "get_out_of_jail", "repair"]:
+		_online_finish("Hiệu ứng đặc biệt sẽ được xử lý ở Day 19.3")
+		return
+	var result: Dictionary = special_tile_manager.resolve_card(seat, card)
+	match str(result.get("type", "none")):
+		"payment":
+			_online_bank_debt(player, int(result.get("amount", 0)), str(card.get("title", "Phí thẻ")))
+		"jail":
+			NetworkManager.doubles_count = 0
+			_online_finish("Rút thẻ đi tù", true)
+		"move_to", "move_relative":
+			var steps: int = posmod(int(result.get("target", 0)) - player.tile_position, 40) if result["type"] == "move_to" else int(result.get("steps", 0))
+			await _online_travel(player, 0, 0, steps, NetworkManager.purchase_again, bool(result.get("collect_go", steps > 0)))
+		_:
+			_online_finish(str(result.get("message", "Đã xử lý thẻ")))

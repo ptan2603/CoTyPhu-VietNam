@@ -12,6 +12,7 @@ static func capture(main: Node) -> Dictionary:
 		"schema_version": 2,
 		"action_revision": NetworkManager.action_revision,
 		"move_phase": NetworkManager.move_phase,
+		"pending_card": NetworkManager.pending_card.duplicate(true),
 		"pending_debt": NetworkManager.pending_debt.duplicate(true),
 		"doubles_count": NetworkManager.doubles_count,
 		"dice_text": main.dice_label.text,
@@ -83,6 +84,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 	for player in players.players:
 		if player.is_bankrupt:
 			NetworkManager.bankrupt_seats.append(player.player_id)
+	NetworkManager.pending_card = data.get("pending_card", {}).duplicate(true)
 	NetworkManager.pending_debt = data.get("pending_debt", {}).duplicate(true)
 	properties.debt_player_id = int(NetworkManager.pending_debt.get("debtor", -1))
 	properties.debt_amount = int(NetworkManager.pending_debt.get("amount", 0))
@@ -99,7 +101,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 	for player in players.players:
 		player.data_changed.emit()
 	turns.set_message(str(data["status"]))
-	turns.set_state(TurnManager.TurnState.GAME_OVER if NetworkManager.move_phase == 6 else (TurnManager.TurnState.RESOLVING_TILE if NetworkManager.move_phase in [3, 4, 5] else (TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)))
+	turns.set_state(TurnManager.TurnState.GAME_OVER if NetworkManager.move_phase == 6 else (TurnManager.TurnState.RESOLVING_TILE if NetworkManager.move_phase in [3, 4, 5, 7, 8] else (TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)))
 	main.dice_label.text = str(data["dice_text"])
 	main.update_tile_info()
 	main.update_turn_interface()
