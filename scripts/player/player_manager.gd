@@ -273,6 +273,8 @@ func send_player_to_jail(player_index: int) -> void:
 	if player == null:
 		return
 
+	if not player.is_in_jail:
+		player.record_stat("jail_entries")
 	player.is_in_jail = true
 	player.jail_turns = 0
 

@@ -357,7 +357,7 @@ var debt_amount: int = 0
 func has_color_bonus(player_id: int, tile_id: int) -> bool:
 	return building_manager.owns_full_group(player_id, tile_id)
 
-func get_liquidation_value(tile_id: int) -> int:
+func get_asset_value(tile_id: int) -> int:
 	if not is_purchasable(tile_id):
 		return 0
 	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
@@ -366,7 +366,10 @@ func get_liquidation_value(tile_id: int) -> int:
 	value += mini(level, 4) * maxi(0, int(tile.get("house_price", 0)))
 	if level == 5:
 		value += maxi(0, int(tile.get("hotel_price", 0)))
-	return floori(value * 0.7)
+	return value
+
+func get_liquidation_value(tile_id: int) -> int:
+	return floori(get_asset_value(tile_id) * 0.7)
 
 func get_liquidatable_tiles(player_id: int) -> Array[int]:
 	var result: Array[int] = []
@@ -398,6 +401,7 @@ func liquidate_properties(player_id: int, tile_ids: Array[int]) -> int:
 		player.remove_property(tile_id)
 		update_ownership_marker(tile_id)
 		ownership_changed.emit(tile_id)
+	player.record_stat("liquidated", seen.size())
 	player.add_money(total)
 	return total
 

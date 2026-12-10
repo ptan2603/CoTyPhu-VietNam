@@ -164,6 +164,7 @@ func pay_jail_fine(player_id: int) -> bool:
 	if not player.remove_money(fine):
 		return false
 
+	player.record_stat("jail_fees", fine)
 	var effects = get_node_or_null("../PropertyEffectManager")
 	if effects != null:
 		effects.consume_inflation(player_id, JAIL_FINE)

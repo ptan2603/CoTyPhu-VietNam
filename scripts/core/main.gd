@@ -55,6 +55,8 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
+const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
+var game_over_panel: Node
 
 #var jail_pay_button: Button
 #var jail_card_button: Button
@@ -100,9 +102,13 @@ func _ready() -> void:
 	property_target_panel = PropertyTargetPanel.new()
 	property_target_panel.name = "PropertyTargetPanel"
 	$UI.add_child(property_target_panel)
+	game_over_panel = GAME_OVER_PANEL.new()
+	game_over_panel.name = "GameOverPanel"
+	$UI.add_child(game_over_panel)
+	game_over_panel.replay_requested.connect(_replay_match)
 	turn_manager.game_finished.connect(_on_game_finished)
 	turn_manager.start_game()
-
+	
 	update_tile_info()
 	update_turn_interface()
 
@@ -164,17 +170,30 @@ func _process(_delta: float) -> void:
 		clock_label.text += " | Kết thúc"
 
 
+var match_results: Array[Dictionary] = []
+
 func _on_game_finished(reason: String) -> void:
+	match_results = RankingManager.build_results(player_manager, property_manager, building_manager)
 	print("[GameOver] ", reason, " | Round: ", turn_manager.round_number)
-	if reason == "survival":
-		for player in player_manager.players:
-			if not player.is_bankrupt:
-				turn_manager.set_message("Chiến thắng: " + player.player_name)
-				return
-	turn_manager.set_message("Trận đấu kết thúc - Chờ bảng xếp hạng Day 14.2")
+	for row in match_results:
+		print("[Ranking] ", JSON.stringify(row))
+	var winners: PackedStringArray = []
+	for row in match_results:
+		if row["rank"] == 1 and not row["bankrupt"]:
+			winners.append(str(row["name"]))
+	turn_manager.set_message("Chiến thắng: " + ", ".join(winners) if not winners.is_empty() else "Không có người chiến thắng")
+
+	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
+	game_over_panel.show_results(match_results, reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
 
 
-
+func _replay_match() -> void:
+	if turn_manager.current_state != TurnManager.TurnState.GAME_OVER:
+		return
+	var error: Error = get_tree().reload_current_scene()
+	if error != OK:
+		push_error("Replay failed: " + str(error))
+		game_over_panel.replay_button.disabled = false
 
 
 func roll_dice() -> void:
@@ -202,7 +221,9 @@ func roll_dice() -> void:
 	var dice_1: int = randi_range(1, 6)
 	var dice_2: int = randi_range(1, 6)
 
-	
+	player.record_stat("dice_rolls")
+	if dice_1 == dice_2:
+		player.record_stat("doubles")
 	var total: int = dice_1 + dice_2
 
 	dice_label.text = \
@@ -262,7 +283,7 @@ func roll_dice() -> void:
 				var paid: bool = await pay_bank(
 					player,
 					fine,
-					"Tiền phạt ra tù"
+					"Tiền phạt ra tù", "jail_fees"
 				)
 
 				if not paid:
@@ -514,7 +535,7 @@ func resolve_current_tile(
 			await pay_bank(
 				player,
 				amount,
-				str(tile.get("name", "Thuế"))
+				str(tile.get("name", "Thuế")), "tax_paid"
 			)
 
 		"chance":
@@ -534,7 +555,7 @@ func resolve_current_tile(
 		"jail":
 			var visit_fee: int = special_tile_manager.get_jail_visit_fee(player.player_id)
 			if not player.is_in_jail and visit_fee > 0:
-				await pay_bank(player, visit_fee, "Phí thăm tù")
+				await pay_bank(player, visit_fee, "Phí thăm tù", "visit_fees")
 			else:
 				turn_manager.set_message("Thăm tù miễn phí")
 
@@ -807,10 +828,10 @@ func _on_building_changed(
 	update_tile_info()
 
 
-func pay_bank(player: PlayerData, amount: int, reason: String) -> bool:
-	return await settle_debt(player, amount, reason)
+func pay_bank(player: PlayerData, amount: int, reason: String, stat_key: String = "") -> bool:
+	return await settle_debt(player, amount, reason, null, false, stat_key)
 
-func settle_debt(player: PlayerData, amount: int, reason: String, creditor: PlayerData = null, is_rent: bool = false) -> bool:
+func settle_debt(player: PlayerData, amount: int, reason: String, creditor: PlayerData = null, is_rent: bool = false, stat_key: String = "") -> bool:
 	if player == null or player.is_bankrupt or property_manager.debt_player_id != -1:
 		return false
 	if amount <= 0:
@@ -839,10 +860,18 @@ func settle_debt(player: PlayerData, amount: int, reason: String, creditor: Play
 	var paid: int = mini(maxi(0, player.money), amount)
 	if paid > 0:
 		player.remove_money(paid)
+		if not stat_key.is_empty():
+			player.record_stat(stat_key, paid)
+		if is_rent:
+			player.record_stat("rent_paid", paid)
 		if creditor != null:
 			creditor.add_money(paid)
+			if is_rent:
+				creditor.record_stat("rent_received", paid)
 	if paid < amount:
 		player.is_bankrupt = true
+		player.stats["bankruptcy_round"] = turn_manager.round_number
+		player.stats["bankruptcy_turn"] = turn_manager.turn_number
 		player.jail_free_cards = 0
 		property_effects.rent_coupons.erase(player.player_id)
 		property_effects.inflation.erase(player.player_id)
@@ -869,6 +898,7 @@ func resolve_card_tile(
 
 		return false
 
+	player.record_stat("fortune_cards" if deck_type == "fortune" else "chance_cards")
 	var deck_name: String = "Cơ Hội"
 
 	if deck_type == "fortune":

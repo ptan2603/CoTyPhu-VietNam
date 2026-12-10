@@ -84,6 +84,8 @@ func apply_card(player_id: int, action: String, tile_id: int, recipient_id: int 
 	if action == "festival":
 		var old_tile: int = festival_tile
 		festival_tile = tile_id
+		var organizer: PlayerData = players.get_player(player_id)
+		organizer.record_stat("festivals")
 		if old_tile >= 0 and old_tile != tile_id:
 			_refresh(old_tile)
 		_refresh(tile_id)

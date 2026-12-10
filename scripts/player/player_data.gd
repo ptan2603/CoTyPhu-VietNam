@@ -20,6 +20,17 @@ var jail_turns: int = 0
 var jail_free_cards: int = 0
 
 var is_bankrupt: bool = false
+var stats: Dictionary = {
+ "money_earned": 0, "money_spent": 0, "rent_received": 0,
+ "rent_paid": 0, "tax_paid": 0, "jail_fees": 0, "visit_fees": 0,
+ "jail_entries": 0, "chance_cards": 0, "fortune_cards": 0,
+ "festivals": 0, "liquidated": 0, "dice_rolls": 0, "doubles": 0,
+ "bankruptcy_round": 0, "bankruptcy_turn": 0
+}
+
+func record_stat(key: String, amount: int = 1) -> void:
+	stats[key] = int(stats.get(key, 0)) + amount
+
 
 
 func _init(
@@ -40,6 +51,7 @@ func add_money(amount: int) -> void:
 		return
 
 	money += amount
+	record_stat("money_earned", amount)
 
 	data_changed.emit()
 
@@ -52,6 +64,7 @@ func remove_money(amount: int) -> bool:
 		return false
 
 	money -= amount
+	record_stat("money_spent", amount)
 
 	data_changed.emit()
 
@@ -101,6 +114,7 @@ func to_dictionary() -> Dictionary:
 		"is_in_jail": is_in_jail,
 		"jail_turns": jail_turns,
 		"jail_free_cards": jail_free_cards,
+		"stats": stats.duplicate(true),
 		"is_bankrupt": is_bankrupt
 	}
 
