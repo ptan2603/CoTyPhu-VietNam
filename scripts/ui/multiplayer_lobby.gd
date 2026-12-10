@@ -1,6 +1,11 @@
 
 extends Control
 
+@export_file("*.tscn") var game_scene: String = ""
+var ready_button: Button
+var mode_select: OptionButton
+var minutes_input: SpinBox
+
 var name_input: LineEdit
 var address_input: LineEdit
 
@@ -17,7 +22,10 @@ var players_list: VBoxContainer
 
 
 func _ready() -> void:
+	NetworkManager.lobby_scene_path = scene_file_path
+	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else str(ProjectSettings.get_setting("application/run/main_scene", ""))
 	create_interface()
+	NetworkManager.match_config_changed.connect(refresh_config)
 
 	NetworkManager.players_changed.connect(
 		refresh_players
@@ -32,6 +40,7 @@ func _ready() -> void:
 	)
 
 	refresh_players()
+	refresh_config()
 	update_buttons()
 
 	_on_status_changed(
@@ -242,10 +251,28 @@ func create_interface() -> void:
 
 	content.add_child(leave_button)
 
-	# Chua bat dau game o Day 07
+	mode_select = OptionButton.new()
+	mode_select.add_item("Sinh tồn", 0)
+	mode_select.add_item("Giới hạn thời gian", 1)
+	mode_select.item_selected.connect(func(_index: int): _config_changed())
+	content.add_child(mode_select)
+	minutes_input = SpinBox.new()
+	minutes_input.min_value = 1
+	minutes_input.max_value = 180
+	minutes_input.value = 60
+	minutes_input.suffix = " phút"
+	minutes_input.value_changed.connect(func(_value: float): _config_changed())
+	content.add_child(minutes_input)
+	ready_button = Button.new()
+	ready_button.text = "Sẵn sàng"
+	ready_button.pressed.connect(NetworkManager.toggle_ready)
+	content.add_child(ready_button)
+
+	# Start game
 	start_button = Button.new()
 
-	start_button.text = "Bắt đầu game - Day 07.2"
+	start_button.text = "Bắt đầu game"
+	start_button.pressed.connect(NetworkManager.request_start_match)
 
 	start_button.custom_minimum_size.y = 42
 
@@ -317,8 +344,13 @@ func update_buttons() -> void:
 	name_input.editable = not busy
 	address_input.editable = not busy
 
-	start_button.disabled = true
-	authority_button.disabled = not NetworkManager.is_connected
+	start_button.disabled = not NetworkManager.can_start_match()
+	authority_button.disabled = not NetworkManager.local_registered()
+	ready_button.disabled = not NetworkManager.local_registered() or NetworkManager.is_host
+	mode_select.disabled = not NetworkManager.is_host
+	minutes_input.editable = NetworkManager.is_host and NetworkManager.match_mode == 1
+	var local: Dictionary = NetworkManager.players.get(multiplayer.get_unique_id(), {}) if NetworkManager.is_connected else {}
+	ready_button.text = "Hủy sẵn sàng" if bool(local.get("ready", false)) else "Sẵn sàng"
 
 
 func refresh_players() -> void:
@@ -343,16 +375,19 @@ func refresh_players() -> void:
 
 		create_player_row(
 			str(data.get("name", "Người chơi")),
-			bool(data.get("is_host", false))
+			bool(data.get("is_host", false)),
+			bool(data.get("ready", false))
 		)
 
 	for i in range(6 - count):
 		create_empty_row()
+	update_buttons()
 
 
 func create_player_row(
 	player_name: String,
-	player_is_host: bool
+	player_is_host: bool,
+	player_ready: bool
 ) -> void:
 
 	var panel := PanelContainer.new()
@@ -392,7 +427,7 @@ func create_player_row(
 	if player_is_host:
 		role_label.text = "HOST"
 	else:
-		role_label.text = "CLIENT"
+		role_label.text = "READY" if player_ready else "NOT READY"
 
 	role_label.add_theme_color_override(
 		"font_color",
@@ -415,3 +450,12 @@ func create_empty_row() -> void:
 	)
 
 	players_list.add_child(label)
+
+
+func _config_changed() -> void:
+	NetworkManager.set_match_config(mode_select.get_selected_id(), int(minutes_input.value))
+
+func refresh_config() -> void:
+	mode_select.select(NetworkManager.match_mode)
+	minutes_input.set_value_no_signal(NetworkManager.match_minutes)
+	update_buttons()

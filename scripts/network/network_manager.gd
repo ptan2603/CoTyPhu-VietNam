@@ -4,6 +4,22 @@ extends Node
 signal players_changed
 signal status_changed(message: String)
 signal connection_changed
+signal match_config_changed
+signal network_turn_changed(active_seat: int, turn: int, round_number: int)
+var loaded_peers: Dictionary = {}
+var turn_test_ready: bool = false
+var test_active_seat: int = 0
+var test_turn: int = 1
+var test_round: int = 1
+
+var match_started: bool = false
+var match_seats: Dictionary = {}
+var match_names: Array[String] = []
+var match_mode: int = 0
+var match_minutes: int = 60
+var main_scene_path: String = ""
+var lobby_scene_path: String = ""
+var returning: bool = false
 
 const DEFAULT_PORT: int = 8081
 const MAX_PLAYERS: int = 6
@@ -75,7 +91,8 @@ func host_game(
 
 	players[1] = {
 		"name": local_player_name,
-		"is_host": true
+		"is_host": true,
+		"ready": true
 	}
 
 	set_status("Đã tạo phòng tại cổng %d" % port)
@@ -132,6 +149,16 @@ func disconnect_game() -> void:
 	is_connecting = false
 
 	players.clear()
+	match_started = false
+	loaded_peers.clear()
+	turn_test_ready = false
+	test_active_seat = 0
+	test_turn = 1
+	test_round = 1
+	match_seats.clear()
+	match_names.clear()
+	match_mode = 0
+	match_minutes = 60
 
 	set_status("Chưa kết nối")
 
@@ -164,6 +191,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if not is_host:
 		return
 
+	if match_started:
+		_abort_match.call_deferred()
+		return
 	players.erase(peer_id)
 
 	sync_players()
@@ -190,6 +220,9 @@ func _on_connection_failed() -> void:
 
 
 func _on_server_disconnected() -> void:
+	if match_started:
+		_abort_match.call_deferred()
+		return
 	disconnect_game()
 
 	set_status("Máy chủ đã ngắt kết nối")
@@ -209,13 +242,14 @@ func register_player(player_name: String) -> void:
 	if players.has(sender_id):
 		return
 
-	if players.size() >= MAX_PLAYERS:
+	if match_started or players.size() >= MAX_PLAYERS:
 		peer.disconnect_peer(sender_id)
 		return
 
 	players[sender_id] = {
 		"name": clean_name(player_name),
-		"is_host": false
+		"is_host": false,
+		"ready": false
 	}
 
 	print(
@@ -224,6 +258,7 @@ func register_player(player_name: String) -> void:
 	)
 
 	sync_players()
+	receive_config.rpc_id(sender_id, match_mode, match_minutes)
 
 
 func sync_players() -> void:
@@ -294,3 +329,153 @@ func _run_authority_test(sender_id: int) -> void:
 func receive_authority_test(message: String) -> void:
 	set_status(message)
 	print(message)
+
+
+func local_registered() -> bool:
+	return is_connected and players.has(multiplayer.get_unique_id())
+
+func toggle_ready() -> void:
+	if not local_registered() or is_host or match_started:
+		return
+	var data: Dictionary = players[multiplayer.get_unique_id()]
+	request_player_ready.rpc_id(1, not bool(data.get("ready", false)))
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_player_ready(value: bool) -> void:
+	if not is_host or not multiplayer.is_server() or match_started:
+		return
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender == 1 or not players.has(sender):
+		return
+	players[sender]["ready"] = value
+	sync_players()
+
+func set_match_config(mode: int, minutes: int) -> void:
+	if not is_host or match_started or not is_connected:
+		return
+	if mode not in [0, 1] or minutes < 1 or minutes > 180:
+		return
+	if mode == match_mode and minutes == match_minutes:
+		return
+	for id in players:
+		if int(id) != 1:
+			players[id]["ready"] = false
+	receive_config.rpc(mode, minutes)
+	sync_players()
+
+@rpc("authority", "call_local", "reliable")
+func receive_config(mode: int, minutes: int) -> void:
+	match_mode = mode
+	match_minutes = minutes
+	match_config_changed.emit()
+
+func can_start_match() -> bool:
+	if not is_host or not is_connected or match_started or players.size() < 2:
+		return false
+	for id in players:
+		if int(id) != 1 and not bool(players[id].get("ready", false)):
+			return false
+	return true
+
+func request_start_match() -> void:
+	if not can_start_match():
+		return
+	if main_scene_path.is_empty() or main_scene_path == lobby_scene_path or not ResourceLoader.exists(main_scene_path, "PackedScene"):
+		set_status("Hãy cấu hình Game Scene trong Inspector của Lobby")
+		return
+	begin_match.rpc(build_seat_map(), players, match_mode, match_minutes)
+
+@rpc("authority", "call_local", "reliable")
+func begin_match(seats: Dictionary, roster: Dictionary, mode: int, minutes: int) -> void:
+	if match_started or not is_connected:
+		return
+	match_started = true
+	match_seats = seats.duplicate(true)
+	match_names.clear()
+	match_names.resize(seats.size())
+	for id in seats:
+		match_names[int(seats[id])] = str(roster[id]["name"])
+	match_mode = mode
+	match_minutes = minutes
+	if is_host:
+		multiplayer.multiplayer_peer.refuse_new_connections = true
+	_enter_match.call_deferred()
+
+func _enter_match() -> void:
+	if not match_started:
+		return
+	var error: Error = get_tree().change_scene_to_file(main_scene_path)
+	if error != OK:
+		push_error("Cannot load Main: " + str(error))
+		_abort_match()
+
+func _abort_match() -> void:
+	if returning or not match_started:
+		return
+	returning = true
+	disconnect_game()
+	var error: Error = get_tree().change_scene_to_file(lobby_scene_path)
+	if error != OK:
+		push_error("Cannot return to Lobby: " + str(error))
+	returning = false
+
+func leave_match() -> void:
+	_abort_match.call_deferred()
+
+
+# Day 17.1: scene barrier and turn-only test, no dice or economy.
+func notify_main_loaded() -> void:
+	if not match_started or not is_connected:
+		return
+	if is_host:
+		_mark_main_loaded(1)
+	else:
+		report_main_loaded.rpc_id(1)
+
+@rpc("any_peer", "call_remote", "reliable")
+func report_main_loaded() -> void:
+	if is_host and multiplayer.is_server():
+		_mark_main_loaded(multiplayer.get_remote_sender_id())
+
+func _mark_main_loaded(sender: int) -> void:
+	if not match_started or turn_test_ready or not match_seats.has(sender) or not players.has(sender):
+		return
+	loaded_peers[sender] = true
+	print("[SceneReady] ", loaded_peers.size(), "/", match_seats.size())
+	if loaded_peers.size() == match_seats.size():
+		receive_test_turn.rpc(0, 1, 1)
+
+func can_pass_test_turn() -> bool:
+	return match_started and is_connected and turn_test_ready and int(match_seats.get(multiplayer.get_unique_id(), -1)) == test_active_seat
+
+func request_test_pass() -> void:
+	if not can_pass_test_turn():
+		return
+	if is_host:
+		_handle_test_pass(1, test_turn)
+	else:
+		request_test_pass_rpc.rpc_id(1, test_turn)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_test_pass_rpc(expected_turn: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_test_pass(multiplayer.get_remote_sender_id(), expected_turn)
+
+func _handle_test_pass(sender: int, expected_turn: int) -> void:
+	if not match_started or not turn_test_ready or expected_turn != test_turn or not can_act(sender, test_active_seat, match_seats):
+		print("[NetworkTurn] DENY peer ", sender)
+		return
+	var next_seat: int = (test_active_seat + 1) % match_seats.size()
+	var next_round: int = test_round + (1 if next_seat == 0 else 0)
+	receive_test_turn.rpc(next_seat, test_turn + 1, next_round)
+
+@rpc("authority", "call_local", "reliable")
+func receive_test_turn(active_seat: int, turn: int, round_number: int) -> void:
+	if not match_started or not is_connected:
+		return
+	turn_test_ready = true
+	test_active_seat = active_seat
+	test_turn = turn
+	test_round = round_number
+	print("[NetworkTurn] Seat ", active_seat, " | Turn ", turn, " | Round ", round_number)
+	network_turn_changed.emit(active_seat, turn, round_number)

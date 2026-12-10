@@ -57,6 +57,7 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
+var test_pass_button: Button
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
 
@@ -109,8 +110,25 @@ func _ready() -> void:
 	$UI.add_child(game_over_panel)
 	game_over_panel.replay_requested.connect(_replay_match)
 	turn_manager.game_finished.connect(_on_game_finished)
+	if NetworkManager.match_started:
+		turn_manager.game_mode = TurnManager.GameMode.TIMED if NetworkManager.match_mode == 1 else TurnManager.GameMode.SURVIVAL
+		turn_manager.time_limit_minutes = NetworkManager.match_minutes
 	turn_manager.start_game()
-
+	if NetworkManager.match_started:
+		turn_manager.game_started = false
+		turn_manager.set_message("Online Day 17.1 - Chờ tất cả máy tải bàn cờ")
+		test_pass_button = Button.new()
+		test_pass_button.text = "Chuyển lượt thử - Day 17.1"
+		test_pass_button.disabled = true
+		test_pass_button.pressed.connect(NetworkManager.request_test_pass)
+		$UI/HUD/VBoxContainer.add_child(test_pass_button)
+		NetworkManager.network_turn_changed.connect(_on_network_test_turn)
+		NetworkManager.notify_main_loaded.call_deferred()
+		var leave := Button.new()
+		leave.text = "Rời trận online"
+		leave.pressed.connect(NetworkManager.leave_match)
+		$UI/HUD/VBoxContainer.add_child(leave)
+		print("[Day16] Seat map: ", NetworkManager.match_seats)
 
 	update_tile_info()
 	update_turn_interface()
@@ -223,7 +241,6 @@ func roll_dice() -> void:
 
 	var dice_1: int = randi_range(1, 6)
 	var dice_2: int = randi_range(1, 6)
-	
 
 	player.record_stat("dice_rolls")
 	if dice_1 == dice_2:
@@ -1304,3 +1321,14 @@ func resolve_property_upgrade(
 		)
 
 	update_tile_info()
+
+
+func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> void:
+	player_manager.set_active_player(active_seat)
+	turn_manager.turn_number = turn
+	turn_manager.round_number = round_number
+	turn_manager.set_message("Day 17.1 - Chuyển lượt thử, chưa tung xúc xắc")
+	turn_manager.turn_changed.emit()
+	update_turn_interface()
+	if is_instance_valid(test_pass_button):
+		test_pass_button.disabled = not NetworkManager.can_pass_test_turn()

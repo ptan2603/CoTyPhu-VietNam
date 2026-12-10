@@ -129,11 +129,11 @@ func set_message(message: String) -> void:
 
 
 func can_roll() -> bool:
-	return current_state == TurnState.WAITING_ROLL
+	return not NetworkManager.match_started and current_state == TurnState.WAITING_ROLL
 
 
 func can_end_turn() -> bool:
-	return current_state == TurnState.WAITING_END_TURN
+	return not NetworkManager.match_started and current_state == TurnState.WAITING_END_TURN
 
 
 func begin_roll() -> bool:

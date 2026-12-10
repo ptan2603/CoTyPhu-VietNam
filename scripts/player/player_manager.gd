@@ -34,6 +34,9 @@ var is_moving: bool = false
 
 
 func _ready() -> void:
+	if NetworkManager.match_started:
+		player_count = NetworkManager.match_names.size()
+		starting_money = 1500
 	initialize_players()
 
 
@@ -72,7 +75,7 @@ func initialize_players() -> void:
 func create_player(index: int) -> void:
 	var data := PlayerData.new(
 		index,
-		"Người chơi %d" % (index + 1),
+		NetworkManager.match_names[index] if NetworkManager.match_started else "Người chơi %d" % (index + 1),
 		PLAYER_COLORS[index],
 		starting_money
 	)
