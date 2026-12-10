@@ -61,6 +61,7 @@ var online_tween: Tween
 var snapshot_wait: float = 0.0
 var debt_ui_revision: int = -1
 var card_ui_revision: int = -1
+var target_ui_revision: int = -1
 var online_card_depth: int = 0
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
@@ -134,6 +135,8 @@ func _ready() -> void:
 		upgrade_panel.decision_made.connect(_submit_online_upgrade)
 		NetworkManager.host_sale_requested.connect(_host_sale)
 		NetworkManager.special_requested.connect(_host_special_choice)
+		NetworkManager.target_requested.connect(_host_target_choice)
+		property_target_panel.target_selected.connect(NetworkManager.submit_target)
 		card_panel.card_confirmed.connect(func(): NetworkManager.submit_special(2))
 		building_panel.sale_requested.connect(NetworkManager.submit_sale)
 		NetworkManager.notify_main_loaded.call_deferred()
@@ -1360,6 +1363,8 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
+	
+	
 	_send_match_snapshot.call_deferred()
 
 
@@ -1367,10 +1372,8 @@ func _host_online_roll(seat: int) -> void:
 	if not NetworkManager.is_host:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
-	
 	var d1: int = randi_range(1, 6)
 	var d2: int = randi_range(1, 6)
-	
 	var steps: int = d1 + d2
 	online_card_depth = 0
 	player.record_stat("dice_rolls")
@@ -1472,6 +1475,7 @@ func _on_match_snapshot(data: Dictionary) -> void:
 	MatchSnapshot.apply(self, data)
 	_refresh_online_debt_ui()
 	_refresh_online_card_ui()
+	_refresh_online_target_ui()
 
 
 func _open_online_purchase() -> void:
@@ -1674,11 +1678,13 @@ func _continue_online_debt() -> void:
 
 
 func _online_finish(message: String, force_end: bool = false) -> void:
+	NetworkManager.pending_target.clear()
 	NetworkManager.move_phase = 0 if NetworkManager.purchase_again and not force_end else 2
 	NetworkManager.action_revision += 1
 	turn_manager.set_message(message)
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
 	_refresh_online_card_ui()
+	_refresh_online_target_ui()
 	update_tile_info()
 	update_turn_interface()
 	_send_match_snapshot()
@@ -1705,6 +1711,11 @@ func _online_resolve_special(player: PlayerData) -> void:
 			player_manager.send_player_to_jail(player.player_id)
 			NetworkManager.doubles_count = 0
 			_online_finish("Đã bị đưa vào tù", true)
+		"festival":
+			if not player.can_afford(FESTIVAL_FEE):
+				_online_finish("Không đủ tiền tổ chức lễ hội")
+			else:
+				_online_begin_target(player, "festival", "Tổ chức lễ hội ($50)", true)
 		"chance", "fortune":
 			if online_card_depth >= 16:
 				_online_finish("Giới hạn chuỗi thẻ")
@@ -1756,8 +1767,27 @@ func _host_special_choice(seat: int, choice: int) -> void:
 	NetworkManager.action_revision += 1
 	_refresh_online_card_ui()
 	var action: String = str(card.get("action", ""))
+	if action == "inflation":
+		_online_finish(property_effects.grant_inflation(seat))
+		return
+	if action == "rent_coupon":
+		_online_finish(property_effects.grant_coupon(seat))
+		return
+	if action == "tourism_grant":
+		_online_finish(property_effects.tourism_grant(seat))
+		return
+	if action == "visit_festival":
+		var destination: int = property_effects.festival_destination(seat)
+		if destination < 0:
+			_online_finish("Không có lễ hội phù hợp")
+			return
+		await _online_travel(player, 0, 0, posmod(destination - player.tile_position, 40), NetworkManager.purchase_again, false)
+		return
+	if action in ["power_outage", "protect_property", "earthquake", "gift_property", "festival", "emergency_repair", "building_grant", "storm", "cancel_festival"]:
+		_online_begin_target(player, action, str(card.get("title", action)))
+		return
 	if action not in ["receive_money", "pay_money", "move_to", "move_relative", "go_to_jail", "get_out_of_jail", "repair"]:
-		_online_finish("Hiệu ứng đặc biệt sẽ được xử lý ở Day 19.3")
+		_online_finish("Hành động thẻ không được hỗ trợ")
 		return
 	var result: Dictionary = special_tile_manager.resolve_card(seat, card)
 	match str(result.get("type", "none")):
@@ -1771,3 +1801,92 @@ func _host_special_choice(seat: int, choice: int) -> void:
 			await _online_travel(player, 0, 0, steps, NetworkManager.purchase_again, bool(result.get("collect_go", steps > 0)))
 		_:
 			_online_finish(str(result.get("message", "Đã xử lý thẻ")))
+
+
+func _online_begin_target(player: PlayerData, action: String, title: String, paid_festival: bool = false) -> void:
+	var ids: Array[int] = property_effects.targets(player.player_id, action)
+	if ids.is_empty():
+		_online_finish("Không có tài sản phù hợp")
+		return
+	NetworkManager.pending_target = {"action": action, "title": title, "ids": ids, "paid": paid_festival, "stage": 0, "tile": -1}
+	_online_publish_target()
+
+func _online_publish_target() -> void:
+	NetworkManager.move_phase = 9
+	NetworkManager.action_revision += 1
+	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE)
+	turn_manager.set_message("Chờ lựa chọn mục tiêu: " + str(NetworkManager.pending_target["title"]))
+	_refresh_online_target_ui()
+	update_turn_interface()
+	_send_match_snapshot()
+
+func _refresh_online_target_ui() -> void:
+	if NetworkManager.move_phase != 9 or NetworkManager.pending_target.is_empty() or not NetworkManager.local_can_move_action(9):
+		property_target_panel.hide()
+		property_target_panel.pending = false
+		target_ui_revision = -1
+		return
+	if target_ui_revision == NetworkManager.action_revision:
+		return
+	target_ui_revision = NetworkManager.action_revision
+	var task: Dictionary = NetworkManager.pending_target
+	var ids: Array[int] = []
+	ids.assign(task["ids"])
+	if int(task["stage"]) == 1:
+		property_target_panel.open_recipients(ids, player_manager)
+	else:
+		property_target_panel.open_targets(str(task["title"]), ids, property_manager, player_manager, bool(task["paid"]))
+
+func _host_target_choice(seat: int, choice: int) -> void:
+	if not NetworkManager.is_host or NetworkManager.move_phase != 9 or NetworkManager.pending_target.is_empty():
+		return
+	var task: Dictionary = NetworkManager.pending_target
+	var action: String = str(task["action"])
+	var player: PlayerData = player_manager.get_player(seat)
+	if player == null or player.is_bankrupt:
+		return
+	if bool(task["paid"]) and choice == -1 and int(task["stage"]) == 0:
+		_online_finish("Không tổ chức lễ hội")
+		return
+	var valid_tiles: Array[int] = property_effects.targets(seat, action)
+	if valid_tiles.is_empty():
+		_online_finish("Không có tài sản phù hợp")
+		return
+	if int(task["stage"]) == 1:
+		var recipients: Array[int] = property_effects.recipients(seat)
+		if recipients.is_empty():
+			_online_finish("Không có người nhận phù hợp")
+			return
+		if not valid_tiles.has(int(task["tile"])):
+			task["stage"] = 0
+			task["ids"] = valid_tiles
+			_online_publish_target()
+			return
+		if not recipients.has(choice) or not task["ids"].has(choice):
+			print("[Target] DENY recipient ", choice)
+			task["ids"] = recipients
+			_online_publish_target()
+			return
+		_online_finish(property_effects.apply_card(seat, action, int(task["tile"]), choice))
+		return
+	if not valid_tiles.has(choice) or not task["ids"].has(choice):
+		print("[Target] DENY tile ", choice)
+		task["ids"] = valid_tiles
+		_online_publish_target()
+		return
+	if action == "gift_property":
+		var recipients: Array[int] = property_effects.recipients(seat)
+		if recipients.is_empty():
+			_online_finish("Không có người nhận phù hợp")
+			return
+		task["tile"] = choice
+		task["stage"] = 1
+		task["ids"] = recipients
+		_online_publish_target()
+		return
+	if bool(task["paid"]) and not player.remove_money(FESTIVAL_FEE):
+		_online_finish("Không đủ tiền tổ chức lễ hội")
+		return
+	var message: String = property_effects.apply_card(seat, action, choice)
+	print("[Target] Seat ", seat, " | ", action, " | Tile ", choice)
+	_online_finish(message)

@@ -17,6 +17,8 @@ signal upgrade_retry
 signal host_sale_requested(seat: int, ids: Array[int])
 var pending_debt: Dictionary = {}
 var pending_card: Dictionary = {}
+var pending_target: Dictionary = {}
+signal target_requested(seat: int, choice: int)
 signal special_requested(seat: int, choice: int)
 var bankrupt_seats: Array[int] = []
 var purchase_again: bool = false
@@ -171,6 +173,7 @@ func disconnect_game() -> void:
 	loaded_peers.clear()
 	pending_debt.clear()
 	pending_card.clear()
+	pending_target.clear()
 	bankrupt_seats.clear()
 	snapshot_revision = 0
 	purchase_again = false
@@ -691,3 +694,23 @@ func _handle_special(sender: int, choice: int, revision: int) -> void:
 		print("[Special] DENY peer ", sender)
 		return
 	special_requested.emit(test_active_seat, choice)
+
+func submit_target(choice: int) -> void:
+	if not local_can_move_action(9):
+		return
+	if is_host:
+		_handle_target(1, choice, action_revision)
+	else:
+		request_target.rpc_id(1, choice, action_revision)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_target(choice: int, revision: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_target(multiplayer.get_remote_sender_id(), choice, revision)
+
+func _handle_target(sender: int, choice: int, revision: int) -> void:
+	if not is_host or not match_started or not turn_test_ready or move_phase != 9 or revision != action_revision or not can_act(sender, test_active_seat, match_seats) or bankrupt_seats.has(test_active_seat):
+		print("[Target] DENY peer ", sender)
+		return
+	action_revision += 1
+	target_requested.emit(test_active_seat, choice)
