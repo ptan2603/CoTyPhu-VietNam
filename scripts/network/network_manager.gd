@@ -7,15 +7,17 @@ signal connection_changed
 signal match_config_changed
 signal network_turn_changed(active_seat: int, turn: int, round_number: int)
 signal movement_started(seat: int, d1: int, d2: int, steps: int)
-signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool)
+signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool)
 signal host_roll_requested(seat: int)
 signal snapshot_received(data: Dictionary)
 signal host_purchase_requested(seat: int, level: int)
 signal purchase_retry
+signal host_upgrade_requested(seat: int, wants_upgrade: bool)
+signal upgrade_retry
 var purchase_again: bool = false
 var snapshot_revision: int = 0
 var action_revision: int = 0
-var move_phase: int = 0 # 0 roll, 1 moving, 2 end, 3 purchase
+var move_phase: int = 0 # 0 roll, 1 moving, 2 end, 3 purchase, 4 upgrade
 var doubles_count: int = 0
 var loaded_peers: Dictionary = {}
 var turn_test_ready: bool = false
@@ -512,13 +514,13 @@ func receive_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 	movement_started.emit(seat, d1, d2, steps)
 
 @rpc("authority", "call_local", "reliable")
-func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool) -> void:
+func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool) -> void:
 	if not match_started or not turn_test_ready:
 		return
 	purchase_again = again
-	move_phase = 3 if purchase else (0 if again else 2)
+	move_phase = 3 if purchase else (4 if upgrade else (0 if again else 2))
 	action_revision += 1
-	movement_finished.emit(seat, position, cash, stats, again, purchase)
+	movement_finished.emit(seat, position, cash, stats, again, purchase, upgrade)
 
 
 func publish_snapshot(data: Dictionary) -> void:
@@ -575,6 +577,48 @@ func retry_purchase() -> void:
 
 func finish_purchase() -> void:
 	if not is_host or move_phase != 3:
+		return
+	move_phase = 0 if purchase_again else 2
+	action_revision += 1
+
+
+func submit_upgrade(wants_upgrade: bool) -> void:
+	if not local_can_move_action(4):
+		return
+	if is_host:
+		_handle_upgrade(1, wants_upgrade, action_revision)
+	else:
+		request_upgrade.rpc_id(1, wants_upgrade, action_revision)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_upgrade(wants_upgrade: bool, revision: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_upgrade(multiplayer.get_remote_sender_id(), wants_upgrade, revision)
+
+func _handle_upgrade(sender: int, wants_upgrade: bool, revision: int) -> void:
+	if not is_host or not match_started or not turn_test_ready or move_phase != 4 or revision != action_revision or not can_act(sender, test_active_seat, match_seats):
+		print("[Upgrade] DENY peer ", sender)
+		return
+	host_upgrade_requested.emit(test_active_seat, wants_upgrade)
+
+func reject_upgrade() -> void:
+	if not is_host or move_phase != 4:
+		return
+	for id in match_seats:
+		if int(match_seats[id]) == test_active_seat:
+			if int(id) == 1:
+				upgrade_retry.emit()
+			else:
+				retry_upgrade.rpc_id(int(id))
+			return
+
+@rpc("authority", "call_remote", "reliable")
+func retry_upgrade() -> void:
+	if local_can_move_action(4):
+		upgrade_retry.emit()
+
+func finish_upgrade() -> void:
+	if not is_host or move_phase != 4:
 		return
 	move_phase = 0 if purchase_again else 2
 	action_revision += 1

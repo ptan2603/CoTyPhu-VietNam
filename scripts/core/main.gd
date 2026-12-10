@@ -126,6 +126,9 @@ func _ready() -> void:
 		NetworkManager.host_purchase_requested.connect(_host_purchase)
 		NetworkManager.purchase_retry.connect(_open_online_purchase)
 		property_panel.decision_made.connect(_submit_online_purchase)
+		NetworkManager.host_upgrade_requested.connect(_host_upgrade)
+		NetworkManager.upgrade_retry.connect(_open_online_upgrade)
+		upgrade_panel.decision_made.connect(_submit_online_upgrade)
 		NetworkManager.notify_main_loaded.call_deferred()
 		var leave := Button.new()
 		leave.text = "Rời trận online"
@@ -1345,6 +1348,24 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
 	_send_match_snapshot.call_deferred()
+	
+			# TEST DAY 18.2 - Client Upgrade
+	if NetworkManager.is_host and turn == 1:
+		var p: PlayerData = player_manager.get_player(1)
+
+		p.set_tile_position(6)
+
+		var success: bool = property_manager.buy_property(
+			1, 6, 2
+		)
+
+		p.set_tile_position(0)
+
+		player_manager.refresh_token_positions()
+		update_tile_info()
+		update_turn_interface()
+
+		print("[TEST] Client property created: ", success)
 
 
 func _host_online_roll(seat: int) -> void:
@@ -1352,11 +1373,14 @@ func _host_online_roll(seat: int) -> void:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
 	
-	var d1: int = randi_range(1, 6)
-	var d2: int = randi_range(1, 6)
+	#var d1: int = randi_range(1, 6)
+	#var d2: int = randi_range(1, 6)
 	
+	var d1: int = 1
+	var d2: int = 2 if seat == 0 else 5
 	
 	var steps: int = d1 + d2
+	
 	player.record_stat("dice_rolls")
 	if d1 == d2:
 		player.record_stat("doubles")
@@ -1375,7 +1399,8 @@ func _host_online_roll(seat: int) -> void:
 	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
 		return
 	var purchase: bool = steps > 0 and property_manager.is_purchasable(destination) and property_manager.get_owner_id(destination) == -1
-	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase)
+	var upgrade: bool = steps > 0 and str(BoardDataManager.get_tile(destination).get("type", "")) == "property" and property_manager.get_owner_id(destination) == seat and building_manager.get_level(destination) < 5
+	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase, upgrade)
 
 
 func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
@@ -1393,7 +1418,7 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
 
 
-func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool) -> void:
+func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool) -> void:
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
 	var player: PlayerData = player_manager.get_player(seat)
@@ -1403,10 +1428,12 @@ func _on_online_movement_end(seat: int, position: int, cash: int, stats: Diction
 	player_manager.refresh_token_positions()
 	is_moving = false
 	player_manager.is_moving = false
-	turn_manager.set_message("Chờ quyết định mua tài sản" if purchase else ("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt"))
-	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if purchase else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
+	turn_manager.set_message("Chờ quyết định mua tài sản" if purchase else ("Chờ quyết định nâng cấp" if upgrade else ("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt")))
+	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if (purchase or upgrade) else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
 	if purchase:
 		_open_online_purchase()
+	elif upgrade:
+		_open_online_upgrade()
 	update_tile_info()
 	update_turn_interface()
 	print("[Move] Seat ", seat, " | Position ", position, " | Cash ", cash)
@@ -1451,4 +1478,43 @@ func _host_purchase(seat: int, level: int) -> void:
 	update_tile_info()
 	update_turn_interface()
 	print("[Purchase] Seat ", seat, " | Tile ", tile, " | Level ", level, " | Cash ", player.money)
+	_send_match_snapshot()
+
+
+func _open_online_upgrade() -> void:
+	if not NetworkManager.local_can_move_action(4):
+		return
+	var player: PlayerData = player_manager.get_player(NetworkManager.test_active_seat)
+	var tile_id: int = player.tile_position
+	var level: int = building_manager.get_level(tile_id)
+	upgrade_panel.show_upgrade(
+		BoardDataManager.get_tile(tile_id), player, level,
+		building_manager.get_build_cost(tile_id),
+		property_manager.get_rent(tile_id),
+		property_manager.get_rent_at_level(tile_id, level + 1),
+		property_manager.has_color_bonus(player.player_id, tile_id),
+		building_manager.get_build_error(player.player_id, tile_id)
+	)
+
+func _submit_online_upgrade(wants_upgrade: bool) -> void:
+	NetworkManager.submit_upgrade(wants_upgrade)
+
+func _host_upgrade(seat: int, wants_upgrade: bool) -> void:
+	if not NetworkManager.is_host or NetworkManager.move_phase != 4:
+		return
+	var player: PlayerData = player_manager.get_player(seat)
+	var tile_id: int = player.tile_position
+	if wants_upgrade:
+		if not building_manager.build(seat, tile_id):
+			print("[Upgrade] DENY: ", building_manager.get_build_error(seat, tile_id))
+			NetworkManager.reject_upgrade()
+			return
+		turn_manager.set_message("Đã nâng cấp thành %s" % building_manager.get_level_text(tile_id))
+	else:
+		turn_manager.set_message("Đã bỏ qua nâng cấp")
+	NetworkManager.finish_upgrade()
+	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
+	update_tile_info()
+	update_turn_interface()
+	print("[Upgrade] Seat ", seat, " | Tile ", tile_id, " | Level ", building_manager.get_level(tile_id), " | Cash ", player.money)
 	_send_match_snapshot()
