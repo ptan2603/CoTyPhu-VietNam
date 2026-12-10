@@ -1348,24 +1348,6 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
 	_send_match_snapshot.call_deferred()
-	
-			# TEST DAY 18.2 - Client Upgrade
-	if NetworkManager.is_host and turn == 1:
-		var p: PlayerData = player_manager.get_player(1)
-
-		p.set_tile_position(6)
-
-		var success: bool = property_manager.buy_property(
-			1, 6, 2
-		)
-
-		p.set_tile_position(0)
-
-		player_manager.refresh_token_positions()
-		update_tile_info()
-		update_turn_interface()
-
-		print("[TEST] Client property created: ", success)
 
 
 func _host_online_roll(seat: int) -> void:
@@ -1373,14 +1355,10 @@ func _host_online_roll(seat: int) -> void:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
 	
-	#var d1: int = randi_range(1, 6)
-	#var d2: int = randi_range(1, 6)
-	
-	var d1: int = 1
-	var d2: int = 2 if seat == 0 else 5
+	var d1: int = randi_range(1, 6)
+	var d2: int = randi_range(1, 6)
 	
 	var steps: int = d1 + d2
-	
 	player.record_stat("dice_rolls")
 	if d1 == d2:
 		player.record_stat("doubles")
@@ -1400,7 +1378,10 @@ func _host_online_roll(seat: int) -> void:
 		return
 	var purchase: bool = steps > 0 and property_manager.is_purchasable(destination) and property_manager.get_owner_id(destination) == -1
 	var upgrade: bool = steps > 0 and str(BoardDataManager.get_tile(destination).get("type", "")) == "property" and property_manager.get_owner_id(destination) == seat and building_manager.get_level(destination) < 5
-	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase, upgrade)
+	var rent_result: Dictionary = {"blocked": false, "message": ""}
+	if steps > 0 and property_manager.is_purchasable(destination):
+		rent_result = _host_online_rent(player, destination)
+	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase, upgrade, bool(rent_result["blocked"]), str(rent_result["message"]))
 
 
 func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
@@ -1418,7 +1399,7 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
 
 
-func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool) -> void:
+func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String) -> void:
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
 	var player: PlayerData = player_manager.get_player(seat)
@@ -1429,7 +1410,9 @@ func _on_online_movement_end(seat: int, position: int, cash: int, stats: Diction
 	is_moving = false
 	player_manager.is_moving = false
 	turn_manager.set_message("Chờ quyết định mua tài sản" if purchase else ("Chờ quyết định nâng cấp" if upgrade else ("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt")))
-	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if (purchase or upgrade) else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
+	if not rent_message.is_empty():
+		turn_manager.set_message(rent_message + (" | Tung thêm" if again and not rent_blocked else ""))
+	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if (purchase or upgrade or rent_blocked) else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
 	if purchase:
 		_open_online_purchase()
 	elif upgrade:
@@ -1518,3 +1501,37 @@ func _host_upgrade(seat: int, wants_upgrade: bool) -> void:
 	update_turn_interface()
 	print("[Upgrade] Seat ", seat, " | Tile ", tile_id, " | Level ", building_manager.get_level(tile_id), " | Cash ", player.money)
 	_send_match_snapshot()
+
+
+# Day 18.3: host-only, synchronous rent settlement. Insufficient funds
+# deliberately hold the match until Day 19 implements network liquidation.
+func _host_online_rent(player: PlayerData, tile_id: int) -> Dictionary:
+	var result: Dictionary = {"blocked": false, "message": ""}
+	if not NetworkManager.is_host or NetworkManager.move_phase != 1 or player == null:
+		return result
+	var owner_id: int = property_manager.get_owner_id(tile_id)
+	if owner_id < 0 or owner_id == player.player_id:
+		return result
+	var owner: PlayerData = player_manager.get_player(owner_id)
+	if owner == null or owner.is_bankrupt:
+		return result
+	var base: int = property_manager.get_rent(tile_id)
+	if base <= 0:
+		result["message"] = "Không phải trả tiền thuê"
+		return result
+	var due: int = property_effects.preview_fee(player.player_id, base)
+	if property_effects.rent_coupons.has(player.player_id):
+		due = ceili(due * 0.5)
+	if not player.can_afford(due) or not player.remove_money(due):
+		result["blocked"] = true
+		result["message"] = "Thiếu tiền thuê: $%d / $%d cho %s. Chờ hệ thống xử lý nợ Day 19; hãy rời trận." % [player.money, due, owner.player_name]
+		print("[Rent] HOLD | Seat ", player.player_id, " | Tile ", tile_id, " | Due ", due)
+		return result
+	var inflated: int = property_effects.consume_inflation(player.player_id, base)
+	property_effects.consume_coupon(player.player_id, inflated)
+	player.record_stat("rent_paid", due)
+	owner.add_money(due)
+	owner.record_stat("rent_received", due)
+	result["message"] = "%s đã trả $%d tiền thuê cho %s" % [player.player_name, due, owner.player_name]
+	print("[Rent] Seat ", player.player_id, " | Owner ", owner_id, " | Tile ", tile_id, " | Paid ", due, " | Cash ", player.money, " | Owner cash ", owner.money)
+	return result

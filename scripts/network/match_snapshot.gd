@@ -91,7 +91,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 	for player in players.players:
 		player.data_changed.emit()
 	turns.set_message(str(data["status"]))
-	turns.set_state(TurnManager.TurnState.RESOLVING_TILE if NetworkManager.move_phase in [3, 4] else (TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN))
+	turns.set_state(TurnManager.TurnState.RESOLVING_TILE if NetworkManager.move_phase in [3, 4, 5] else (TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN))
 	main.dice_label.text = str(data["dice_text"])
 	main.update_tile_info()
 	main.update_turn_interface()

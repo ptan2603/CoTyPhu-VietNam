@@ -7,7 +7,7 @@ signal connection_changed
 signal match_config_changed
 signal network_turn_changed(active_seat: int, turn: int, round_number: int)
 signal movement_started(seat: int, d1: int, d2: int, steps: int)
-signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool)
+signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String)
 signal host_roll_requested(seat: int)
 signal snapshot_received(data: Dictionary)
 signal host_purchase_requested(seat: int, level: int)
@@ -17,7 +17,7 @@ signal upgrade_retry
 var purchase_again: bool = false
 var snapshot_revision: int = 0
 var action_revision: int = 0
-var move_phase: int = 0 # 0 roll, 1 moving, 2 end, 3 purchase, 4 upgrade
+var move_phase: int = 0 # 0 roll, 1 moving, 2 end, 3 purchase, 4 upgrade, 5 debt hold
 var doubles_count: int = 0
 var loaded_peers: Dictionary = {}
 var turn_test_ready: bool = false
@@ -514,13 +514,13 @@ func receive_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 	movement_started.emit(seat, d1, d2, steps)
 
 @rpc("authority", "call_local", "reliable")
-func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool) -> void:
+func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String) -> void:
 	if not match_started or not turn_test_ready:
 		return
 	purchase_again = again
-	move_phase = 3 if purchase else (4 if upgrade else (0 if again else 2))
+	move_phase = 5 if rent_blocked else (3 if purchase else (4 if upgrade else (0 if again else 2)))
 	action_revision += 1
-	movement_finished.emit(seat, position, cash, stats, again, purchase, upgrade)
+	movement_finished.emit(seat, position, cash, stats, again, purchase, upgrade, rent_blocked, rent_message)
 
 
 func publish_snapshot(data: Dictionary) -> void:
