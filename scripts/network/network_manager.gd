@@ -7,10 +7,15 @@ signal connection_changed
 signal match_config_changed
 signal network_turn_changed(active_seat: int, turn: int, round_number: int)
 signal movement_started(seat: int, d1: int, d2: int, steps: int)
-signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool)
+signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool)
 signal host_roll_requested(seat: int)
+signal snapshot_received(data: Dictionary)
+signal host_purchase_requested(seat: int, level: int)
+signal purchase_retry
+var purchase_again: bool = false
+var snapshot_revision: int = 0
 var action_revision: int = 0
-var move_phase: int = 0 # 0 roll, 1 moving, 2 end
+var move_phase: int = 0 # 0 roll, 1 moving, 2 end, 3 purchase
 var doubles_count: int = 0
 var loaded_peers: Dictionary = {}
 var turn_test_ready: bool = false
@@ -157,6 +162,8 @@ func disconnect_game() -> void:
 	players.clear()
 	match_started = false
 	loaded_peers.clear()
+	snapshot_revision = 0
+	purchase_again = false
 	action_revision = 0
 	move_phase = 0
 	doubles_count = 0
@@ -505,9 +512,69 @@ func receive_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 	movement_started.emit(seat, d1, d2, steps)
 
 @rpc("authority", "call_local", "reliable")
-func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool) -> void:
+func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool) -> void:
 	if not match_started or not turn_test_ready:
 		return
-	move_phase = 0 if again else 2
+	purchase_again = again
+	move_phase = 3 if purchase else (0 if again else 2)
 	action_revision += 1
-	movement_finished.emit(seat, position, cash, stats, again)
+	movement_finished.emit(seat, position, cash, stats, again, purchase)
+
+
+func publish_snapshot(data: Dictionary) -> void:
+	if not is_host or not match_started or not turn_test_ready or move_phase == 1:
+		return
+	snapshot_revision += 1
+	data["revision"] = snapshot_revision
+	receive_snapshot.rpc(data)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_snapshot(data: Dictionary) -> void:
+	if is_host or not match_started or not turn_test_ready or move_phase == 1:
+		return
+	if int(data.get("schema_version", 0)) != 2 or int(data.get("revision", 0)) <= snapshot_revision:
+		return
+	snapshot_revision = int(data["revision"])
+	snapshot_received.emit(data)
+
+
+func submit_purchase(level: int) -> void:
+	if not local_can_move_action(3):
+		return
+	if is_host:
+		_handle_purchase(1, level, action_revision)
+	else:
+		request_purchase.rpc_id(1, level, action_revision)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_purchase(level: int, revision: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_purchase(multiplayer.get_remote_sender_id(), level, revision)
+
+func _handle_purchase(sender: int, level: int, revision: int) -> void:
+	if not match_started or not turn_test_ready or move_phase != 3 or revision != action_revision or not can_act(sender, test_active_seat, match_seats):
+		print("[Purchase] DENY peer ", sender)
+		return
+	host_purchase_requested.emit(test_active_seat, level)
+
+func reject_purchase() -> void:
+	if not is_host or move_phase != 3:
+		return
+	for id in match_seats:
+		if int(match_seats[id]) == test_active_seat:
+			if int(id) == 1:
+				purchase_retry.emit()
+			else:
+				retry_purchase.rpc_id(int(id))
+			return
+
+@rpc("authority", "call_remote", "reliable")
+func retry_purchase() -> void:
+	if local_can_move_action(3):
+		purchase_retry.emit()
+
+func finish_purchase() -> void:
+	if not is_host or move_phase != 3:
+		return
+	move_phase = 0 if purchase_again else 2
+	action_revision += 1

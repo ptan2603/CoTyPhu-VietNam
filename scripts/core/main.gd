@@ -58,6 +58,7 @@ var turn_label: Label
 var status_label: Label
 var clock_label: Label
 var online_tween: Tween
+var snapshot_wait: float = 0.0
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
 
@@ -116,11 +117,15 @@ func _ready() -> void:
 	turn_manager.start_game()
 	if NetworkManager.match_started:
 		turn_manager.game_started = false
-		turn_manager.set_message("Online Day 17.2 - Chờ tất cả máy tải bàn cờ")
+		turn_manager.set_message("Online Day 17.3 - Chờ tất cả máy tải bàn cờ")
 		NetworkManager.network_turn_changed.connect(_on_network_test_turn)
 		NetworkManager.host_roll_requested.connect(_host_online_roll)
 		NetworkManager.movement_started.connect(_on_online_movement)
 		NetworkManager.movement_finished.connect(_on_online_movement_end)
+		NetworkManager.snapshot_received.connect(_on_match_snapshot)
+		NetworkManager.host_purchase_requested.connect(_host_purchase)
+		NetworkManager.purchase_retry.connect(_open_online_purchase)
+		property_panel.decision_made.connect(_submit_online_purchase)
 		NetworkManager.notify_main_loaded.call_deferred()
 		var leave := Button.new()
 		leave.text = "Rời trận online"
@@ -175,6 +180,10 @@ func create_turn_interface() -> void:
 
 
 func _process(_delta: float) -> void:
+	if NetworkManager.match_started and NetworkManager.is_host and NetworkManager.turn_test_ready:
+		snapshot_wait += _delta
+		if snapshot_wait >= 1.0 and NetworkManager.move_phase != 1:
+			_send_match_snapshot()
 	if not is_instance_valid(clock_label):
 		return
 	var seconds: int = int(turn_manager.elapsed_seconds)
@@ -1325,6 +1334,9 @@ func resolve_property_upgrade(
 
 
 func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> void:
+	if NetworkManager.is_host and not turn_manager.game_started:
+		turn_manager.last_tick_ms = Time.get_ticks_msec()
+		turn_manager.game_started = true
 	player_manager.set_active_player(active_seat)
 	turn_manager.turn_number = turn
 	turn_manager.round_number = round_number
@@ -1332,6 +1344,7 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
+	_send_match_snapshot.call_deferred()
 
 
 func _host_online_roll(seat: int) -> void:
@@ -1339,15 +1352,12 @@ func _host_online_roll(seat: int) -> void:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
 	
-	#var d1: int = randi_range(1, 6)
-	#var d2: int = randi_range(1, 6)
-	var d1: int = 2
-	var d2: int = 2
+	var d1: int = randi_range(1, 6)
+	var d2: int = randi_range(1, 6)
+	
 	
 	var steps: int = d1 + d2
-	
 	player.record_stat("dice_rolls")
-	
 	if d1 == d2:
 		player.record_stat("doubles")
 		NetworkManager.doubles_count += 1
@@ -1364,7 +1374,8 @@ func _host_online_roll(seat: int) -> void:
 	await get_tree().create_timer(maxf(0.1, steps * 0.18)).timeout
 	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
 		return
-	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again)
+	var purchase: bool = steps > 0 and property_manager.is_purchasable(destination) and property_manager.get_owner_id(destination) == -1
+	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again, purchase)
 
 
 func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
@@ -1382,7 +1393,7 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
 
 
-func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool) -> void:
+func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool) -> void:
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
 	var player: PlayerData = player_manager.get_player(seat)
@@ -1392,8 +1403,52 @@ func _on_online_movement_end(seat: int, position: int, cash: int, stats: Diction
 	player_manager.refresh_token_positions()
 	is_moving = false
 	player_manager.is_moving = false
-	turn_manager.set_message("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt")
-	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN)
+	turn_manager.set_message("Chờ quyết định mua tài sản" if purchase else ("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt"))
+	turn_manager.set_state(TurnManager.TurnState.RESOLVING_TILE if purchase else (TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN))
+	if purchase:
+		_open_online_purchase()
 	update_tile_info()
 	update_turn_interface()
 	print("[Move] Seat ", seat, " | Position ", position, " | Cash ", cash)
+	_send_match_snapshot.call_deferred()
+
+
+func _send_match_snapshot() -> void:
+	if not NetworkManager.is_host or not NetworkManager.match_started or not NetworkManager.turn_test_ready or NetworkManager.move_phase == 1:
+		return
+	snapshot_wait = 0.0
+	turn_manager.update_clock()
+	NetworkManager.publish_snapshot(MatchSnapshot.capture(self))
+
+func _on_match_snapshot(data: Dictionary) -> void:
+	MatchSnapshot.apply(self, data)
+
+
+func _open_online_purchase() -> void:
+	if not NetworkManager.local_can_move_action(3):
+		return
+	var player: PlayerData = player_manager.get_player(NetworkManager.test_active_seat)
+	property_panel.show_property(BoardDataManager.get_tile(player.tile_position), player, property_manager)
+
+func _submit_online_purchase(level: int) -> void:
+	NetworkManager.submit_purchase(level)
+
+func _host_purchase(seat: int, level: int) -> void:
+	if not NetworkManager.is_host or NetworkManager.move_phase != 3:
+		return
+	var player: PlayerData = player_manager.get_player(seat)
+	var tile: int = player.tile_position
+	if level == -1:
+		turn_manager.set_message("Đã bỏ qua mua tài sản")
+	elif level >= 0 and property_manager.can_buy(seat, tile, level) and property_manager.buy_property(seat, tile, level):
+		turn_manager.set_message("Đã mua tài sản với giá $%d" % property_manager.get_purchase_price(tile, level))
+	else:
+		print("[Purchase] DENY invalid level or funds: ", level)
+		NetworkManager.reject_purchase()
+		return
+	NetworkManager.finish_purchase()
+	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
+	update_tile_info()
+	update_turn_interface()
+	print("[Purchase] Seat ", seat, " | Tile ", tile, " | Level ", level, " | Cash ", player.money)
+	_send_match_snapshot()

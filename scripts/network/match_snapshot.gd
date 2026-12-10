@@ -1,7 +1,7 @@
 class_name MatchSnapshot
 extends RefCounted
 
-# Read-only contract for later host broadcasts. No RPC or client apply yet.
+# Stable-state snapshot; never applied during movement.
 static func capture(main: Node) -> Dictionary:
 	var rows: Array[Dictionary] = []
 	for player in main.player_manager.players:
@@ -9,7 +9,12 @@ static func capture(main: Node) -> Dictionary:
 	var turns = main.turn_manager
 	var effects = main.property_effects
 	return {
-		"schema_version": 1,
+		"schema_version": 2,
+		"action_revision": NetworkManager.action_revision,
+		"move_phase": NetworkManager.move_phase,
+		"doubles_count": NetworkManager.doubles_count,
+		"dice_text": main.dice_label.text,
+		"status": turns.status_message,
 		"players": rows,
 		"active_player_id": main.player_manager.get_active_player().player_id,
 		"turn": turns.turn_number,
@@ -30,3 +35,63 @@ static func capture(main: Node) -> Dictionary:
 		"inflation": effects.inflation.duplicate(true),
 		"results": main.match_results.duplicate(true)
 	}
+
+
+static func apply(main: Node, data: Dictionary) -> void:
+	var turns = main.turn_manager
+	var players = main.player_manager
+	var properties = main.property_manager
+	var buildings = main.building_manager
+	var effects = main.property_effects
+	var old_owners: Dictionary = properties.property_owners.duplicate()
+	var old_levels: Dictionary = buildings.building_levels.duplicate()
+	var old_round: int = turns.round_number
+	var effects_changed: bool = effects.festival_tile != int(data["festival_tile"]) or effects.outages != data["outages"] or effects.storms != data["storms"] or effects.shields != data["shields"]
+	for row in data["players"]:
+		var player: PlayerData = players.get_player(int(row["player_id"]))
+		if player == null:
+			continue
+		player.player_name = str(row["player_name"])
+		player.money = int(row["money"])
+		player.tile_position = int(row["tile_position"])
+		player.property_purchase_count = int(row["property_purchase_count"])
+		player.owned_properties.assign(row["owned_properties"])
+		player.is_in_jail = bool(row["is_in_jail"])
+		player.jail_turns = int(row["jail_turns"])
+		player.jail_free_cards = int(row["jail_free_cards"])
+		player.is_bankrupt = bool(row["is_bankrupt"])
+		player.stats = row["stats"].duplicate(true)
+	properties.property_owners = data["owners"].duplicate(true)
+	buildings.building_levels = data["buildings"].duplicate(true)
+	effects.festival_tile = int(data["festival_tile"])
+	effects.outages = data["outages"].duplicate(true)
+	effects.storms = data["storms"].duplicate(true)
+	effects.shields = data["shields"].duplicate(true)
+	effects.rent_coupons = data["coupons"].duplicate(true)
+	effects.inflation = data["inflation"].duplicate(true)
+	turns.turn_number = int(data["turn"])
+	turns.round_number = int(data["round"])
+	turns.elapsed_seconds = float(data["elapsed_seconds"])
+	turns.time_expired = bool(data["time_expired"])
+	NetworkManager.test_active_seat = int(data["active_player_id"])
+	NetworkManager.test_turn = turns.turn_number
+	NetworkManager.test_round = turns.round_number
+	NetworkManager.action_revision = int(data["action_revision"])
+	NetworkManager.move_phase = int(data["move_phase"])
+	NetworkManager.doubles_count = int(data["doubles_count"])
+	players.set_active_player(NetworkManager.test_active_seat)
+	for tile in range(40):
+		if old_owners.get(tile, -1) != properties.property_owners.get(tile, -1):
+			properties.update_ownership_marker(tile)
+		if old_levels.get(tile, 0) != buildings.building_levels.get(tile, 0):
+			buildings.update_building_model(tile)
+		if effects_changed or old_round != turns.round_number:
+			effects._refresh(tile)
+	players.refresh_token_positions()
+	for player in players.players:
+		player.data_changed.emit()
+	turns.set_message(str(data["status"]))
+	turns.set_state(TurnManager.TurnState.RESOLVING_TILE if NetworkManager.move_phase == 3 else (TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN))
+	main.dice_label.text = str(data["dice_text"])
+	main.update_tile_info()
+	main.update_turn_interface()
