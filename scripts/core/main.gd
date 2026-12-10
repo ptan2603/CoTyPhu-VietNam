@@ -1,6 +1,8 @@
 
 extends Node3D
 
+const FESTIVAL_FEE: int = 50
+
 @onready var board = $Board
 
 @onready var player_manager = $PlayerManager
@@ -108,7 +110,8 @@ func _ready() -> void:
 	game_over_panel.replay_requested.connect(_replay_match)
 	turn_manager.game_finished.connect(_on_game_finished)
 	turn_manager.start_game()
-	
+
+
 	update_tile_info()
 	update_turn_interface()
 
@@ -220,6 +223,7 @@ func roll_dice() -> void:
 
 	var dice_1: int = randi_range(1, 6)
 	var dice_2: int = randi_range(1, 6)
+	
 
 	player.record_stat("dice_rolls")
 	if dice_1 == dice_2:
@@ -577,9 +581,22 @@ func resolve_festival_square(player: PlayerData) -> void:
 			turn_manager.set_message("Không có tài sản phù hợp để tổ chức lễ hội")
 		return
 
-	property_target_panel.open_targets("Quảng trường Lễ hội", ids, property_manager, player_manager)
+	if not player.can_afford(FESTIVAL_FEE):
+		turn_manager.set_message("Không đủ $%d để tổ chức lễ hội" % FESTIVAL_FEE)
+		return
+
+	property_target_panel.open_targets("Tổ chức lễ hội ($%d)" % FESTIVAL_FEE, ids, property_manager, player_manager, true)
 	var chosen: int = await property_target_panel.target_selected
-	turn_manager.set_message(property_effects.apply_card(player.player_id, "festival", chosen))
+	if chosen == -1:
+		turn_manager.set_message("Không tổ chức lễ hội")
+		return
+	if not property_effects.targets(player.player_id, "festival").has(chosen):
+		turn_manager.set_message("Tài sản không hợp lệ")
+		return
+	if not player.remove_money(FESTIVAL_FEE):
+		turn_manager.set_message("Không đủ tiền tổ chức lễ hội")
+		return
+	turn_manager.set_message("Đã trả $%d. %s" % [FESTIVAL_FEE, property_effects.apply_card(player.player_id, "festival", chosen)])
 	update_tile_info()
 
 
@@ -683,7 +700,7 @@ func update_tile_info() -> void:
 				tile_price_label.text = "Phí thăm tù: $%d (chưa tính Lạm phát)" % special_tile_manager.get_jail_visit_fee(player.player_id)
 
 		"festival":
-			tile_price_label.text = "Tổ chức lễ hội miễn phí - Tiền thuê x3"
+			tile_price_label.text = "Tổ chức lễ hội: $%d - Tiền thuê x3" % FESTIVAL_FEE
 
 		"go_to_jail":
 			tile_price_label.text = "Đi đến nhà tù"

@@ -8,6 +8,7 @@ var host_button: Button
 var join_button: Button
 var leave_button: Button
 var start_button: Button
+var authority_button: Button
 
 var status_label: Label
 var player_count_label: Label
@@ -252,6 +253,11 @@ func create_interface() -> void:
 
 	content.add_child(start_button)
 
+	authority_button = Button.new()
+	authority_button.text = "Kiểm tra quyền - Day 15"
+	authority_button.pressed.connect(NetworkManager.request_authority_test)
+	content.add_child(authority_button)
+
 	# Trang thai ket noi
 	status_label = Label.new()
 
@@ -312,6 +318,7 @@ func update_buttons() -> void:
 	address_input.editable = not busy
 
 	start_button.disabled = true
+	authority_button.disabled = not NetworkManager.is_connected
 
 
 func refresh_players() -> void:

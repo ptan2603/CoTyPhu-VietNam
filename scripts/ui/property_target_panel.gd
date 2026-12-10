@@ -31,7 +31,7 @@ func _ready() -> void:
 	scroll.add_child(items)
 	hide()
 
-func open_targets(title: String, ids: Array[int], properties: PropertyManager, players: Node) -> void:
+func open_targets(title: String, ids: Array[int], properties: PropertyManager, players: Node, allow_cancel: bool = false) -> void:
 	heading.text = title + " — Chọn một tài sản"
 	for child in items.get_children():
 		items.remove_child(child)
@@ -44,6 +44,12 @@ func open_targets(title: String, ids: Array[int], properties: PropertyManager, p
 		button.custom_minimum_size.y = 44
 		button.pressed.connect(_choose.bind(tile_id))
 		items.add_child(button)
+	if allow_cancel:
+		var cancel := Button.new()
+		cancel.text = "Không tổ chức lễ hội"
+		cancel.custom_minimum_size.y = 44
+		cancel.pressed.connect(_choose.bind(-1))
+		items.add_child(cancel)
 	pending = true
 	show()
 

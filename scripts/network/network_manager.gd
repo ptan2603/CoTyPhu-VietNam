@@ -245,3 +245,52 @@ func receive_players(
 
 func get_player_count() -> int:
 	return players.size()
+
+# Day 15: lobby-only authority probe. No gameplay mutation.
+func build_seat_map() -> Dictionary:
+	var result: Dictionary = {}
+	var ids: Array = players.keys()
+	ids.sort()
+	for i in range(ids.size()):
+		result[int(ids[i])] = i
+	return result
+
+
+func can_act(sender_id: int, active_player_id: int, seats: Dictionary) -> bool:
+	return is_host and is_connected and players.has(sender_id) and seats.has(sender_id) and int(seats[sender_id]) == active_player_id
+
+
+func request_authority_test() -> void:
+	if not is_connected:
+		return
+	if is_host:
+		_run_authority_test(1)
+	else:
+		probe_authority.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func probe_authority() -> void:
+	if not is_host or not multiplayer.is_server():
+		return
+	_run_authority_test(multiplayer.get_remote_sender_id())
+
+
+func _run_authority_test(sender_id: int) -> void:
+	if not is_host or not players.has(sender_id):
+		return
+	var seats: Dictionary = build_seat_map()
+	# Simulated active seat is 0, not an actual match.
+	var allowed: bool = can_act(sender_id, 0, seats)
+	var message: String = "[Authority] Peer %d | Seat %d | %s" % [sender_id, int(seats[sender_id]), "ACCEPT" if allowed else "DENY"]
+	print(message)
+	if sender_id == 1:
+		set_status(message)
+	else:
+		receive_authority_test.rpc_id(sender_id, message)
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_authority_test(message: String) -> void:
+	set_status(message)
+	print(message)

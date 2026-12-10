@@ -146,7 +146,7 @@ func get_default_description(
 			return "Khu vực nhà tù."
 
 		"festival":
-			return "Tổ chức lễ hội miễn phí trên tài sản của bạn. Tiền thuê x3."
+			return "Tùy chọn tổ chức lễ hội với phí $50 trên tài sản của bạn. Tiền thuê x3."
 
 		"go_to_jail":
 			return "Ô đưa người chơi vào tù."

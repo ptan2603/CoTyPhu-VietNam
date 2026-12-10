@@ -25,7 +25,7 @@
 	{"id":17,"name":"Khí Vận","type":"fortune","color":"#FFC107"},
 	{"id":18,"name":"Kha Vạn Cân","type":"property","price":180,"rent":18,"house_price":100,"hotel_price":100,"rent_levels":[18,90,270,810,1440,2250],"group":"red","color":"#D32F2F"},
 	{"id":19,"name":"Phạm Thế Hiển","type":"property","price":200,"rent":20,"house_price":100,"hotel_price":100,"rent_levels":[20,100,300,900,1600,2500],"group":"red","color":"#D32F2F"},
-	{"id":20,"name":"Quảng trường Lễ hội","type":"festival","color":"#E5B86B","description":"Dừng tại đây để tổ chức lễ hội miễn phí trên một tài sản của bạn. Tiền thuê x3; lễ hội trước đó kết thúc."},
+	{"id":20,"name":"Quảng trường Lễ hội","type":"festival","color":"#E5B86B","description":"Dừng tại đây để tùy chọn tổ chức lễ hội với phí $50 trên một tài sản của bạn. Tiền thuê x3; lễ hội trước đó kết thúc khi tổ chức thành công."},
 	{"id":21,"name":"Huỳnh Tấn Phát","type":"property","price":240,"rent":24,"house_price":150,"hotel_price":150,"rent_levels":[24,120,360,1080,1920,3000],"group":"pink","color":"#C2185B"},
 	{"id":22,"name":"Cơ Hội","type":"chance","color":"#E91E63"},
 	{"id":23,"name":"Hùng Vương","type":"property","price":240,"rent":24,"house_price":150,"hotel_price":150,"rent_levels":[24,120,360,1080,1920,3000],"group":"pink","color":"#C2185B"},
