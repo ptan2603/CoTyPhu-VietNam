@@ -129,11 +129,11 @@ func set_message(message: String) -> void:
 
 
 func can_roll() -> bool:
-	return not NetworkManager.match_started and current_state == TurnState.WAITING_ROLL
+	return NetworkManager.local_can_move_action(0) if NetworkManager.match_started else current_state == TurnState.WAITING_ROLL
 
 
 func can_end_turn() -> bool:
-	return not NetworkManager.match_started and current_state == TurnState.WAITING_END_TURN
+	return NetworkManager.local_can_move_action(2) if NetworkManager.match_started else current_state == TurnState.WAITING_END_TURN
 
 
 func begin_roll() -> bool:
@@ -198,6 +198,9 @@ func finish_action(
 
 
 func end_turn() -> void:
+	if NetworkManager.match_started:
+		NetworkManager.submit_move_action(2)
+		return
 	if not can_end_turn():
 		return
 

@@ -6,6 +6,12 @@ signal status_changed(message: String)
 signal connection_changed
 signal match_config_changed
 signal network_turn_changed(active_seat: int, turn: int, round_number: int)
+signal movement_started(seat: int, d1: int, d2: int, steps: int)
+signal movement_finished(seat: int, position: int, cash: int, stats: Dictionary, again: bool)
+signal host_roll_requested(seat: int)
+var action_revision: int = 0
+var move_phase: int = 0 # 0 roll, 1 moving, 2 end
+var doubles_count: int = 0
 var loaded_peers: Dictionary = {}
 var turn_test_ready: bool = false
 var test_active_seat: int = 0
@@ -151,6 +157,9 @@ func disconnect_game() -> void:
 	players.clear()
 	match_started = false
 	loaded_peers.clear()
+	action_revision = 0
+	move_phase = 0
+	doubles_count = 0
 	turn_test_ready = false
 	test_active_seat = 0
 	test_turn = 1
@@ -445,37 +454,60 @@ func _mark_main_loaded(sender: int) -> void:
 	if loaded_peers.size() == match_seats.size():
 		receive_test_turn.rpc(0, 1, 1)
 
-func can_pass_test_turn() -> bool:
-	return match_started and is_connected and turn_test_ready and int(match_seats.get(multiplayer.get_unique_id(), -1)) == test_active_seat
-
-func request_test_pass() -> void:
-	if not can_pass_test_turn():
-		return
-	if is_host:
-		_handle_test_pass(1, test_turn)
-	else:
-		request_test_pass_rpc.rpc_id(1, test_turn)
-
-@rpc("any_peer", "call_remote", "reliable")
-func request_test_pass_rpc(expected_turn: int) -> void:
-	if is_host and multiplayer.is_server():
-		_handle_test_pass(multiplayer.get_remote_sender_id(), expected_turn)
-
-func _handle_test_pass(sender: int, expected_turn: int) -> void:
-	if not match_started or not turn_test_ready or expected_turn != test_turn or not can_act(sender, test_active_seat, match_seats):
-		print("[NetworkTurn] DENY peer ", sender)
-		return
-	var next_seat: int = (test_active_seat + 1) % match_seats.size()
-	var next_round: int = test_round + (1 if next_seat == 0 else 0)
-	receive_test_turn.rpc(next_seat, test_turn + 1, next_round)
-
 @rpc("authority", "call_local", "reliable")
 func receive_test_turn(active_seat: int, turn: int, round_number: int) -> void:
 	if not match_started or not is_connected:
 		return
 	turn_test_ready = true
+	move_phase = 0
+	doubles_count = 0
+	action_revision += 1
 	test_active_seat = active_seat
 	test_turn = turn
 	test_round = round_number
 	print("[NetworkTurn] Seat ", active_seat, " | Turn ", turn, " | Round ", round_number)
 	network_turn_changed.emit(active_seat, turn, round_number)
+
+
+func local_can_move_action(phase: int) -> bool:
+	return match_started and is_connected and turn_test_ready and move_phase == phase and int(match_seats.get(multiplayer.get_unique_id(), -1)) == test_active_seat
+
+func submit_move_action(phase: int) -> void:
+	if not local_can_move_action(phase):
+		return
+	if is_host:
+		_handle_move_action(1, phase, action_revision)
+	else:
+		request_move_action.rpc_id(1, phase, action_revision)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_move_action(phase: int, revision: int) -> void:
+	if is_host and multiplayer.is_server():
+		_handle_move_action(multiplayer.get_remote_sender_id(), phase, revision)
+
+func _handle_move_action(sender: int, phase: int, revision: int) -> void:
+	if not match_started or not turn_test_ready or revision != action_revision or phase != move_phase or phase not in [0, 2] or not can_act(sender, test_active_seat, match_seats):
+		print("[Move] DENY peer ", sender)
+		return
+	if phase == 0:
+		move_phase = 1
+		host_roll_requested.emit(test_active_seat)
+	else:
+		var next: int = (test_active_seat + 1) % match_seats.size()
+		receive_test_turn.rpc(next, test_turn + 1, test_round + (1 if next == 0 else 0))
+
+@rpc("authority", "call_local", "reliable")
+func receive_movement(seat: int, d1: int, d2: int, steps: int) -> void:
+	if not match_started or not turn_test_ready:
+		return
+	move_phase = 1
+	action_revision += 1
+	movement_started.emit(seat, d1, d2, steps)
+
+@rpc("authority", "call_local", "reliable")
+func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool) -> void:
+	if not match_started or not turn_test_ready:
+		return
+	move_phase = 0 if again else 2
+	action_revision += 1
+	movement_finished.emit(seat, position, cash, stats, again)

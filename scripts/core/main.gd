@@ -57,7 +57,7 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
-var test_pass_button: Button
+var online_tween: Tween
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
 
@@ -116,13 +116,11 @@ func _ready() -> void:
 	turn_manager.start_game()
 	if NetworkManager.match_started:
 		turn_manager.game_started = false
-		turn_manager.set_message("Online Day 17.1 - Chờ tất cả máy tải bàn cờ")
-		test_pass_button = Button.new()
-		test_pass_button.text = "Chuyển lượt thử - Day 17.1"
-		test_pass_button.disabled = true
-		test_pass_button.pressed.connect(NetworkManager.request_test_pass)
-		$UI/HUD/VBoxContainer.add_child(test_pass_button)
+		turn_manager.set_message("Online Day 17.2 - Chờ tất cả máy tải bàn cờ")
 		NetworkManager.network_turn_changed.connect(_on_network_test_turn)
+		NetworkManager.host_roll_requested.connect(_host_online_roll)
+		NetworkManager.movement_started.connect(_on_online_movement)
+		NetworkManager.movement_finished.connect(_on_online_movement_end)
 		NetworkManager.notify_main_loaded.call_deferred()
 		var leave := Button.new()
 		leave.text = "Rời trận online"
@@ -218,6 +216,9 @@ func _replay_match() -> void:
 
 
 func roll_dice() -> void:
+	if NetworkManager.match_started:
+		NetworkManager.submit_move_action(0)
+		return
 	if building_panel.visible:
 		return
 
@@ -1327,8 +1328,72 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	player_manager.set_active_player(active_seat)
 	turn_manager.turn_number = turn
 	turn_manager.round_number = round_number
-	turn_manager.set_message("Day 17.1 - Chuyển lượt thử, chưa tung xúc xắc")
+	turn_manager.set_message("Online - Chờ tung xúc xắc")
+	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
-	if is_instance_valid(test_pass_button):
-		test_pass_button.disabled = not NetworkManager.can_pass_test_turn()
+
+
+func _host_online_roll(seat: int) -> void:
+	if not NetworkManager.is_host:
+		return
+	var player: PlayerData = player_manager.get_player(seat)
+	
+	#var d1: int = randi_range(1, 6)
+	#var d2: int = randi_range(1, 6)
+	var d1: int = 2
+	var d2: int = 2
+	
+	var steps: int = d1 + d2
+	
+	player.record_stat("dice_rolls")
+	
+	if d1 == d2:
+		player.record_stat("doubles")
+		NetworkManager.doubles_count += 1
+	else:
+		NetworkManager.doubles_count = 0
+	var again: bool = d1 == d2 and NetworkManager.doubles_count < 3
+	# Movement-only milestone: third double ends turn; jail rules in Day 19.
+	if NetworkManager.doubles_count >= 3:
+		steps = 0
+	var destination: int = posmod(player.tile_position + steps, 40)
+	if player.tile_position + steps >= 40:
+		player_manager.reward_pass_go(seat)
+	NetworkManager.receive_movement.rpc(seat, d1, d2, steps)
+	await get_tree().create_timer(maxf(0.1, steps * 0.18)).timeout
+	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
+		return
+	NetworkManager.receive_movement_end.rpc(seat, destination, player.money, player.stats.duplicate(true), again)
+
+
+func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
+	var player: PlayerData = player_manager.get_player(seat)
+	var token: PlayerToken = player_manager.tokens[seat]
+	is_moving = true
+	player_manager.is_moving = true
+	dice_label.text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
+	turn_manager.set_message("Đang di chuyển (Day 17.2)")
+	turn_manager.set_state(TurnManager.TurnState.MOVING)
+	if steps > 0:
+		online_tween = create_tween()
+		for i in range(1, steps + 1):
+			var tile: int = posmod(player.tile_position + i, 40)
+			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
+
+
+func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool) -> void:
+	if online_tween != null and online_tween.is_valid():
+		online_tween.kill()
+	var player: PlayerData = player_manager.get_player(seat)
+	player.money = cash
+	player.stats = stats.duplicate(true)
+	player.set_tile_position(position)
+	player_manager.refresh_token_positions()
+	is_moving = false
+	player_manager.is_moving = false
+	turn_manager.set_message("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt")
+	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if again else TurnManager.TurnState.WAITING_END_TURN)
+	update_tile_info()
+	update_turn_interface()
+	print("[Move] Seat ", seat, " | Position ", position, " | Cash ", cash)
