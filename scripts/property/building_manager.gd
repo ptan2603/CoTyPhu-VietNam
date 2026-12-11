@@ -2,6 +2,8 @@
 class_name BuildingManager
 extends Node
 
+const Visuals = preload("res://scripts/board/board_visuals.gd")
+
 signal building_changed(tile_id: int)
 
 @onready var board = $"../Board"
@@ -244,6 +246,7 @@ func update_building_model(tile_id: int) -> void:
 		var old_model = building_models[tile_id]
 
 		if is_instance_valid(old_model):
+			old_model.hide()
 			old_model.queue_free()
 
 		building_models.erase(tile_id)
@@ -285,7 +288,7 @@ func update_building_model(tile_id: int) -> void:
 
 		create_house(
 			root,
-			Vector3(x, 0, -0.52)
+			Vector3(x, 0, -0.72)
 		)
 
 
@@ -300,59 +303,24 @@ func create_house(
 
 	house.position = house_position
 
-	create_box(
-		house,
-		Vector3(0.18, 0.20, 0.24),
-		Vector3(0, 0.10, 0),
-		Color("#388E3C")
-	)
-
-	create_box(
-		house,
-		Vector3(0.20, 0.05, 0.26),
-		Vector3(0, 0.225, 0),
-		Color("#1B5E20")
-	)
-
-	create_box(
-		house,
-		Vector3(0.06, 0.09, 0.02),
-		Vector3(0, 0.045, 0.13),
-		Color("#E8D39C")
-	)
+	Visuals.box(house, Vector3(0.17, 0.17, 0.22), Vector3(0, 0.085, 0), Color("#66A66C"))
+	var roof := Visuals.cylinder(house, 0.0, 0.155, 0.12, Vector3(0, 0.23, 0), Color("#245B39"), 4)
+	roof.rotation_degrees.y = 45
+	Visuals.box(house, Vector3(0.055, 0.085, 0.012), Vector3(0, 0.043, 0.116), Color("#6B4934"))
+	for x in [-0.05, 0.05]:
+		Visuals.box(house, Vector3(0.035, 0.045, 0.012), Vector3(x, 0.12, 0.116), Color("#E8D39C"))
 
 
 func create_hotel(parent: Node3D) -> void:
 	var hotel := Node3D.new()
-
 	parent.add_child(hotel)
-
-	hotel.position = Vector3(0, 0, -0.52)
-
-	create_box(
-		hotel,
-		Vector3(0.75, 0.38, 0.30),
-		Vector3(0, 0.19, 0),
-		Color("#D32F2F")
-	)
-
-	create_box(
-		hotel,
-		Vector3(0.80, 0.07, 0.34),
-		Vector3(0, 0.415, 0),
-		Color("#8E2424")
-	)
-
-	for i in range(3):
-		var x: float = \
-			(float(i) - 1.0) * 0.20
-
-		create_box(
-			hotel,
-			Vector3(0.09, 0.10, 0.02),
-			Vector3(x, 0.26, 0.16),
-			Color("#FFF3C4")
-		)
+	hotel.position = Vector3(0, 0, -0.72)
+	Visuals.box(hotel, Vector3(0.72, 0.40, 0.30), Vector3(0, 0.20, 0), Color("#B94D4D"))
+	Visuals.box(hotel, Vector3(0.78, 0.055, 0.34), Vector3(0, 0.4275, 0), Color("#78343A"))
+	Visuals.box(hotel, Vector3(0.14, 0.12, 0.015), Vector3(0, 0.06, 0.16), Color("#E8D39C"))
+	for y in [0.18, 0.31]:
+		for x in [-0.23, 0.0, 0.23]:
+			Visuals.box(hotel, Vector3(0.105, 0.075, 0.015), Vector3(x, y, 0.16), Color("#FFF3C4"))
 
 
 func create_box(

@@ -1,6 +1,8 @@
 
 extends Node3D
 
+const Visuals = preload("res://scripts/board/board_visuals.gd")
+
 const CORNER_SIZE: float = 2.0
 const TILE_WIDTH: float = 1.1
 const TILE_DEPTH: float = 2.0
@@ -18,6 +20,7 @@ func _ready() -> void:
 		push_error("Board data is not ready")
 		return
 
+	Visuals.box(self, Vector3(HALF_BOARD * 2.0 + 0.20, 0.16, HALF_BOARD * 2.0 + 0.20), Vector3(0, -0.085, 0), Color("#294D43"))
 	generate_board()
 	create_center_area()
 	create_board_decoration()
@@ -158,6 +161,18 @@ func create_tile(
 
 	create_tile_label(tile, data, is_corner)
 	create_tile_icon(tile, data)
+	var kind: String = str(data.get("type", ""))
+	if kind in ["station", "utility"]:
+		var model := Node3D.new()
+		model.name = "Landmark"
+		tile.add_child(model)
+		model.position = Vector3(0, TILE_HEIGHT / 2.0, -0.65)
+		if kind == "station":
+			Visuals.station(model)
+		elif tile_id == 12:
+			Visuals.power(model)
+		else:
+			Visuals.water(model)
 	
 	# Day 04 - Tao Collision cho o dat
 	create_tile_collision(tile, tile_id, mesh.size)

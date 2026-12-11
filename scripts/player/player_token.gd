@@ -2,6 +2,8 @@
 class_name PlayerToken
 extends Node3D
 
+const Visuals = preload("res://scripts/board/board_visuals.gd")
+
 @onready var body: MeshInstance3D = $Body
 @onready var number_label: Label3D = $NumberLabel
 
@@ -36,6 +38,17 @@ func setup(data: PlayerData) -> void:
 		BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	body.material_override = material
+	# Keep Body as the animated parent, so all new parts hop together.
+	body.mesh = null
+	var color: Color = data.player_color
+	Visuals.cylinder(body, 0.14, 0.17, 0.07, Vector3(0, 0.035, 0) - body_origin, color.darkened(0.25))
+	Visuals.cylinder(body, 0.09, 0.135, 0.20, Vector3(0, 0.17, 0) - body_origin, color)
+	var head := SphereMesh.new()
+	head.radius = 0.105
+	head.height = 0.21
+	head.radial_segments = 12
+	head.rings = 6
+	Visuals.mesh_part(body, head, Vector3(0, 0.32, 0) - body_origin, color.lightened(0.18))
 
 	number_label.text = str(
 		data.player_id + 1

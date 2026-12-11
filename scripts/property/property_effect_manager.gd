@@ -13,6 +13,7 @@ var inflation: Dictionary = {}
 @onready var players = $"../PlayerManager"
 @onready var buildings = $"../BuildingManager"
 var markers: Dictionary = {}
+var marker_signatures: Dictionary = {}
 
 func _ready() -> void:
 	properties.ownership_changed.connect(_ownership_changed)
@@ -176,10 +177,6 @@ func _ownership_changed(tile_id: int) -> void:
 		_refresh(tile_id)
 
 func _refresh(tile_id: int) -> void:
-	if markers.has(tile_id):
-		var old: Label3D = markers[tile_id]
-		old.queue_free()
-		markers.erase(tile_id)
 	var lines: PackedStringArray = []
 	if remaining(tile_id) > 0:
 		lines.append("CÚP ĐIỆN %d" % remaining(tile_id))
@@ -189,15 +186,25 @@ func _refresh(tile_id: int) -> void:
 		lines.append("LỄ HỘI x3")
 	if storm_remaining(tile_id) > 0:
 		lines.append("MƯA BÃO %d" % storm_remaining(tile_id))
+	var signature: String = "\n".join(lines)
+	if marker_signatures.get(tile_id, "") == signature:
+		return
+	if markers.has(tile_id):
+		var old: Label3D = markers[tile_id]
+		old.hide()
+		old.queue_free()
+		markers.erase(tile_id)
+	marker_signatures.erase(tile_id)
 	if lines.is_empty():
 		return
+	marker_signatures[tile_id] = signature
 	var marker := Label3D.new()
 	marker.text = "\n".join(lines)
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.font_size = 36
 	marker.pixel_size = 0.003
 	marker.outline_size = 8
-	marker.modulate = Color("#FFCA28") if remaining(tile_id) > 0 else Color("#90CAF9")
+	marker.modulate = Color("#FFCA28") if remaining(tile_id) > 0 else (Color("#F5A6D0") if tile_id == festival_tile else (Color("#90CAF9") if storm_remaining(tile_id) > 0 else Color("#A5D6A7")))
 	board.add_child(marker)
 	marker.position = board.tile_positions[tile_id] + Vector3(0, 0.95, 0)
 	markers[tile_id] = marker

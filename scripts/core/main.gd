@@ -162,6 +162,8 @@ func _ready() -> void:
 
 	update_tile_info()
 	update_turn_interface()
+	
+	
 
 	if not NetworkManager.match_started:
 		var menu_button := Button.new()
