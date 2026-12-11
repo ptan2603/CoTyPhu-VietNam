@@ -17,6 +17,7 @@ enum TurnState {
 }
 
 @onready var player_manager = $"../PlayerManager"
+@onready var properties: PropertyManager = $"../PropertyManager"
 
 enum GameMode { SURVIVAL, TIMED }
 
@@ -178,6 +179,10 @@ func begin_tile_resolution() -> void:
 func finish_action(
 	force_end: bool = false
 ) -> void:
+
+	if properties.get_station_winner() >= 0:
+		finish_game("station_monopoly")
+		return
 
 	if remaining_players() <= 1:
 		finish_game("survival")

@@ -57,6 +57,9 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
+const DICE_ANIMATION_TIME: float = 0.36
+var dice_tween: Tween
+var dice_result_text: String = ""
 var online_tween: Tween
 var snapshot_wait: float = 0.0
 var debt_ui_revision: int = -1
@@ -285,7 +288,7 @@ func _show_online_results() -> void:
 
 func _on_game_finished(reason: String) -> void:
 	_close_pause_menu()
-	match_results = RankingManager.build_results(player_manager, property_manager, building_manager)
+	match_results = RankingManager.build_results(player_manager, property_manager, building_manager, property_manager.get_station_winner() if reason == "station_monopoly" else -1)
 	print("[GameOver] ", reason, " | Round: ", turn_manager.round_number)
 	for row in match_results:
 		print("[Ranking] ", JSON.stringify(row))
@@ -350,12 +353,9 @@ func roll_dice() -> void:
 		player.record_stat("doubles")
 	var total: int = dice_1 + dice_2
 
-	dice_label.text = \
-		"Xúc xắc: %d + %d = %d" % [
-			dice_1,
-			dice_2,
-			total
-		]
+	_play_dice_animation(dice_1, dice_2)
+	await get_tree().create_timer(DICE_ANIMATION_TIME).timeout
+	_finish_dice_animation()
 
 	var released_from_jail: bool = false
 
@@ -542,7 +542,10 @@ func move_player(
 			0.18
 		)
 
+		tween.set_parallel(true)
+		tween.tween_method(token.set_hop, 0.0, 1.0, 0.18)
 		await tween.finished
+		token.set_hop(0.0)
 
 		player.set_tile_position(new_position)
 
@@ -1447,7 +1450,7 @@ func _online_travel(player: PlayerData, d1: int, d2: int, steps: int, again: boo
 	if collect_go and steps > 0 and player.tile_position + steps >= 40:
 		player_manager.reward_pass_go(seat)
 	NetworkManager.receive_movement.rpc(seat, d1, d2, steps)
-	await get_tree().create_timer(maxf(0.1, absi(steps) * 0.18)).timeout
+	await get_tree().create_timer(maxf(0.1, absi(steps) * 0.18) + (DICE_ANIMATION_TIME if d1 > 0 else 0.0)).timeout
 	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
 		return
 	var special: bool = hold or (resolve_tile and not property_manager.is_purchasable(destination))
@@ -1468,19 +1471,24 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 	is_moving = true
 	player_manager.is_moving = true
 	if d1 > 0:
-		dice_label.text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
+		_play_dice_animation(d1, d2)
 	turn_manager.set_message("Đang di chuyển")
 	turn_manager.set_state(TurnManager.TurnState.MOVING)
 	if steps != 0:
 		online_tween = create_tween()
+		if d1 > 0:
+			online_tween.tween_interval(DICE_ANIMATION_TIME)
 		for i in range(1, absi(steps) + 1):
 			var tile: int = posmod(player.tile_position + i * (1 if steps > 0 else -1), 40)
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
+			online_tween.parallel().tween_method(token.set_hop, 0.0, 1.0, 0.18)
 
 
 func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String) -> void:
+	_finish_dice_animation()
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
+	player_manager.tokens[seat].set_hop(0.0)
 	var player: PlayerData = player_manager.get_player(seat)
 	player.money = cash
 	player.stats = stats.duplicate(true)
@@ -1541,6 +1549,9 @@ func _host_purchase(seat: int, level: int) -> void:
 	else:
 		print("[Purchase] DENY invalid level or funds: ", level)
 		NetworkManager.reject_purchase()
+		return
+	if property_manager.get_station_winner() >= 0:
+		_host_finish_online("station_monopoly")
 		return
 	NetworkManager.finish_purchase()
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
@@ -1718,6 +1729,9 @@ func _continue_online_debt() -> void:
 
 
 func _online_finish(message: String, force_end: bool = false) -> void:
+	if property_manager.get_station_winner() >= 0:
+		_host_finish_online("station_monopoly")
+		return
 	NetworkManager.pending_target.clear()
 	NetworkManager.move_phase = 0 if NetworkManager.purchase_again and not force_end else 2
 	NetworkManager.action_revision += 1
@@ -1978,3 +1992,30 @@ func _leave_from_pause() -> void:
 func _exit_tree() -> void:
 	if get_tree() != null and get_tree().has_meta("local_menu_open"):
 		get_tree().remove_meta("local_menu_open")
+
+
+# Cosmetic sequence: never consumes gameplay RNG.
+func _play_dice_animation(d1: int, d2: int) -> void:
+	_finish_dice_animation()
+	dice_result_text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
+	dice_tween = create_tween()
+	for i in range(6):
+		dice_tween.tween_callback(_show_dice_frame.bind(i))
+		dice_tween.tween_interval(DICE_ANIMATION_TIME / 6.0)
+	dice_tween.tween_callback(_reveal_dice_result)
+
+
+func _show_dice_frame(frame: int) -> void:
+	dice_label.text = "Đang tung: %d + %d" % [1 + posmod(frame * 5 + 2, 6), 1 + posmod(frame * 3 + 1, 6)]
+
+
+func _reveal_dice_result() -> void:
+	if not dice_result_text.is_empty():
+		dice_label.text = dice_result_text
+		dice_result_text = ""
+
+
+func _finish_dice_animation() -> void:
+	if dice_tween != null and dice_tween.is_valid():
+		dice_tween.kill()
+	_reveal_dice_result()

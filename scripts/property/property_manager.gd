@@ -162,9 +162,8 @@ func _get_rent_at_level_base(
 			int(get_price(tile_id) * 0.1)
 		)
 
-	# Ben xe, dien, nuoc
-	if tile_type != "property":
-		return base_rent
+	if tile_type in ["station", "utility"]:
+		return get_transport_utility_rent(tile_id, get_owner_id(tile_id))
 
 	level = clampi(level, 0, 5)
 
@@ -428,3 +427,31 @@ func revoke_property(tile_id: int) -> void:
 	owner.remove_property(tile_id)
 	update_ownership_marker(tile_id)
 	ownership_changed.emit(tile_id)
+
+
+func count_owned_type(player_id: int, tile_type: String) -> int:
+	if player_id < 0:
+		return 0
+	var count: int = 0
+	for tile_id in range(40):
+		if get_owner_id(tile_id) == player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) == tile_type:
+			count += 1
+	return count
+
+func get_transport_utility_rent(tile_id: int, owner_id: int, prospective: bool = false) -> int:
+	var kind: String = str(BoardDataManager.get_tile(tile_id).get("type", ""))
+	var count: int = count_owned_type(owner_id, kind)
+	if prospective and get_owner_id(tile_id) == -1:
+		count += 1
+	if kind == "station":
+		var fees: Array[int] = [25, 50, 100, 200]
+		return fees[clampi(count, 1, 4) - 1]
+	if kind == "utility":
+		return 500 if count >= 2 else 100
+	return 0
+
+func get_station_winner() -> int:
+	for player in player_manager.players:
+		if not player.is_bankrupt and count_owned_type(player.player_id, "station") == 4:
+			return player.player_id
+	return -1

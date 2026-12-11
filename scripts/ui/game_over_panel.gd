@@ -81,7 +81,7 @@ func show_results(rows: Array[Dictionary], reason: String, rounds: int, elapsed:
 	var seconds := maxi(0, int(elapsed))
 	var duration := "%02d:%02d:%02d" % [int(seconds / 3600.0), int(seconds / 60.0) % 60, seconds % 60]
 	add_line(content, "%s | Vòng %d | %s" % [mode, rounds, duration])
-	add_line(content, "Lý do: " + ("Hết thời gian" if reason == "time_limit" else "Điều kiện sinh tồn"))
+	add_line(content, "Lý do: " + ("Độc quyền 4 bến xe" if reason == "station_monopoly" else ("Hết thời gian" if reason == "time_limit" else "Điều kiện sinh tồn")))
 	add_line(content, "BẢNG XẾP HẠNG — Chọn người chơi để xem thống kê", 20)
 	for i in range(results.size()):
 		var row: Dictionary = results[i]

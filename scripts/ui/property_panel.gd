@@ -85,6 +85,8 @@ func show_property(tile: Dictionary, player: PlayerData, manager: PropertyManage
 		if level == 5:
 			price += int(tile.get("hotel_price", 0))
 		var rent: int = properties.get_rent_at_level(current_tile, level)
+		if str(tile.get("type", "")) in ["station", "utility"]:
+			rent = properties.get_transport_utility_rent(current_tile, player.player_id, true)
 		if is_land and level > max_level:
 			title += " | Khóa"
 		elif not properties.can_buy(player.player_id, current_tile, level):

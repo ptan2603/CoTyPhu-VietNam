@@ -1,7 +1,7 @@
 class_name RankingManager
 extends RefCounted
 
-static func build_results(players: Node, properties: PropertyManager, buildings: BuildingManager) -> Array[Dictionary]:
+static func build_results(players: Node, properties: PropertyManager, buildings: BuildingManager, station_winner: int = -1) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for player in players.players:
 		var value: int = 0
@@ -25,6 +25,12 @@ static func build_results(players: Node, properties: PropertyManager, buildings:
 			"cash": player.money, "asset_value": value, "total": player.money + value,
 			"property_count": count, "residential_count": residential, "houses": houses,
 			"hotels": hotels, "bankrupt": player.is_bankrupt, "stats": player.stats.duplicate(true)})
+	if station_winner >= 0:
+		for row in rows:
+			row["rank"] = 1 if int(row["id"]) == station_winner else 2
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a["rank"]) < int(b["rank"]))
+		return rows
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return compare(a, b) < 0)
 	for i in range(rows.size()):
