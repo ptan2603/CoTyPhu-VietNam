@@ -1,5 +1,6 @@
 extends Control
 
+const Branding = preload("res://scripts/ui/branding.gd")
 const Settings = preload("res://scripts/ui/game_settings.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
@@ -13,12 +14,9 @@ var status: Label
 
 func _ready() -> void:
 	AudioManager.play_music("menu")
-	theme = preload("res://scripts/ui/ui_theme.gd").build()
+	theme = Branding.build_theme()
 	Settings.apply(Settings.load_values())
-	var bg := ColorRect.new()
-	bg.color = Color("#14252E")
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_background(self)
 	var scroll := ScrollContainer.new()
 	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -26,19 +24,21 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	center.add_child(panel)
 	var root := VBoxContainer.new()
-	root.custom_minimum_size.x = 300
-	root.add_theme_constant_override("separation", 12)
-	center.add_child(root)
-	var title := Label.new()
-	title.text = "CỜ TỶ PHÚ VIỆT NAM"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color("#E8D39C"))
-	root.add_child(title)
-	add_button(root, "CHƠI OFFLINE", func(): setup.show())
-	add_button(root, "MULTIPLAYER ONLINE", open_lobby)
-	add_button(root, "CÀI ĐẶT", open_settings)
+	root.custom_minimum_size.x = 340
+	root.add_theme_constant_override("separation", 10)
+	panel.add_child(root)
+	Branding.add_logo(root, 170)
+	var actions := VBoxContainer.new()
+	root.add_child(actions)
+	add_button(actions, "CHƠI OFFLINE", func():
+		actions.hide()
+		setup.show())
+	add_button(actions, "MULTIPLAYER ONLINE", open_lobby)
+	add_button(actions, "CÀI ĐẶT", open_settings)
 	setup = VBoxContainer.new()
 	root.add_child(setup)
 	add_label(setup, "Số người chơi")
@@ -61,14 +61,16 @@ func _ready() -> void:
 	setup.add_child(minutes)
 	mode.item_selected.connect(func(index: int): minutes.editable = index == 1)
 	add_button(setup, "BẮT ĐẦU", open_game)
-	add_button(setup, "QUAY LẠI", func(): setup.hide())
+	add_button(setup, "QUAY LẠI", func():
+		setup.hide()
+		actions.show())
 	setup.hide()
 	if not OS.has_feature("web"):
-		add_button(root, "THOÁT GAME", func(): get_tree().quit())
+		add_button(actions, "THOÁT GAME", func(): get_tree().quit())
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	add_label(root, "v0.0.23.1")
+	add_label(root, "v0.0.24.1")
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()

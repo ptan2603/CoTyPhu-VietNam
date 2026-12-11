@@ -1,6 +1,8 @@
 
 extends Control
 
+const Branding = preload("res://scripts/ui/branding.gd")
+
 @export_file("*.tscn") var game_scene: String = ""
 var ready_button: Button
 var mode_select: OptionButton
@@ -23,7 +25,7 @@ var players_list: VBoxContainer
 
 func _ready() -> void:
 	AudioManager.play_music("menu")
-	theme = preload("res://scripts/ui/ui_theme.gd").build()
+	theme = Branding.build_theme()
 	NetworkManager.lobby_scene_path = scene_file_path
 	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else NetworkManager.main_scene_path
 	create_interface()
@@ -58,19 +60,7 @@ func create_interface() -> void:
 		Control.PRESET_FULL_RECT
 	)
 
-	# Background
-	var background := ColorRect.new()
-
-	background.color = Color("#233541")
-
-	background.mouse_filter = \
-		Control.MOUSE_FILTER_IGNORE
-
-	add_child(background)
-
-	background.set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT
-	)
+	Branding.add_background(self)
 
 	# Scroll de ho tro man hinh nho
 	var scroll := ScrollContainer.new()
@@ -97,19 +87,9 @@ func create_interface() -> void:
 
 	var panel := PanelContainer.new()
 
-	panel.custom_minimum_size.x = 320
+	panel.custom_minimum_size.x = 0
 
-	var style := StyleBoxFlat.new()
-
-	style.bg_color = Color("#192831")
-	style.set_corner_radius_all(12)
-	style.set_border_width_all(1)
-	style.border_color = Color("#405360")
-
-	panel.add_theme_stylebox_override(
-		"panel",
-		style
-	)
+	panel.add_theme_stylebox_override("panel", Branding.panel_style())
 
 	center.add_child(panel)
 
@@ -130,29 +110,12 @@ func create_interface() -> void:
 	var content := VBoxContainer.new()
 
 	content.add_theme_constant_override(
-		"separation", 10
+		"separation", 8
 	)
 
 	margin.add_child(content)
 
-	# Tieu de
-	var title := Label.new()
-
-	title.text = "CỜ TỶ PHÚ\nVIỆT NAM"
-
-	title.horizontal_alignment = \
-		HORIZONTAL_ALIGNMENT_CENTER
-
-	title.add_theme_font_size_override(
-		"font_size", 30
-	)
-
-	title.add_theme_color_override(
-		"font_color",
-		Color("#E8D39C")
-	)
-
-	content.add_child(title)
+	Branding.add_logo(content, 90)
 
 	var subtitle := Label.new()
 
@@ -165,12 +128,28 @@ func create_interface() -> void:
 
 	content.add_child(HSeparator.new())
 
+	var columns := BoxContainer.new()
+	columns.add_theme_constant_override("separation", 20)
+	content.add_child(columns)
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for column in [left, right]:
+		column.custom_minimum_size.x = 300
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 6)
+		columns.add_child(column)
+	var adapt := func(): columns.vertical = scroll.size.x < 740
+	scroll.resized.connect(adapt)
+	adapt.call()
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+
 	# Ten nguoi choi
 	var name_label := Label.new()
 
 	name_label.text = "Tên người chơi"
 
-	content.add_child(name_label)
+	left.add_child(name_label)
 
 	name_input = LineEdit.new()
 
@@ -178,53 +157,101 @@ func create_interface() -> void:
 
 	name_input.max_length = 24
 
-	name_input.custom_minimum_size.y = 40
+	name_input.custom_minimum_size.y = 34
 
-	content.add_child(name_input)
+	left.add_child(name_input)
 
 	# Dia chi may chu
 	var address_label := Label.new()
 
 	address_label.text = "Địa chỉ máy chủ"
 
-	content.add_child(address_label)
+	left.add_child(address_label)
 
 	address_input = LineEdit.new()
 
 	address_input.text = \
 		"ws://127.0.0.1:8081"
 
-	address_input.custom_minimum_size.y = 40
+	address_input.custom_minimum_size.y = 34
 
-	content.add_child(address_input)
+	left.add_child(address_input)
 
 	# Nut Host
 	host_button = Button.new()
 
 	host_button.text = "Tạo phòng (Host)"
 
-	host_button.custom_minimum_size.y = 42
+	host_button.custom_minimum_size.y = 34
 
 	host_button.pressed.connect(
 		_on_host_pressed
 	)
 
-	content.add_child(host_button)
+	left.add_child(host_button)
 
 	# Nut Join
 	join_button = Button.new()
 
 	join_button.text = "Tham gia phòng (Join)"
 
-	join_button.custom_minimum_size.y = 42
+	join_button.custom_minimum_size.y = 34
 
 	join_button.pressed.connect(
 		_on_join_pressed
 	)
 
-	content.add_child(join_button)
+	left.add_child(join_button)
 
-	content.add_child(HSeparator.new())
+	left.add_child(HSeparator.new())
+
+	# Nut roi phong
+	leave_button = Button.new()
+
+	leave_button.text = "Rời phòng"
+
+	leave_button.custom_minimum_size.y = 34
+
+	leave_button.pressed.connect(
+		_on_leave_pressed
+	)
+
+	left.add_child(leave_button)
+
+	mode_select = OptionButton.new()
+	mode_select.add_item("Sinh tồn", 0)
+	mode_select.add_item("Giới hạn thời gian", 1)
+	mode_select.item_selected.connect(func(_index: int): _config_changed())
+	left.add_child(mode_select)
+	minutes_input = SpinBox.new()
+	minutes_input.min_value = 1
+	minutes_input.max_value = 180
+	minutes_input.value = 60
+	minutes_input.suffix = " phút"
+	minutes_input.value_changed.connect(func(_value: float): _config_changed())
+	left.add_child(minutes_input)
+	ready_button = Button.new()
+	ready_button.text = "Sẵn sàng"
+	ready_button.pressed.connect(NetworkManager.toggle_ready)
+	left.add_child(ready_button)
+
+	# Start game
+	start_button = Button.new()
+
+	start_button.text = "Bắt đầu game"
+	start_button.pressed.connect(NetworkManager.request_start_match)
+
+	start_button.custom_minimum_size.y = 34
+
+	start_button.disabled = true
+
+	left.add_child(start_button)
+
+	authority_button = Button.new()
+	authority_button.text = "Kiểm tra quyền - Day 15"
+	authority_button.pressed.connect(NetworkManager.request_authority_test)
+	left.add_child(authority_button)
+	authority_button.hide()
 
 	# Danh sach nguoi choi
 	player_count_label = Label.new()
@@ -233,7 +260,7 @@ func create_interface() -> void:
 		"font_size", 18
 	)
 
-	content.add_child(player_count_label)
+	right.add_child(player_count_label)
 
 	players_list = VBoxContainer.new()
 
@@ -241,54 +268,7 @@ func create_interface() -> void:
 		"separation", 6
 	)
 
-	content.add_child(players_list)
-
-	# Nut roi phong
-	leave_button = Button.new()
-
-	leave_button.text = "Rời phòng"
-
-	leave_button.custom_minimum_size.y = 38
-
-	leave_button.pressed.connect(
-		_on_leave_pressed
-	)
-
-	content.add_child(leave_button)
-
-	mode_select = OptionButton.new()
-	mode_select.add_item("Sinh tồn", 0)
-	mode_select.add_item("Giới hạn thời gian", 1)
-	mode_select.item_selected.connect(func(_index: int): _config_changed())
-	content.add_child(mode_select)
-	minutes_input = SpinBox.new()
-	minutes_input.min_value = 1
-	minutes_input.max_value = 180
-	minutes_input.value = 60
-	minutes_input.suffix = " phút"
-	minutes_input.value_changed.connect(func(_value: float): _config_changed())
-	content.add_child(minutes_input)
-	ready_button = Button.new()
-	ready_button.text = "Sẵn sàng"
-	ready_button.pressed.connect(NetworkManager.toggle_ready)
-	content.add_child(ready_button)
-
-	# Start game
-	start_button = Button.new()
-
-	start_button.text = "Bắt đầu game"
-	start_button.pressed.connect(NetworkManager.request_start_match)
-
-	start_button.custom_minimum_size.y = 42
-
-	start_button.disabled = true
-
-	content.add_child(start_button)
-
-	authority_button = Button.new()
-	authority_button.text = "Kiểm tra quyền - Day 15"
-	authority_button.pressed.connect(NetworkManager.request_authority_test)
-	content.add_child(authority_button)
+	right.add_child(players_list)
 
 	# Trang thai ket noi
 	status_label = Label.new()
@@ -304,7 +284,7 @@ func create_interface() -> void:
 	content.add_child(status_label)
 	var menu_button := Button.new()
 	menu_button.text = "Về menu chính (ngắt kết nối)"
-	menu_button.custom_minimum_size.y = 42
+	menu_button.custom_minimum_size.y = 34
 	menu_button.pressed.connect(_return_to_menu)
 	content.add_child(menu_button)
 
@@ -426,6 +406,8 @@ func create_player_row(
 	var name_label := Label.new()
 
 	name_label.text = player_name
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.custom_minimum_size.x = 100
 
 	name_label.size_flags_horizontal = \
 		Control.SIZE_EXPAND_FILL

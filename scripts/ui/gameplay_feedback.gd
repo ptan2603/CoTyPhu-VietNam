@@ -106,7 +106,7 @@ func observe(initial: bool) -> void:
 		var name_text: String = str(BoardDataManager.get_tile(tile).get("name", ""))
 		if not initial:
 			if owner != old_owner and owner >= 0:
-				if old_owner < 0:
+				if old_owner < 0 and level > 0:
 					built = true
 				var p: PlayerData = game.player_manager.get_player(owner)
 				notice(p.player_name + (" nhận " if old_owner >= 0 else " sở hữu ") + name_text, Color("e8d39c"))

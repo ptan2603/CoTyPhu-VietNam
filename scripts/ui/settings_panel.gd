@@ -1,5 +1,6 @@
 extends Control
 
+const Branding = preload("res://scripts/ui/branding.gd")
 const Settings = preload("res://scripts/ui/game_settings.gd")
 var values: Dictionary
 var fields: Dictionary = {}
@@ -9,12 +10,9 @@ var populating: bool = false
 var audio_dirty: bool = false
 
 func _ready() -> void:
-	theme = preload("res://scripts/ui/ui_theme.gd").build()
+	theme = Branding.build_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color("#14252E")
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_background(self)
 	var scroll := ScrollContainer.new()
 	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -22,10 +20,15 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
+	scroll.follow_focus = true
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	center.add_child(panel)
 	var root := VBoxContainer.new()
-	root.custom_minimum_size.x = 300
-	root.add_theme_constant_override("separation", 8)
-	center.add_child(root)
+	root.custom_minimum_size.x = 340
+	root.add_theme_constant_override("separation", 5)
+	panel.add_child(root)
+	Branding.add_logo(root, 80)
 	label(root, "CÀI ĐẶT")
 	slider(root, "master", "Âm lượng tổng (%)", 0, 100, 1)
 	slider(root, "music", "Nhạc nền (%)", 0, 100, 1)
@@ -63,7 +66,12 @@ func label(parent: VBoxContainer, title: String) -> void:
 	parent.add_child(item)
 
 func slider(parent: VBoxContainer, key: String, title: String, low: float, high: float, step_value: float) -> void:
-	label(parent, title)
+	var header := HBoxContainer.new()
+	parent.add_child(header)
+	var heading := Label.new()
+	heading.text = title
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(heading)
 	var item := HSlider.new()
 	item.min_value = low
 	item.max_value = high
@@ -71,7 +79,7 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 	item.custom_minimum_size.y = 24
 	parent.add_child(item)
 	var readout := Label.new()
-	parent.add_child(readout)
+	header.add_child(readout)
 	readout.text = str(item.value)
 	item.value_changed.connect(func(v: float):
 		readout.text = str(v)
@@ -83,7 +91,7 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 func button(parent: VBoxContainer, title: String, action: Callable) -> void:
 	var item := Button.new()
 	item.text = title
-	item.custom_minimum_size.y = 40
+	item.custom_minimum_size.y = 34
 	parent.add_child(item)
 	item.pressed.connect(action)
 
