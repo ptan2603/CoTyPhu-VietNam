@@ -109,3 +109,18 @@ func play_sfx(key: String) -> void:
 	voice.stream = stream
 	active_voices[key] = voice
 	voice.play()
+
+
+func stop_all_sfx() -> void:
+	for voice in sfx_players:
+		if is_instance_valid(voice):
+			voice.stop()
+	active_voices.clear()
+
+func duck_music() -> void:
+	if not is_instance_valid(music_player):
+		return
+	if transition != null and transition.is_valid():
+		transition.kill()
+	transition = create_tween()
+	transition.tween_property(music_player, "volume_db", -12.0, 0.4)

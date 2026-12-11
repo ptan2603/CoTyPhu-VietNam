@@ -3,6 +3,8 @@ extends CanvasLayer
 var game: Node
 var balances: Dictionary = {}
 var bankrupt: Dictionary = {}
+var jailed: Dictionary = {}
+const EFFECT_SOUNDS = {"Lễ hội": "festival", "Cúp điện": "power_outage", "Mưa bão": "storm", "Bảo vệ": "shield"}
 var owners: Dictionary = {}
 var levels: Dictionary = {}
 var effects: Dictionary = {}
@@ -80,6 +82,7 @@ func observe(initial: bool) -> void:
 	var gained := false
 	var lost := false
 	var built := false
+	var special_sounds: Dictionary = {}
 	for id in range(game.player_manager.get_player_count()):
 		var p: PlayerData = game.player_manager.get_player(id)
 		var change: int = p.money - int(balances.get(id, p.money))
@@ -87,7 +90,11 @@ func observe(initial: bool) -> void:
 			money_popup(id, change)
 			gained = gained or change > 0
 			lost = lost or change < 0
+		if not initial and p.is_in_jail and not bool(jailed.get(id, false)):
+			special_sounds["jail"] = true
+		jailed[id] = p.is_in_jail
 		if not initial and p.is_bankrupt and not bool(bankrupt.get(id, false)):
+			special_sounds["bankruptcy"] = true
 			notice(p.player_name + " — PHÁ SẢN", Color("ff8a80"))
 		balances[id] = p.money
 		bankrupt[id] = p.is_bankrupt
@@ -124,8 +131,11 @@ func observe(initial: bool) -> void:
 		if not initial:
 			for flag in flags:
 				if not previous.has(flag):
+					special_sounds[EFFECT_SOUNDS[flag]] = true
 					notice(name_text + " — " + flag, Color("90caf9"))
 		effects[tile] = flags
+	for sound_key in special_sounds:
+		AudioManager.play_sfx(str(sound_key))
 	if gained:
 		AudioManager.play_sfx("money_gain")
 	if lost:
@@ -145,9 +155,11 @@ func victory(rows: Array[Dictionary]) -> void:
 		return
 	observe(false)
 	finished = true
+	AudioManager.duck_music()
 	var names: PackedStringArray = []
 	for row in rows:
 		if int(row.get("rank", 0)) == 1 and not bool(row.get("bankrupt", false)):
 			names.append(str(row.get("name", "")))
 	if not names.is_empty():
+		AudioManager.play_sfx("victory")
 		notice("CHIẾN THẮNG — " + ", ".join(names), Color("ffe082"))

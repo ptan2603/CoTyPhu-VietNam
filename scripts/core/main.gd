@@ -188,6 +188,7 @@ func _ready() -> void:
 	gameplay_feedback = FEEDBACK_SCRIPT.new()
 	add_child(gameplay_feedback)
 	gameplay_feedback.setup(self)
+	
 	print("[Main] Day 22.3 initialized")
 
 
@@ -1031,6 +1032,7 @@ func resolve_card_tile(
 	)
 
 	# Hien thi the
+	AudioManager.play_sfx("card_draw")
 	card_panel.show_card(
 		deck_type,
 		card
@@ -1815,6 +1817,7 @@ func _refresh_online_card_ui() -> void:
 	if card_ui_revision == NetworkManager.action_revision:
 		return
 	card_ui_revision = NetworkManager.action_revision
+	AudioManager.play_sfx("card_draw")
 	card_panel.show_card(str(NetworkManager.pending_card["deck"]), NetworkManager.pending_card["card"])
 	card_panel.confirm_button.disabled = not NetworkManager.local_can_move_action(7)
 
@@ -2013,6 +2016,7 @@ func _leave_from_pause() -> void:
 		_return_to_menu()
 
 func _exit_tree() -> void:
+	AudioManager.stop_all_sfx()
 	if get_tree() != null and get_tree().has_meta("local_menu_open"):
 		get_tree().remove_meta("local_menu_open")
 
