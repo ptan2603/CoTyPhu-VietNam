@@ -26,8 +26,10 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 340
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#192831")
+	style.bg_color = Color("#14252E")
 	style.set_corner_radius_all(12)
+	style.set_border_width_all(1)
+	style.border_color = Color("#A18D59")
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 14

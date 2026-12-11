@@ -51,7 +51,7 @@ func setup_layout() -> void:
 	style.bg_color = Color("#192831")
 	style.set_corner_radius_all(10)
 	style.set_border_width_all(1)
-	style.border_color = Color("#405360")
+	style.border_color = Color("#A18D59")
 
 	add_theme_stylebox_override(
 		"panel",
@@ -186,11 +186,11 @@ func create_player_card(
 
 	var style := StyleBoxFlat.new()
 
-	style.bg_color = Color("#263946")
+	style.bg_color = Color("#203D35")
 
 	style.set_corner_radius_all(6)
 	style.set_border_width_all(1)
-	style.border_color = Color("#405360")
+	style.border_color = Color("#A18D59")
 
 	style.content_margin_left = 10
 	style.content_margin_right = 10
@@ -198,7 +198,7 @@ func create_player_card(
 	style.content_margin_bottom = 8
 
 	if is_active:
-		style.bg_color = Color("#344B58")
+		style.bg_color = Color("#294D43")
 
 		style.set_border_width_all(2)
 
@@ -216,6 +216,13 @@ func create_player_card(
 
 	var header := HBoxContainer.new()
 	content.add_child(header)
+	var avatar := TextureRect.new()
+	avatar.texture = load("res://assets/images/avatars/player_%d.png" % (data.player_id + 1)) as Texture2D
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	avatar.custom_minimum_size = Vector2(40, 40)
+	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(avatar)
 
 	var color_rect := ColorRect.new()
 

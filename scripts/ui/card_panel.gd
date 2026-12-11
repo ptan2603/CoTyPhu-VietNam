@@ -4,6 +4,9 @@ extends Control
 
 signal card_confirmed
 
+const CHANCE_ART = preload("res://assets/images/cards/chance_card.png")
+const FORTUNE_ART = preload("res://assets/images/cards/fortune_card.png")
+var artwork: TextureRect
 var card_style: StyleBoxFlat
 var deck_label: Label
 var title_label: Label
@@ -36,25 +39,27 @@ func create_interface() -> void:
 	background.mouse_filter = \
 		Control.MOUSE_FILTER_STOP
 
+	var scroll := ScrollContainer.new()
+	add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	var center := CenterContainer.new()
-
-	add_child(center)
-
-	center.set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT
-	)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 
 	var panel := PanelContainer.new()
 
 	panel.custom_minimum_size = \
-		Vector2(320, 300)
+		Vector2(360, 0)
 
 	card_style = StyleBoxFlat.new()
 
-	card_style.bg_color = Color("#E91E63")
+	card_style.bg_color = Color("#14252E")
 	card_style.set_corner_radius_all(14)
 	card_style.set_border_width_all(2)
-	card_style.border_color = Color("#FFFFFF")
+	card_style.border_color = Color("#A18D59")
 
 	panel.add_theme_stylebox_override(
 		"panel",
@@ -82,7 +87,7 @@ func create_interface() -> void:
 
 	content.add_theme_constant_override(
 		"separation",
-		16
+		8
 	)
 
 	margin.add_child(content)
@@ -98,6 +103,12 @@ func create_interface() -> void:
 	)
 
 	content.add_child(deck_label)
+	artwork = TextureRect.new()
+	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	artwork.custom_minimum_size = Vector2(0, 160)
+	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(artwork)
 
 	content.add_child(HSeparator.new())
 
@@ -124,7 +135,7 @@ func create_interface() -> void:
 	description_label.autowrap_mode = \
 		TextServer.AUTOWRAP_WORD_SMART
 
-	description_label.custom_minimum_size.y = 80
+	description_label.custom_minimum_size.y = 48
 
 	description_label.add_theme_font_size_override(
 		"font_size",
@@ -151,15 +162,16 @@ func show_card(
 	card: Dictionary
 ) -> void:
 
-	var text_color: Color = Color.WHITE
+	var text_color: Color = Color("#F5E8C6")
 
 	if deck_type == "chance":
 		deck_label.text = "CƠ HỘI"
-		card_style.bg_color = Color("#E91E63")
+		artwork.texture = CHANCE_ART
+		card_style.border_color = Color("#E98AAE")
 	else:
 		deck_label.text = "KHÍ VẬN"
-		card_style.bg_color = Color("#FFC107")
-		text_color = Color("#403000")
+		artwork.texture = FORTUNE_ART
+		card_style.border_color = Color("#E8D39C")
 
 	for label in [
 		deck_label,

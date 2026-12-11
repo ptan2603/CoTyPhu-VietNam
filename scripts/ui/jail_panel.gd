@@ -56,8 +56,8 @@ func create_interface() -> void:
 
 	var style := StyleBoxFlat.new()
 
-	style.bg_color = Color("#192831")
-	style.border_color = Color("#E5B86B")
+	style.bg_color = Color("#14252E")
+	style.border_color = Color("#A18D59")
 
 	style.set_corner_radius_all(12)
 	style.set_border_width_all(2)

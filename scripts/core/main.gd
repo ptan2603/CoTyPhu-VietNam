@@ -180,7 +180,10 @@ func _ready() -> void:
 	pause_menu.resume_requested.connect(_close_pause_menu)
 	pause_menu.leave_requested.connect(_leave_from_pause)
 	pause_menu.settings_closed.connect(_reload_camera_settings)
-	UITheme.apply_to($UI, UITheme.build())
+	UITheme.apply_to($UI, preload("res://scripts/ui/branding.gd").build_theme())
+	dice_label.add_theme_font_size_override("font_size", 22)
+	dice_label.add_theme_color_override("font_color", Color("#E8D39C"))
+	roll_button.custom_minimum_size.y = 44
 	for item in $UI/HUD/VBoxContainer.get_children():
 		if item is Label:
 			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -188,7 +191,6 @@ func _ready() -> void:
 	gameplay_feedback = FEEDBACK_SCRIPT.new()
 	add_child(gameplay_feedback)
 	gameplay_feedback.setup(self)
-	
 	print("[Main] Day 22.3 initialized")
 
 
