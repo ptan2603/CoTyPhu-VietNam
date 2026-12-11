@@ -1,6 +1,9 @@
 
 extends Node3D
 
+const FEEDBACK_SCRIPT = preload("res://scripts/ui/gameplay_feedback.gd")
+var gameplay_feedback: CanvasLayer
+
 const FESTIVAL_FEE: int = 50
 
 @onready var board = $Board
@@ -162,8 +165,6 @@ func _ready() -> void:
 
 	update_tile_info()
 	update_turn_interface()
-	
-	
 
 	if not NetworkManager.match_started:
 		var menu_button := Button.new()
@@ -181,7 +182,11 @@ func _ready() -> void:
 		if item is Label:
 			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			item.custom_minimum_size.x = 260
-	print("[Main] Day 21.3 initialized")
+	gameplay_feedback = FEEDBACK_SCRIPT.new()
+	add_child(gameplay_feedback)
+	gameplay_feedback.setup(self)
+	
+	print("[Main] Day 22.3 initialized")
 
 
 func create_turn_interface() -> void:
@@ -282,6 +287,8 @@ func _show_online_results() -> void:
 	property_target_panel.hide()
 	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
 	game_over_panel.show_results(match_results, turn_manager.finish_reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
+	if is_instance_valid(gameplay_feedback):
+		gameplay_feedback.victory(match_results)
 	game_over_panel.configure_online(NetworkManager.is_host)
 	game_over_panel.lobby_requested.connect(NetworkManager.return_to_connected_lobby)
 	game_over_panel.leave_requested.connect(NetworkManager.leave_match)
@@ -305,6 +312,8 @@ func _on_game_finished(reason: String) -> void:
 		return
 	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
 	game_over_panel.show_results(match_results, reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
+	if is_instance_valid(gameplay_feedback):
+		gameplay_feedback.victory(match_results)
 	if get_tree().has_meta("offline_setup"):
 		game_over_panel.leave_button.show()
 
