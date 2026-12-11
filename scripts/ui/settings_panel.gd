@@ -4,6 +4,9 @@ const Settings = preload("res://scripts/ui/game_settings.gd")
 var values: Dictionary
 var fields: Dictionary = {}
 var status: Label
+var saved_audio: Dictionary = {}
+var populating: bool = false
+var audio_dirty: bool = false
 
 func _ready() -> void:
 	theme = preload("res://scripts/ui/ui_theme.gd").build()
@@ -44,13 +47,15 @@ func _ready() -> void:
 		label(root, "Hiển thị do trình duyệt quản lý.")
 	slider(root, "rotation", "Tốc độ xoay (độ/giây)", 20, 180, 5)
 	slider(root, "zoom", "Tốc độ thu phóng", 0.25, 3.0, 0.25)
+	button(root, "NGHE THỬ HIỆU ỨNG", func(): AudioManager.play_sfx("money_gain"))
 	button(root, "LƯU VÀ ÁP DỤNG", save)
-	button(root, "KHÔI PHỤC MẶC ĐỊNH", func(): populate(Settings.DEFAULTS); status.text = "Bấm Lưu để áp dụng mặc định.")
+	button(root, "KHÔI PHỤC MẶC ĐỊNH", reset_defaults)
 	button(root, "QUAY LẠI", queue_free)
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	populate(Settings.load_values())
+	saved_audio = Settings.load_values()
+	populate(saved_audio)
 
 func label(parent: VBoxContainer, title: String) -> void:
 	var item := Label.new()
@@ -67,7 +72,12 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 	parent.add_child(item)
 	var readout := Label.new()
 	parent.add_child(readout)
-	item.value_changed.connect(func(v: float): readout.text = str(v))
+	readout.text = str(item.value)
+	item.value_changed.connect(func(v: float):
+		readout.text = str(v)
+		if not populating and key in ["master", "music", "sfx"]:
+			preview_audio()
+	)
 	fields[key] = item
 
 func button(parent: VBoxContainer, title: String, action: Callable) -> void:
@@ -78,6 +88,7 @@ func button(parent: VBoxContainer, title: String, action: Callable) -> void:
 	item.pressed.connect(action)
 
 func populate(source: Dictionary) -> void:
+	populating = true
 	values = source.duplicate()
 	for key in fields:
 		var field: Control = fields[key]
@@ -87,6 +98,25 @@ func populate(source: Dictionary) -> void:
 			field.select(int(values[key]))
 		elif field is CheckButton:
 			field.button_pressed = bool(values[key])
+
+	populating = false
+
+func preview_audio() -> void:
+	for key in ["master", "music", "sfx"]:
+		var field: HSlider = fields[key]
+		values[key] = int(field.value)
+	Settings.apply_audio(values)
+	audio_dirty = true
+	status.text = "Đang nghe thử. Bấm Lưu để giữ cài đặt."
+
+func reset_defaults() -> void:
+	populate(Settings.DEFAULTS)
+	preview_audio()
+	status.text = "Đang nghe thử mặc định. Bấm Lưu để giữ cài đặt."
+
+func _exit_tree() -> void:
+	if audio_dirty and not saved_audio.is_empty():
+		Settings.apply_audio(saved_audio)
 
 func save() -> void:
 	for key in fields:
@@ -102,4 +132,6 @@ func save() -> void:
 		status.text = "Không lưu được cài đặt: %s" % error
 		return
 	Settings.apply(values)
+	saved_audio = values.duplicate()
+	audio_dirty = false
 	status.text = "Đã lưu và áp dụng cài đặt."

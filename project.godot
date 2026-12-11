@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 BoardDataManager="*uid://boteql8arxbdg"
 NetworkManager="*uid://ts6lbc5m48ex"
+AudioManager="*uid://cp7gjl2usnr64"
 
 [display]
 

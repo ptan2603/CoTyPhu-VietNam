@@ -25,7 +25,7 @@ static func save_values(values: Dictionary) -> Error:
 		config.set_value("settings", key, values[key])
 	return config.save(PATH)
 
-static func apply(values: Dictionary) -> void:
+static func apply_audio(values: Dictionary) -> void:
 	for bus in ["Music", "SFX"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
@@ -35,6 +35,9 @@ static func apply(values: Dictionary) -> void:
 		var volume: float = float(values[key]) / 100.0
 		AudioServer.set_bus_mute(bus, volume <= 0.0)
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.0001)))
+
+static func apply(values: Dictionary) -> void:
+	apply_audio(values)
 	if not OS.has_feature("web"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values["vsync"] else DisplayServer.VSYNC_DISABLED)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED)
@@ -42,5 +45,3 @@ static func apply(values: Dictionary) -> void:
 			var requested: Vector2i = SIZES[int(values["resolution"])]
 			var available: Vector2i = DisplayServer.screen_get_usable_rect().size
 			DisplayServer.window_set_size(Vector2i(mini(requested.x, available.x), mini(requested.y, available.y)))
-	
-	

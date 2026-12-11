@@ -80,6 +80,7 @@ var pause_menu: Control
 #var jail_card_button: Button
 
 func _ready() -> void:
+	AudioManager.play_music("gameplay")
 	dice_label.text = "Xúc xắc: 0"
 
 	if board.tile_positions.size() != 40:
@@ -146,9 +147,11 @@ func _ready() -> void:
 		NetworkManager.snapshot_received.connect(_on_match_snapshot)
 		NetworkManager.host_purchase_requested.connect(_host_purchase)
 		NetworkManager.purchase_retry.connect(_open_online_purchase)
+		NetworkManager.purchase_retry.connect(AudioManager.play_sfx.bind("error"))
 		property_panel.decision_made.connect(_submit_online_purchase)
 		NetworkManager.host_upgrade_requested.connect(_host_upgrade)
 		NetworkManager.upgrade_retry.connect(_open_online_upgrade)
+		NetworkManager.upgrade_retry.connect(AudioManager.play_sfx.bind("error"))
 		upgrade_panel.decision_made.connect(_submit_online_upgrade)
 		NetworkManager.host_sale_requested.connect(_host_sale)
 		NetworkManager.special_requested.connect(_host_special_choice)
@@ -185,7 +188,6 @@ func _ready() -> void:
 	gameplay_feedback = FEEDBACK_SCRIPT.new()
 	add_child(gameplay_feedback)
 	gameplay_feedback.setup(self)
-	
 	print("[Main] Day 22.3 initialized")
 
 
@@ -544,6 +546,7 @@ func move_player(
 		var target: Vector3 = \
 			board.tile_positions[new_position]
 
+		AudioManager.play_sfx("token_move")
 		var tween := create_tween()
 
 		tween.tween_property(
@@ -900,6 +903,7 @@ func resolve_property(
 			if property_manager.buy_property(player.player_id, tile_id, level):
 				turn_manager.set_message("Đã mua tài sản với giá $%d" % price)
 			else:
+				AudioManager.play_sfx("error")
 				turn_manager.set_message("Không thể mua tài sản")
 		else:
 			turn_manager.set_message("Đã bỏ qua mua tài sản")
@@ -1406,6 +1410,7 @@ func resolve_property_upgrade(
 		)
 
 	else:
+		AudioManager.play_sfx("error")
 		turn_manager.set_message(
 			"Không thể nâng cấp bất động sản"
 		)
@@ -1491,6 +1496,7 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 			online_tween.tween_interval(DICE_ANIMATION_TIME)
 		for i in range(1, absi(steps) + 1):
 			var tile: int = posmod(player.tile_position + i * (1 if steps > 0 else -1), 40)
+			online_tween.tween_callback(AudioManager.play_sfx.bind("token_move"))
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
 			online_tween.parallel().tween_method(token.set_hop, 0.0, 1.0, 0.18)
 
@@ -1958,11 +1964,15 @@ func _host_target_choice(seat: int, choice: int) -> void:
 
 
 func _return_to_menu() -> void:
-	if NetworkManager.match_started:
+	if NetworkManager.match_started or not is_inside_tree():
 		return
-	var error := get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
-	if error == OK and get_tree().has_meta("offline_setup"):
-		get_tree().remove_meta("offline_setup")
+	var tree := get_tree()
+	var error := tree.change_scene_to_file("res://scenes/ui/main_menu.tscn")
+	if error == OK:
+		if tree.has_meta("offline_setup"):
+			tree.remove_meta("offline_setup")
+	else:
+		push_error("Return to menu failed: " + str(error))
 
 
 func _input(event: InputEvent) -> void:
@@ -1989,6 +1999,8 @@ func _close_pause_menu() -> void:
 	get_tree().remove_meta("local_menu_open")
 
 func _reload_camera_settings() -> void:
+	if not is_inside_tree() or get_viewport() == null:
+		return
 	var camera := get_viewport().get_camera_3d()
 	if is_instance_valid(camera) and camera.has_method("reload_settings"):
 		camera.call("reload_settings")
@@ -2008,6 +2020,7 @@ func _exit_tree() -> void:
 # Cosmetic sequence: never consumes gameplay RNG.
 func _play_dice_animation(d1: int, d2: int) -> void:
 	_finish_dice_animation()
+	AudioManager.play_sfx("dice_roll")
 	dice_result_text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
 	dice_tween = create_tween()
 	for i in range(6):

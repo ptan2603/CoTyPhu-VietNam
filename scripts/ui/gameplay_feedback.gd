@@ -77,11 +77,16 @@ func money_popup(id: int, amount: int) -> void:
 	tween.chain().tween_callback(label.queue_free)
 
 func observe(initial: bool) -> void:
+	var gained := false
+	var lost := false
+	var built := false
 	for id in range(game.player_manager.get_player_count()):
 		var p: PlayerData = game.player_manager.get_player(id)
 		var change: int = p.money - int(balances.get(id, p.money))
 		if not initial and change != 0:
 			money_popup(id, change)
+			gained = gained or change > 0
+			lost = lost or change < 0
 		if not initial and p.is_bankrupt and not bool(bankrupt.get(id, false)):
 			notice(p.player_name + " — PHÁ SẢN", Color("ff8a80"))
 		balances[id] = p.money
@@ -94,9 +99,12 @@ func observe(initial: bool) -> void:
 		var name_text: String = str(BoardDataManager.get_tile(tile).get("name", ""))
 		if not initial:
 			if owner != old_owner and owner >= 0:
+				if old_owner < 0:
+					built = true
 				var p: PlayerData = game.player_manager.get_player(owner)
 				notice(p.player_name + (" nhận " if old_owner >= 0 else " sở hữu ") + name_text, Color("e8d39c"))
 			elif owner >= 0 and level > old_level:
+				built = true
 				notice(name_text + " — " + game.building_manager.get_level_text(tile), Color("a5d6a7"))
 			elif old_owner >= 0 and owner < 0:
 				notice(name_text + " — trả về ngân hàng", Color("ffcc80"))
@@ -118,10 +126,17 @@ func observe(initial: bool) -> void:
 				if not previous.has(flag):
 					notice(name_text + " — " + flag, Color("90caf9"))
 		effects[tile] = flags
+	if gained:
+		AudioManager.play_sfx("money_gain")
+	if lost:
+		AudioManager.play_sfx("money_loss")
+	if built:
+		AudioManager.play_sfx("building")
 	var active: PlayerData = game.player_manager.get_active_player()
 	if active != null:
 		var key: String = str(game.turn_manager.turn_number) + ":" + str(active.player_id)
 		if not initial and key != turn_key and game.turn_manager.current_state != TurnManager.TurnState.GAME_OVER:
+			AudioManager.play_sfx("turn_change")
 			notice("Đến lượt " + active.player_name, Color("e8d39c"))
 		turn_key = key
 

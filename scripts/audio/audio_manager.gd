@@ -1,0 +1,111 @@
+extends Node
+
+const Settings = preload("res://scripts/ui/game_settings.gd")
+const ROOT = "res://assets/audio/"
+const FADE_TIME = 0.6
+var music_player: AudioStreamPlayer
+var sfx_players: Array[AudioStreamPlayer] = []
+var streams: Dictionary = {}
+var current_music: String = ""
+var requested_music: String = ""
+var transition: Tween
+var web_unlocked: bool = false
+var next_voice: int = 0
+var active_voices: Dictionary = {}
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.apply(Settings.load_values())
+	music_player = AudioStreamPlayer.new()
+	music_player.bus = &"Music"
+	add_child(music_player)
+	for i in range(8):
+		var voice := AudioStreamPlayer.new()
+		voice.bus = &"SFX"
+		add_child(voice)
+		sfx_players.append(voice)
+	web_unlocked = not OS.has_feature("web")
+	get_tree().node_added.connect(_watch_button)
+
+func _watch_button(node: Node) -> void:
+	if node is BaseButton:
+		var callback := play_sfx.bind("ui_click")
+		if not node.pressed.is_connected(callback):
+			node.pressed.connect(callback)
+
+func _input(event: InputEvent) -> void:
+	if not web_unlocked and event.is_pressed() and (event is InputEventMouseButton or event is InputEventKey or event is InputEventScreenTouch):
+		web_unlocked = true
+		play_music(requested_music)
+
+func _stream(path: String) -> AudioStream:
+	if not streams.has(path):
+		if not ResourceLoader.exists(path):
+			push_warning("Audio missing: " + path)
+			return null
+		streams[path] = load(path)
+	return streams[path] as AudioStream
+
+func play_music(key: String) -> void:
+	if key not in ["menu", "gameplay"]:
+		return
+	requested_music = key
+	if not web_unlocked:
+		return
+	if current_music == key and music_player.playing:
+		if transition != null and transition.is_valid():
+			transition.kill()
+		transition = create_tween()
+		transition.tween_property(music_player, "volume_db", 0.0, FADE_TIME)
+		return
+	var stream := _stream(ROOT + "music/" + key + "_music.ogg") as AudioStreamOggVorbis
+	if stream == null:
+		return
+	stream.loop = true
+	if transition != null and transition.is_valid():
+		transition.kill()
+	transition = create_tween()
+	if music_player.playing:
+		transition.tween_property(music_player, "volume_db", -40.0, FADE_TIME)
+	transition.tween_callback(_start_music.bind(key, stream))
+	transition.tween_property(music_player, "volume_db", 0.0, FADE_TIME)
+
+func _start_music(key: String, stream: AudioStream) -> void:
+	music_player.stop()
+	music_player.stream = stream
+	music_player.volume_db = -40.0
+	current_music = key
+	music_player.play()
+
+func stop_music() -> void:
+	requested_music = ""
+	current_music = ""
+	if transition != null and transition.is_valid():
+		transition.kill()
+	transition = create_tween()
+	transition.tween_property(music_player, "volume_db", -40.0, FADE_TIME)
+	transition.tween_callback(music_player.stop)
+
+func play_sfx(key: String) -> void:
+	if not web_unlocked:
+		return
+	if key == "purchase":
+		key = "building"
+	if key == "dice_land":
+		return
+	var stream := _stream(ROOT + "sfx/" + key + ".wav")
+	if stream == null:
+		return
+	var previous: AudioStreamPlayer = active_voices.get(key) as AudioStreamPlayer
+	if is_instance_valid(previous) and previous.stream == stream:
+		previous.stop()
+	var voice: AudioStreamPlayer = sfx_players[next_voice]
+	for candidate in sfx_players:
+		if not candidate.playing:
+			voice = candidate
+			break
+	next_voice = (sfx_players.find(voice) + 1) % sfx_players.size()
+	voice.stop()
+	voice.stream = stream
+	active_voices[key] = voice
+	voice.play()
