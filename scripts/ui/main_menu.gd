@@ -1,5 +1,8 @@
 extends Control
 
+const Settings = preload("res://scripts/ui/game_settings.gd")
+const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
+
 @export_file("*.tscn") var game_scene: String = ""
 @export_file("*.tscn") var lobby_scene: String = ""
 var setup: VBoxContainer
@@ -9,6 +12,7 @@ var minutes: SpinBox
 var status: Label
 
 func _ready() -> void:
+	Settings.apply(Settings.load_values())
 	var bg := ColorRect.new()
 	bg.color = Color("#14252E")
 	add_child(bg)
@@ -32,6 +36,7 @@ func _ready() -> void:
 	root.add_child(title)
 	add_button(root, "CHƠI OFFLINE", func(): setup.show())
 	add_button(root, "MULTIPLAYER ONLINE", open_lobby)
+	add_button(root, "CÀI ĐẶT", open_settings)
 	setup = VBoxContainer.new()
 	root.add_child(setup)
 	add_label(setup, "Số người chơi")
@@ -61,7 +66,7 @@ func _ready() -> void:
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	add_label(root, "v0.0.21.1")
+	add_label(root, "v0.0.21.2")
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()
@@ -102,3 +107,7 @@ func valid_scene(path: String) -> bool:
 		status.text = "Hãy cấu hình Game Scene và Lobby Scene trong Inspector."
 		return false
 	return true
+
+func open_settings() -> void:
+	var panel := SettingsPanel.new()
+	add_child(panel)

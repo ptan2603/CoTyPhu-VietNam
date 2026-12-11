@@ -19,6 +19,9 @@ var focus_point: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	var settings = preload("res://scripts/ui/game_settings.gd").load_values()
+	rotation_speed = float(settings["rotation"])
+	zoom_speed = float(settings["zoom"])
 	initial_transform = global_transform
 	initial_size = size
 	target_zoom = size
