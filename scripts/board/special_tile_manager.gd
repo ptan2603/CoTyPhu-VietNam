@@ -224,9 +224,10 @@ func register_jail_roll(
 	player.data_changed.emit()
 
 	if player.jail_turns >= MAX_JAIL_TURNS:
+		player_manager.release_player_from_jail(player_id)
 		return {
-			"type": "forced_payment",
-			"amount": JAIL_FINE
+			"type": "released",
+			"extra_roll": false
 		}
 
 	return {

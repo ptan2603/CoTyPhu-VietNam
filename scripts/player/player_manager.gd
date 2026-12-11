@@ -37,6 +37,9 @@ func _ready() -> void:
 	if NetworkManager.match_started:
 		player_count = NetworkManager.match_names.size()
 		starting_money = 1500
+	elif get_tree().has_meta("offline_setup"):
+		var setup: Dictionary = get_tree().get_meta("offline_setup")
+		player_count = clampi(int(setup.get("count", 4)), 2, 6)
 	initialize_players()
 
 

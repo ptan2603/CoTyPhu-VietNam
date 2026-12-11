@@ -23,7 +23,7 @@ var players_list: VBoxContainer
 
 func _ready() -> void:
 	NetworkManager.lobby_scene_path = scene_file_path
-	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else str(ProjectSettings.get_setting("application/run/main_scene", ""))
+	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else NetworkManager.main_scene_path
 	create_interface()
 	if NetworkManager.is_connected:
 		name_input.text = NetworkManager.local_player_name
@@ -300,6 +300,11 @@ func create_interface() -> void:
 	)
 
 	content.add_child(status_label)
+	var menu_button := Button.new()
+	menu_button.text = "Về menu chính (ngắt kết nối)"
+	menu_button.custom_minimum_size.y = 42
+	menu_button.pressed.connect(_return_to_menu)
+	content.add_child(menu_button)
 
 
 func _on_host_pressed() -> void:
@@ -462,3 +467,12 @@ func refresh_config() -> void:
 	mode_select.select(NetworkManager.match_mode)
 	minutes_input.set_value_no_signal(NetworkManager.match_minutes)
 	update_buttons()
+
+
+func _return_to_menu() -> void:
+	if NetworkManager.match_started:
+		return
+	NetworkManager.disconnect_game()
+	var error := get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+	if error != OK:
+		push_error("Cannot load Main Menu: " + str(error))

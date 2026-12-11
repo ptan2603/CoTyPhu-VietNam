@@ -118,6 +118,12 @@ func _ready() -> void:
 	if NetworkManager.match_started:
 		turn_manager.game_mode = TurnManager.GameMode.TIMED if NetworkManager.match_mode == 1 else TurnManager.GameMode.SURVIVAL
 		turn_manager.time_limit_minutes = NetworkManager.match_minutes
+	elif get_tree().has_meta("offline_setup"):
+		var setup: Dictionary = get_tree().get_meta("offline_setup")
+		turn_manager.game_mode = TurnManager.GameMode.TIMED if int(setup.get("mode", 0)) == 1 else TurnManager.GameMode.SURVIVAL
+		turn_manager.time_limit_minutes = clampi(int(setup.get("minutes", 60)), 1, 180)
+		game_over_panel.leave_requested.connect(_return_to_menu)
+		game_over_panel.leave_button.text = "VỀ MENU CHÍNH"
 	turn_manager.start_game()
 	if NetworkManager.match_started:
 		turn_manager.game_started = false
@@ -272,6 +278,8 @@ func _on_game_finished(reason: String) -> void:
 		return
 	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
 	game_over_panel.show_results(match_results, reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
+	if get_tree().has_meta("offline_setup"):
+		game_over_panel.leave_button.show()
 
 
 func _replay_match() -> void:
@@ -369,39 +377,6 @@ func roll_dice() -> void:
 			"released":
 				released_from_jail = true
 
-			"forced_payment":
-				var fine: int = int(
-					jail_result.get("amount", 50)
-				)
-
-				var paid: bool = await pay_bank(
-					player,
-					fine,
-					"Tiền phạt ra tù", "jail_fees"
-				)
-
-				if not paid:
-					is_moving = false
-					player_manager.is_moving = false
-
-					turn_manager.finish_action(true)
-					if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
-						return
-
-					turn_manager.set_message(
-						"Không đủ tiền ra tù. Đã phá sản"
-					)
-
-					update_tile_info()
-					update_turn_interface()
-
-					return
-
-				player_manager.release_player_from_jail(
-					player.player_id
-				)
-
-				released_from_jail = true
 
 	# ====================================
 	# XU LY XUC XAC DOI
@@ -1413,18 +1388,6 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
-	
-		# TEST DAY 20.2 - Xoa sau khi kiem thu
-	if NetworkManager.is_host and turn == 1:
-		var p: PlayerData = player_manager.get_player(0)
-
-		p.money = 100
-		p.data_changed.emit()
-
-		update_turn_interface()
-
-		print("[TEST] Quick Game Over")
-	
 	_send_match_snapshot.call_deferred()
 
 
@@ -1432,12 +1395,8 @@ func _host_online_roll(seat: int) -> void:
 	if not NetworkManager.is_host:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
-	#var d1: int = randi_range(1, 6)
-	#var d2: int = randi_range(1, 6)
-	
-	var d1: int = 1
-	var d2: int = 3
-	
+	var d1: int = randi_range(1, 6)
+	var d2: int = randi_range(1, 6)
 	var steps: int = d1 + d2
 	online_card_depth = 0
 	player.record_stat("dice_rolls")
@@ -1449,11 +1408,6 @@ func _host_online_roll(seat: int) -> void:
 		var result: Dictionary = special_tile_manager.register_jail_roll(seat, d1, d2)
 		if result["type"] == "stay_in_jail":
 			await _online_travel(player, d1, d2, 0, false, false, false)
-			return
-		if result["type"] == "forced_payment":
-			await _online_travel(player, d1, d2, 0, false, false, false, true)
-			if NetworkManager.match_started and is_inside_tree():
-				_online_bank_debt(player, 50, "Phí ra tù bắt buộc", "jail_fees", {"steps": steps, "d1": d1, "d2": d2})
 			return
 		await _online_travel(player, d1, d2, steps, false)
 		return
@@ -1954,3 +1908,11 @@ func _host_target_choice(seat: int, choice: int) -> void:
 	var message: String = property_effects.apply_card(seat, action, choice)
 	print("[Target] Seat ", seat, " | ", action, " | Tile ", choice)
 	_online_finish(message)
+
+
+func _return_to_menu() -> void:
+	if NetworkManager.match_started:
+		return
+	var error := get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+	if error == OK and get_tree().has_meta("offline_setup"):
+		get_tree().remove_meta("offline_setup")

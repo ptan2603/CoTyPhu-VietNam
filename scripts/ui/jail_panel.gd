@@ -140,7 +140,7 @@ func create_interface() -> void:
 	var instruction := Label.new()
 
 	instruction.text = \
-		"Hãy lựa chọn phương thức ra tù:"
+		"Tung đôi hoặc đến lần thử thứ 3 sẽ ra tù miễn phí.\nMỗi lượt được thử một lần."
 
 	instruction.autowrap_mode = \
 		TextServer.AUTOWRAP_WORD_SMART
