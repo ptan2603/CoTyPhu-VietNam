@@ -22,6 +22,7 @@ var players_list: VBoxContainer
 
 
 func _ready() -> void:
+	theme = preload("res://scripts/ui/ui_theme.gd").build()
 	NetworkManager.lobby_scene_path = scene_file_path
 	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else NetworkManager.main_scene_path
 	create_interface()

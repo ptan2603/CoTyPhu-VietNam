@@ -19,15 +19,16 @@ var focus_point: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
-	var settings = preload("res://scripts/ui/game_settings.gd").load_values()
-	rotation_speed = float(settings["rotation"])
-	zoom_speed = float(settings["zoom"])
+	reload_settings()
 	initial_transform = global_transform
 	initial_size = size
 	target_zoom = size
 
 
 func _process(delta: float) -> void:
+	if get_tree().has_meta("local_menu_open"):
+		is_dragging = false
+		return
 	# Zoom muot
 	size = lerpf(
 		size,
@@ -51,6 +52,9 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if get_tree().has_meta("local_menu_open"):
+		is_dragging = false
+		return
 
 	# Khoi phuc camera bang phim R
 	if event is InputEventKey:
@@ -79,6 +83,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if get_tree().has_meta("local_menu_open"):
+		is_dragging = false
+		return
 
 	# Zoom bang con lan chuot
 	if event is InputEventMouseButton:
@@ -161,3 +168,9 @@ func reset_camera() -> void:
 	target_zoom = initial_size
 
 	is_dragging = false
+
+
+func reload_settings() -> void:
+	var settings: Dictionary = preload("res://scripts/ui/game_settings.gd").load_values()
+	rotation_speed = float(settings["rotation"])
+	zoom_speed = float(settings["zoom"])

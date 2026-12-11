@@ -35,13 +35,13 @@ func _ready() -> void:
 func setup_layout() -> void:
 	# Neo bang theo chieu cao canh trai man hinh
 	set_anchors_preset(
-		Control.PRESET_LEFT_WIDE
+		Control.PRESET_RIGHT_WIDE
 	)
 
 	# Vi tri va kich thuoc bang nguoi choi
-	offset_left = 20.0
-	offset_right = 320.0
-	offset_top = 440.0
+	offset_left = -300.0
+	offset_right = -12.0
+	offset_top = 12.0
 	offset_bottom = -20.0
 
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -233,6 +233,10 @@ func create_player_card(
 
 	name_label.text = data.player_name
 
+	if data.is_bankrupt:
+		name_label.text += " (Phá sản)"
+	elif data.is_in_jail:
+		name_label.text += " (Trong tù)"
 	if is_active:
 		name_label.text += " *"
 
@@ -240,6 +244,8 @@ func create_player_card(
 		"font_size", 16
 	)
 
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header.add_child(name_label)
 
 	var money_label := Label.new()

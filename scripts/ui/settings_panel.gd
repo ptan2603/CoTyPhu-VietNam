@@ -6,6 +6,7 @@ var fields: Dictionary = {}
 var status: Label
 
 func _ready() -> void:
+	theme = preload("res://scripts/ui/ui_theme.gd").build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = Color("#14252E")

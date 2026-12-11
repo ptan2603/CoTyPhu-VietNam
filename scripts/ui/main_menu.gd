@@ -12,6 +12,7 @@ var minutes: SpinBox
 var status: Label
 
 func _ready() -> void:
+	theme = preload("res://scripts/ui/ui_theme.gd").build()
 	Settings.apply(Settings.load_values())
 	var bg := ColorRect.new()
 	bg.color = Color("#14252E")

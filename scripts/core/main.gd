@@ -65,6 +65,10 @@ var target_ui_revision: int = -1
 var online_card_depth: int = 0
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
+const UITheme = preload("res://scripts/ui/ui_theme.gd")
+const PauseMenu = preload("res://scripts/ui/pause_menu.gd")
+var pause_menu: Control
+
 
 #var jail_pay_button: Button
 #var jail_card_button: Button
@@ -148,15 +152,31 @@ func _ready() -> void:
 		building_panel.sale_requested.connect(NetworkManager.submit_sale)
 		NetworkManager.notify_main_loaded.call_deferred()
 		var leave := Button.new()
-		leave.text = "Rời trận online"
-		leave.pressed.connect(NetworkManager.leave_match)
+		leave.text = "Menu (ESC)"
+		leave.pressed.connect(_toggle_pause_menu)
 		$UI/HUD/VBoxContainer.add_child(leave)
 		print("[Day16] Seat map: ", NetworkManager.match_seats)
 
 	update_tile_info()
 	update_turn_interface()
 
-	print("[Main] Day 11.2 initialized")
+	if not NetworkManager.match_started:
+		var menu_button := Button.new()
+		menu_button.text = "Menu (ESC)"
+		menu_button.pressed.connect(_toggle_pause_menu)
+		$UI/HUD/VBoxContainer.add_child(menu_button)
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	$UI.add_child(pause_menu)
+	pause_menu.resume_requested.connect(_close_pause_menu)
+	pause_menu.leave_requested.connect(_leave_from_pause)
+	pause_menu.settings_closed.connect(_reload_camera_settings)
+	UITheme.apply_to($UI, UITheme.build())
+	for item in $UI/HUD/VBoxContainer.get_children():
+		if item is Label:
+			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			item.custom_minimum_size.x = 260
+	print("[Main] Day 21.3 initialized")
 
 
 func create_turn_interface() -> void:
@@ -249,6 +269,7 @@ func _show_online_results() -> void:
 	if online_results_shown or match_results.is_empty():
 		return
 	online_results_shown = true
+	_close_pause_menu()
 	property_panel.hide()
 	upgrade_panel.hide()
 	building_panel.hide()
@@ -263,6 +284,7 @@ func _show_online_results() -> void:
 
 
 func _on_game_finished(reason: String) -> void:
+	_close_pause_menu()
 	match_results = RankingManager.build_results(player_manager, property_manager, building_manager)
 	print("[GameOver] ", reason, " | Round: ", turn_manager.round_number)
 	for row in match_results:
@@ -1916,3 +1938,43 @@ func _return_to_menu() -> void:
 	var error := get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
 	if error == OK and get_tree().has_meta("offline_setup"):
 		get_tree().remove_meta("offline_setup")
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		if is_instance_valid(pause_menu):
+			_toggle_pause_menu()
+			get_viewport().set_input_as_handled()
+
+func _toggle_pause_menu() -> void:
+	if not is_instance_valid(pause_menu): return
+	if pause_menu.visible:
+		pause_menu.back()
+		return
+	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER: return
+	pause_menu.confirm.hide()
+	$UI.move_child(pause_menu, $UI.get_child_count() - 1)
+	pause_menu.show()
+	get_tree().set_meta("local_menu_open", true)
+
+func _close_pause_menu() -> void:
+	if not is_instance_valid(pause_menu): return
+	if is_instance_valid(pause_menu.settings): pause_menu.settings.queue_free()
+	pause_menu.hide()
+	get_tree().remove_meta("local_menu_open")
+
+func _reload_camera_settings() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if is_instance_valid(camera) and camera.has_method("reload_settings"):
+		camera.call("reload_settings")
+
+func _leave_from_pause() -> void:
+	_close_pause_menu()
+	if NetworkManager.match_started:
+		NetworkManager.leave_match()
+	else:
+		_return_to_menu()
+
+func _exit_tree() -> void:
+	if get_tree() != null and get_tree().has_meta("local_menu_open"):
+		get_tree().remove_meta("local_menu_open")
