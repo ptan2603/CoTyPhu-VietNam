@@ -42,6 +42,7 @@ var match_minutes: int = 60
 var main_scene_path: String = ""
 var lobby_scene_path: String = ""
 var returning: bool = false
+var server_address: String = "ws://127.0.0.1:8081"
 
 const DEFAULT_PORT: int = 8081
 const MAX_PLAYERS: int = 6
@@ -138,6 +139,7 @@ func join_game(
 
 	peer = WebSocketMultiplayerPeer.new()
 
+	server_address = server_url
 	var error: Error = peer.create_client(
 		server_url
 	)
@@ -414,12 +416,13 @@ func request_start_match() -> void:
 	if main_scene_path.is_empty() or main_scene_path == lobby_scene_path or not ResourceLoader.exists(main_scene_path, "PackedScene"):
 		set_status("Hãy cấu hình Game Scene trong Inspector của Lobby")
 		return
-	begin_match.rpc(build_seat_map(), players, match_mode, match_minutes)
+	begin_match.rpc(build_seat_map(), players, match_mode, match_minutes, action_revision + 1)
 
 @rpc("authority", "call_local", "reliable")
-func begin_match(seats: Dictionary, roster: Dictionary, mode: int, minutes: int) -> void:
+func begin_match(seats: Dictionary, roster: Dictionary, mode: int, minutes: int, revision_base: int) -> void:
 	if match_started or not is_connected:
 		return
+	_reset_match_runtime(revision_base)
 	match_started = true
 	match_seats = seats.duplicate(true)
 	match_names.clear()
@@ -719,3 +722,72 @@ func _handle_target(sender: int, choice: int, revision: int) -> void:
 		return
 	action_revision += 1
 	target_requested.emit(test_active_seat, choice)
+
+
+# Day 20.2: keep the transport and roster, reset only match state.
+func _reset_match_runtime(revision_base: int) -> void:
+	loaded_peers.clear()
+	pending_debt.clear()
+	pending_card.clear()
+	pending_target.clear()
+	bankrupt_seats.clear()
+	purchase_again = false
+	action_revision = revision_base
+	move_phase = 0
+	doubles_count = 0
+	turn_test_ready = false
+	test_active_seat = 0
+	test_turn = 1
+	test_round = 1
+	# Snapshot revisions stay monotonic for the lifetime of the connection.
+
+func can_finish_transition() -> bool:
+	return is_host and is_connected and match_started and turn_test_ready and move_phase == 6 and not returning
+
+func replay_online() -> void:
+	if not can_finish_transition():
+		return
+	if not ResourceLoader.exists(main_scene_path, "PackedScene"):
+		push_error("Replay: Main scene missing")
+		return
+	transition_finished_match.rpc(true, action_revision + 1)
+
+func return_to_connected_lobby() -> void:
+	if not can_finish_transition():
+		return
+	if not ResourceLoader.exists(lobby_scene_path, "PackedScene"):
+		push_error("Return: Lobby scene missing")
+		return
+	transition_finished_match.rpc(false, action_revision + 1)
+
+@rpc("authority", "call_local", "reliable")
+func transition_finished_match(replay: bool, revision_base: int) -> void:
+	# Clients may not have received the final snapshot yet. Authority is the host.
+	if not match_started or not is_connected or returning:
+		return
+	_reset_match_runtime(revision_base)
+	if replay:
+		set_status("Đang tải trận mới...")
+		print("[Replay] Reloading match | Revision ", action_revision)
+		_enter_match.call_deferred()
+		return
+	match_started = false
+	match_seats.clear()
+	match_names.clear()
+	for id in players:
+		players[id]["ready"] = int(id) == 1
+	set_status("Đã về phòng chờ - Kết nối được giữ nguyên")
+	_enter_connected_lobby.call_deferred()
+
+func _enter_connected_lobby() -> void:
+	if not is_connected or match_started:
+		return
+	var error: Error = get_tree().change_scene_to_file(lobby_scene_path)
+	if error != OK:
+		push_error("Cannot load Lobby: " + str(error))
+		disconnect_game()
+		return
+	if is_host:
+		peer.refuse_new_connections = false
+		sync_players()
+	print("[Lobby] Returned without disconnect")

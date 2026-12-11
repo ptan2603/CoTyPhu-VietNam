@@ -250,7 +250,9 @@ func _show_online_results() -> void:
 	property_target_panel.hide()
 	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
 	game_over_panel.show_results(match_results, turn_manager.finish_reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
-	game_over_panel.replay_button.text = "RỜI TRẬN ONLINE"
+	game_over_panel.configure_online(NetworkManager.is_host)
+	game_over_panel.lobby_requested.connect(NetworkManager.return_to_connected_lobby)
+	game_over_panel.leave_requested.connect(NetworkManager.leave_match)
 	update_turn_interface()
 
 
@@ -276,7 +278,8 @@ func _replay_match() -> void:
 	if turn_manager.current_state != TurnManager.TurnState.GAME_OVER:
 		return
 	if NetworkManager.match_started:
-		NetworkManager.leave_match()
+		NetworkManager.replay_online()
+		game_over_panel.replay_button.disabled = not NetworkManager.can_finish_transition()
 		return
 	var error: Error = get_tree().reload_current_scene()
 	if error != OK:
@@ -1410,6 +1413,18 @@ func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> vo
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL)
 	turn_manager.turn_changed.emit()
 	update_turn_interface()
+	
+		# TEST DAY 20.2 - Xoa sau khi kiem thu
+	if NetworkManager.is_host and turn == 1:
+		var p: PlayerData = player_manager.get_player(0)
+
+		p.money = 100
+		p.data_changed.emit()
+
+		update_turn_interface()
+
+		print("[TEST] Quick Game Over")
+	
 	_send_match_snapshot.call_deferred()
 
 
@@ -1417,8 +1432,12 @@ func _host_online_roll(seat: int) -> void:
 	if not NetworkManager.is_host:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
-	var d1: int = randi_range(1, 6)
-	var d2: int = randi_range(1, 6)
+	#var d1: int = randi_range(1, 6)
+	#var d2: int = randi_range(1, 6)
+	
+	var d1: int = 1
+	var d2: int = 3
+	
 	var steps: int = d1 + d2
 	online_card_depth = 0
 	player.record_stat("dice_rolls")

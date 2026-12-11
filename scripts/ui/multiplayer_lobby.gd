@@ -25,6 +25,9 @@ func _ready() -> void:
 	NetworkManager.lobby_scene_path = scene_file_path
 	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else str(ProjectSettings.get_setting("application/run/main_scene", ""))
 	create_interface()
+	if NetworkManager.is_connected:
+		name_input.text = NetworkManager.local_player_name
+		address_input.text = NetworkManager.server_address
 	NetworkManager.match_config_changed.connect(refresh_config)
 
 	NetworkManager.players_changed.connect(

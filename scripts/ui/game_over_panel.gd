@@ -1,10 +1,14 @@
 extends Control
 
 signal replay_requested
+signal lobby_requested
+signal leave_requested
 
 var content: VBoxContainer
 var details: VBoxContainer
 var replay_button: Button
+var lobby_button: Button
+var leave_button: Button
 var results: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -34,7 +38,26 @@ func _ready() -> void:
 	replay_button.custom_minimum_size.y = 48
 	root.add_child(replay_button)
 	replay_button.pressed.connect(_replay)
+	lobby_button = Button.new()
+	lobby_button.text = "VỀ PHÒNG CHỜ (GIỮ KẾT NỐI)"
+	lobby_button.custom_minimum_size.y = 44
+	root.add_child(lobby_button)
+	lobby_button.pressed.connect(func(): lobby_requested.emit())
+	lobby_button.hide()
+	leave_button = Button.new()
+	leave_button.text = "RỜI PHÒNG (NGẮT KẾT NỐI)"
+	leave_button.custom_minimum_size.y = 44
+	root.add_child(leave_button)
+	leave_button.pressed.connect(func(): leave_requested.emit())
+	leave_button.hide()
 	hide()
+
+func configure_online(host: bool) -> void:
+	replay_button.text = "CHƠI LẠI ONLINE" if host else "CHỜ HOST CHỌN TRẬN TIẾP THEO"
+	replay_button.disabled = not host
+	lobby_button.visible = host
+	leave_button.show()
+
 
 func add_line(parent: VBoxContainer, value: String, font_size: int = 16, tint: Color = Color.WHITE) -> void:
 	var label := Label.new()
