@@ -1,6 +1,8 @@
 
 extends Node3D
 
+const City = preload("res://scripts/board/city_environment.gd")
+
 const Visuals = preload("res://scripts/board/board_visuals.gd")
 
 const PROPERTY_TEXTURES = {
@@ -49,6 +51,9 @@ func _ready() -> void:
 	generate_board()
 	create_center_area()
 	create_board_decoration()
+	var city := City.new()
+	city.name = "CityEnvironment"
+	add_child(city)
 
 
 func create_board_foundation() -> void:

@@ -240,7 +240,7 @@ func clear_buildings(tile_id: int) -> void:
 func _on_ownership_changed(tile_id: int) -> void:
 	if property_manager.get_owner_id(tile_id) == -1:
 		clear_buildings(tile_id)
-	elif get_level(tile_id) > 0:
+	else:
 		update_building_model(tile_id)
 
 

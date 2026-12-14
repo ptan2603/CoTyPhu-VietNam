@@ -249,7 +249,6 @@ func buy_property(player_id: int, tile_id: int, level: int = -1) -> bool:
 	if level > 0:
 		player.property_purchase_count += 1
 		building_manager.building_levels[tile_id] = level
-		building_manager.update_building_model(tile_id)
 	player.add_property(tile_id)
 	update_ownership_marker(tile_id)
 	ownership_changed.emit(tile_id)
@@ -295,9 +294,9 @@ func update_ownership_marker(
 
 		ownership_markers.erase(tile_id)
 
-	# Special property visuals are refreshed here for local ownership and snapshots.
+	# Special properties use their building model, not an ownership marker.
+	# Ownership signals and snapshots refresh the model separately.
 	if str(BoardDataManager.get_tile(tile_id).get("type", "")) in ["station", "utility"]:
-		building_manager.update_building_model(tile_id)
 		return
 
 	var owner_id: int = get_owner_id(tile_id)
