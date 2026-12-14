@@ -295,6 +295,11 @@ func update_ownership_marker(
 
 		ownership_markers.erase(tile_id)
 
+	# Station visuals are refreshed here for both local ownership and snapshots.
+	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "station":
+		building_manager.update_building_model(tile_id)
+		return
+
 	var owner_id: int = get_owner_id(tile_id)
 
 	if owner_id == -1:

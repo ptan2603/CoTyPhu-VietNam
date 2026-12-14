@@ -257,7 +257,8 @@ func update_building_model(tile_id: int) -> void:
 
 	var level: int = get_level(tile_id)
 
-	if level <= 0:
+	var is_station: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "station"
+	if level <= 0 and not is_station:
 		return
 
 	var owner: PlayerData = player_manager.get_player(property_manager.get_owner_id(tile_id))
@@ -282,6 +283,10 @@ func update_building_model(tile_id: int) -> void:
 		board.get_tile_rotation(tile_id)
 
 	building_models[tile_id] = root
+
+	if is_station:
+		create_station(root, owner.player_color, tile_id > 10 and tile_id < 30)
+		return
 
 	# Cap 5: Khach san
 	if level == 5:
@@ -371,3 +376,30 @@ func create_box(
 	parent.add_child(instance)
 
 	instance.position = box_position
+
+
+func create_station(parent: Node3D, color: Color, far_side: bool) -> void:
+	var station := Node3D.new()
+	parent.add_child(station)
+	station.position = Vector3(0, 0.125, 0.73 if far_side else -0.73)
+	if far_side:
+		station.rotation_degrees.y = 180.0
+	var cream := Color("#FFF0D8")
+	var glass := Color("#79B8D5")
+	var trim := color.darkened(0.25)
+	Visuals.box(station, Vector3(0.88, 0.035, 0.34), Vector3(0, 0.0175, 0), trim)
+	# Passenger shelter on the left, bus on the right.
+	Visuals.box(station, Vector3(0.40, 0.20, 0.23), Vector3(-0.21, 0.135, -0.015), cream)
+	Visuals.box(station, Vector3(0.45, 0.055, 0.29), Vector3(-0.21, 0.2625, -0.015), color)
+	for x in [-0.32, -0.10]:
+		Visuals.box(station, Vector3(0.12, 0.10, 0.012), Vector3(x, 0.16, 0.106), glass)
+	Visuals.box(station, Vector3(0.065, 0.14, 0.014), Vector3(-0.21, 0.105, 0.108), trim)
+	Visuals.box(station, Vector3(0.36, 0.15, 0.20), Vector3(0.23, 0.145, 0.025), color)
+	Visuals.box(station, Vector3(0.36, 0.035, 0.20), Vector3(0.23, 0.2375, 0.025), cream)
+	for x in [0.11, 0.23, 0.35]:
+		for side in [-1.0, 1.0]:
+			Visuals.box(station, Vector3(0.085, 0.06, 0.012), Vector3(x, 0.18, 0.025 + side * 0.106), glass.darkened(0.2))
+	Visuals.box(station, Vector3(0.012, 0.075, 0.15), Vector3(0.416, 0.18, 0.025), glass)
+	for x in [0.12, 0.34]:
+		var wheel := Visuals.cylinder(station, 0.045, 0.045, 0.22, Vector3(x, 0.08, 0.025), Color("#25333A"), 12)
+		wheel.rotation_degrees.x = 90.0
