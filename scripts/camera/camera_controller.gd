@@ -22,7 +22,7 @@ func _ready() -> void:
 	reload_settings()
 	projection = Camera3D.PROJECTION_ORTHOGONAL
 	keep_aspect = Camera3D.KEEP_HEIGHT
-	global_position = Vector3(-14.0, 22.0, 14.0)
+	global_position = Vector3(-14.0, sqrt(392.0) * tan(deg_to_rad(40.0)), 14.0)
 	look_at(Vector3.ZERO, Vector3.UP)
 	size = 16.0
 	initial_transform = global_transform

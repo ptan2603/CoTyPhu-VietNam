@@ -10,10 +10,11 @@ config_version=5
 
 [application]
 
-config/name="CoTyPhu"
+config/name="Cờ Tỷ Phú Việt Nam"
 run/main_scene="uid://thshw4je3t0b"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="uid://cph6ndnf0e4jp"
+config/windows_native_icon="res://assets/images/branding/game_icon.ico"
 
 [autoload]
 

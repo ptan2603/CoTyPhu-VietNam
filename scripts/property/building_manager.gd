@@ -23,10 +23,6 @@ func _ready() -> void:
 	property_manager.ownership_changed.connect(
 		_on_ownership_changed
 	)
-	
-	if not NetworkManager.match_started:
-		await get_tree().create_timer(2.0).timeout
-		test_utility_visuals()
 
 
 func get_level(tile_id: int) -> int:
@@ -449,22 +445,3 @@ func create_utility(parent: Node3D, color: Color, far_side: bool, electricity: b
 		Visuals.cylinder(model, 0.12, 0.145, 0.045, Vector3(0.23, 0.4775, 0), trim, 20)
 		Visuals.cylinder(model, 0.14, 0.14, 0.035, Vector3(0.23, 0.29, 0), glass, 20)
 		Visuals.cylinder(model, 0.025, 0.025, 0.22, Vector3(0.23, 0.145, 0), glass, 12)
-
-
-func test_utility_visuals() -> void:
-	var test_tiles: Array[int] = [12, 28]
-
-	for i in range(test_tiles.size()):
-		var player: PlayerData = player_manager.get_player(i)
-
-		if player == null:
-			continue
-
-		var tile_id: int = test_tiles[i]
-		var old_position: int = player.tile_position
-
-		player.tile_position = tile_id
-
-		property_manager.buy_property(i, tile_id, 0)
-
-		player.tile_position = old_position

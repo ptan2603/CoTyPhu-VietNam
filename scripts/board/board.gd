@@ -193,6 +193,8 @@ func create_tile(
 	if str(data.get("type", "")) == "property" and not is_corner:
 		create_property_surface(tile, data, mesh.size, tile_id)
 		create_property_labels(tile, data, tile_id)
+	elif tile_id == 10:
+		create_jail_corner(tile)
 	else:
 		create_special_tile_visuals(tile, tile_id, data, is_corner)
 		if is_corner:
@@ -424,3 +426,38 @@ func create_tile_collision(
 	tile.add_child(body)
 	
 	print("[Collision] Created tile: ", tile_id)
+
+
+# Both zones use the same screen-aligned local coordinates as the corner art.
+func create_jail_corner(tile: Node3D) -> void:
+	create_center_image(
+		tile,
+		"JailSurface",
+		preload("res://assets/images/board/tiles/tile_jail.png"),
+		Vector2(CORNER_SIZE - 0.03, CORNER_SIZE - 0.03),
+		Vector3(0, TILE_HEIGHT / 2.0 + 0.003, 0),
+		false
+	)
+
+func get_jail_token_offset(slot: int, total: int, jailed: bool) -> Vector3:
+	var columns: int = mini(total, 3)
+	var rows: int = ceili(float(total) / 3.0)
+	var row: int = floori(float(slot) / 3.0)
+	var row_count: int = mini(columns, total - row * 3)
+
+	var x: float = 0.22 + (
+		float(slot % 3) - float(row_count - 1) / 2.0
+	) * 0.34
+
+	var z: float
+
+	if jailed:
+		z = -0.25 + (
+			float(row) - float(rows - 1) / 2.0
+		) * 0.32
+	else:
+		z = 0.70 + (
+			float(row) - float(rows - 1) / 2.0
+		) * 0.24
+
+	return Vector3(x, 0.025, z)

@@ -1,5 +1,7 @@
 extends Control
 
+const Branding = preload("res://scripts/ui/branding.gd")
+
 signal replay_requested
 signal lobby_requested
 signal leave_requested
@@ -14,19 +16,21 @@ var results: Array[Dictionary] = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shade := ColorRect.new()
-	shade.color = Color(0.035, 0.065, 0.09, 0.96)
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = Branding.build_theme()
+	Branding.add_background(self)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 16)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	margin.add_child(panel)
 	var root := VBoxContainer.new()
-	margin.add_child(root)
+	panel.add_child(root)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
 	content = VBoxContainer.new()
@@ -76,6 +80,7 @@ func show_results(rows: Array[Dictionary], reason: String, rounds: int, elapsed:
 	for row in results:
 		if int(row["rank"]) == 1 and not bool(row["bankrupt"]):
 			winners.append(str(row["name"]))
+	Branding.add_logo(content, 84)
 	add_line(content, "TRẬN ĐẤU KẾT THÚC", 26, Color("#FFCA28"))
 	add_line(content, "Chiến thắng: " + ", ".join(winners) if not winners.is_empty() else "Không có người chiến thắng", 22, Color("#81C784"))
 	var seconds := maxi(0, int(elapsed))
@@ -83,15 +88,31 @@ func show_results(rows: Array[Dictionary], reason: String, rounds: int, elapsed:
 	add_line(content, "%s | Vòng %d | %s" % [mode, rounds, duration])
 	add_line(content, "Lý do: " + ("Độc quyền 4 bến xe" if reason == "station_monopoly" else ("Hết thời gian" if reason == "time_limit" else "Điều kiện sinh tồn")))
 	add_line(content, "BẢNG XẾP HẠNG — Chọn người chơi để xem thống kê", 20)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 20)
+	content.add_child(columns)
+	var ranking := VBoxContainer.new()
+	ranking.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(ranking)
 	for i in range(results.size()):
 		var row: Dictionary = results[i]
 		var button := Button.new()
 		button.text = "#%d  %s | %s" % [row["rank"], row["name"], "Phá sản" if row["bankrupt"] else "$%d" % row["total"]]
-		button.custom_minimum_size.y = 44
+		var rank := int(row["rank"])
+		var player_id := int(row.get("id", -1))
+		if player_id >= 0 and player_id < 6:
+			button.icon = load("res://assets/images/avatars/player_%d.png" % (player_id + 1)) as Texture2D
+		button.add_theme_constant_override("icon_max_width", 40)
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.tooltip_text = str(row["name"])
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_color_override("font_color", Color("#E8D39C") if rank == 1 else Color("#F5E8C6"))
+		button.custom_minimum_size.y = 52
 		button.pressed.connect(_show_details.bind(i))
-		content.add_child(button)
+		ranking.add_child(button)
 	details = VBoxContainer.new()
-	content.add_child(details)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(details)
 	if not results.is_empty():
 		_show_details(0)
 	replay_button.disabled = false
@@ -102,6 +123,7 @@ func _show_details(index: int) -> void:
 	for child in details.get_children():
 		details.remove_child(child)
 		child.queue_free()
+	if index < 0 or index >= results.size(): return
 	var row: Dictionary = results[index]
 	add_line(details, "THỐNG KÊ — " + str(row["name"]), 20, Color("#FFCA28"))
 	for pair in [["Tiền mặt", "cash"], ["Giá trị tài sản", "asset_value"], ["Tổng tài sản", "total"], ["Số tài sản", "property_count"], ["Bất động sản", "residential_count"], ["Nhà", "houses"], ["Khách sạn", "hotels"]]:
