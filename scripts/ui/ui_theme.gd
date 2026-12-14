@@ -8,8 +8,8 @@ static func style(bg: Color, border: Color) -> StyleBoxFlat:
 	box.set_corner_radius_all(8)
 	box.content_margin_left = 10
 	box.content_margin_right = 10
-	box.content_margin_top = 5
-	box.content_margin_bottom = 5
+	box.content_margin_top = 7
+	box.content_margin_bottom = 7
 	return box
 
 static func build() -> Theme:
@@ -28,6 +28,8 @@ static func build() -> Theme:
 		t.set_color("font_disabled_color", kind, Color("#9CAAB2"))
 	t.set_color("font_color", "Label", Color("#F1F5F9"))
 	t.set_stylebox("panel", "PanelContainer", style(Color("#192831"), Color("#405360")))
+	t.set_color("font_hover_color", "Button", Color("#FFFFFF"))
+	t.set_color("font_pressed_color", "Button", Color("#FFFFFF"))
 	t.set_constant("separation", "VBoxContainer", 8)
 	return t
 

@@ -18,19 +18,24 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.65)
+	shade.color = Color(0.02, 0.05, 0.07, 0.76)
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer_scroll := ScrollContainer.new()
+	add_child(outer_scroll)
+	outer_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer_scroll.follow_focus = true
 	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer_scroll.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 360
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#14252E")
+	style.bg_color = Color("#152B30")
 	style.set_corner_radius_all(12)
 	style.set_border_width_all(2)
-	style.border_color = Color("#A18D59")
+	style.border_color = Color("#C5AD73")
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 	var margin := MarginContainer.new()

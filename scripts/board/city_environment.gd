@@ -41,7 +41,8 @@ func _surface(dim: Vector3, pos: Vector3, key: String, repeat: float) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = dim
 	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.roughness = 1.0
+	mat.albedo_color = Color("#B9C2AD") if key == "grass" else Color("#D6D6D6")
 	mat.albedo_texture = load(ROOT + key + ".png") as Texture2D
 	mat.uv1_scale = Vector3(repeat, repeat, 1)
 	var node := MeshInstance3D.new()
@@ -73,8 +74,8 @@ func _local(origin: Vector3, angle: float, dim: Vector3, offset: Vector3, color:
 
 func _tree(p: Vector3) -> void:
 	_part("cylinder", Vector3(0.13, 0.62, 0.13), p + Vector3(0, 0.35, 0), "#896344")
-	_part("sphere", Vector3(0.65, 0.78, 0.65), p + Vector3(0, 0.91, 0), "#76A83D")
-	_part("sphere", Vector3(0.43, 0.48, 0.43), p + Vector3(0.20, 1.08, 0.05), "#A5C94B")
+	_part("sphere", Vector3(0.65, 0.78, 0.65), p + Vector3(0, 0.91, 0), "#568638")
+	_part("sphere", Vector3(0.43, 0.48, 0.43), p + Vector3(0.20, 1.08, 0.05), "#8DB34B")
 
 func _lamp(p: Vector3) -> void:
 	_part("cylinder", Vector3(0.055, 0.85, 0.055), p + Vector3(0, 0.46, 0), "#47575A")
@@ -93,7 +94,13 @@ func _building(p: Vector3, a: float, h: float, color: String) -> void:
 	_local(p, a, Vector3(2.12, 0.12, 1.77), Vector3(0, h + 0.06, 0), "#637F80")
 	for x in [-0.65, 0.0, 0.65]:
 		for y in [0.40, 0.94]:
-			_local(p, a, Vector3(0.34, 0.32, 0.025), Vector3(x, y, -0.84), "#557F97")
+			for face in [-1.0, 1.0]:
+				_local(p, a, Vector3(0.34, 0.32, 0.035), Vector3(x, y, face * 0.84), "#557F97")
+	for z in [-0.48, 0.48]:
+		for y in [0.40, 0.94]:
+			for face in [-1.0, 1.0]:
+				_local(p, a, Vector3(0.035, 0.32, 0.34), Vector3(face * 1.01, y, z), "#557F97")
+	_local(p, a, Vector3(2.04, 0.08, 1.69), Vector3(0, 0.67, 0), "#D8D1BF")
 	_local(p, a, Vector3(0.45, 0.45, 0.04), Vector3(0, 0.23, -0.86), "#795F48")
 	_local(p, a, Vector3(1.55, 0.09, 0.48), Vector3(0, 0.63, -1.0), "#D16B53")
 
@@ -166,6 +173,7 @@ func _flush() -> void:
 			multi.set_instance_transform(i, batches[key][i])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multi
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Keep the Web profile lightweight; Windows uses directional shadows.
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if OS.has_feature("web") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(node)
 	batches.clear()

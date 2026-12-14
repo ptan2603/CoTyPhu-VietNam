@@ -48,7 +48,7 @@ func setup_layout() -> void:
 
 	var style := StyleBoxFlat.new()
 
-	style.bg_color = Color("#192831")
+	style.bg_color = Color(0.055, 0.10, 0.13, 0.97)
 	style.set_corner_radius_all(10)
 	style.set_border_width_all(1)
 	style.border_color = Color("#A18D59")
@@ -186,9 +186,9 @@ func create_player_card(
 
 	var style := StyleBoxFlat.new()
 
-	style.bg_color = Color("#203D35")
+	style.bg_color = Color("#203731")
 
-	style.set_corner_radius_all(6)
+	style.set_corner_radius_all(9)
 	style.set_border_width_all(1)
 	style.border_color = Color("#A18D59")
 
@@ -198,7 +198,7 @@ func create_player_card(
 	style.content_margin_bottom = 8
 
 	if is_active:
-		style.bg_color = Color("#294D43")
+		style.bg_color = Color("#31584B")
 
 		style.set_border_width_all(2)
 

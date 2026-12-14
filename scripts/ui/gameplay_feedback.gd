@@ -19,8 +19,8 @@ func setup(source: Node) -> void:
 	stack = VBoxContainer.new()
 	add_child(stack)
 	stack.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	stack.offset_left = -160
-	stack.offset_right = 160
+	stack.offset_left = -240
+	stack.offset_right = 240
 	stack.offset_top = 12
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_theme_constant_override("separation", 4)
@@ -49,7 +49,7 @@ func notice(message: String, color: Color) -> void:
 	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color("14252e"))
-	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_constant_override("outline_size", 12)
 	stack.add_child(label)
 	var tween := label.create_tween()
 	tween.tween_interval(1.5)

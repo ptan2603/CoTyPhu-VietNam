@@ -183,15 +183,56 @@ func _ready() -> void:
 	UITheme.apply_to($UI, preload("res://scripts/ui/branding.gd").build_theme())
 	dice_label.add_theme_font_size_override("font_size", 22)
 	dice_label.add_theme_color_override("font_color", Color("#E8D39C"))
-	roll_button.custom_minimum_size.y = 44
+	roll_button.custom_minimum_size.y = 48
+	$UI/HUD/VBoxContainer.add_theme_constant_override("separation", 8)
+	tile_name_label.add_theme_color_override("font_color", Color("#F5E8C6"))
 	for item in $UI/HUD/VBoxContainer.get_children():
 		if item is Label:
 			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			item.custom_minimum_size.x = 260
+	_apply_city_lighting()
+	_add_readable_hud_background()
 	gameplay_feedback = FEEDBACK_SCRIPT.new()
 	add_child(gameplay_feedback)
 	gameplay_feedback.setup(self)
 	print("[Main] Day 22.3 initialized")
+
+
+# Day 24.4.6: visual-only settings, independent of network state.
+func _apply_city_lighting() -> void:
+	var sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if sun != null:
+		sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
+		sun.light_color = Color("#FFF2DF")
+		sun.light_energy = 0.85
+		sun.shadow_enabled = not OS.has_feature("web")
+		sun.directional_shadow_max_distance = 45.0
+	var world := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world != null and world.environment != null:
+		world.environment = world.environment.duplicate() as Environment
+		world.environment.ambient_light_color = Color("#DCE7F5")
+		world.environment.ambient_light_energy = 0.48
+
+
+func _add_readable_hud_background() -> void:
+	var hud := $UI/HUD/VBoxContainer as VBoxContainer
+	var panel := Panel.new()
+	panel.name = "HUDBackground"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.10, 0.13, 0.97)
+	style.border_color = Color("#827B58")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	panel.add_theme_stylebox_override("panel", style)
+	hud.get_parent().add_child(panel)
+	hud.get_parent().move_child(panel, 0)
+	var sync_panel := func() -> void:
+		panel.position = hud.position - Vector2(12, 12)
+		panel.size = hud.size + Vector2(24, 24)
+	hud.resized.connect(sync_panel)
+	hud.item_rect_changed.connect(sync_panel)
+	sync_panel.call()
 
 
 func create_turn_interface() -> void:

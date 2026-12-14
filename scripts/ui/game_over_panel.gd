@@ -35,7 +35,7 @@ func _ready() -> void:
 	root.add_child(scroll)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 8)
+	content.add_theme_constant_override("separation", 12)
 	scroll.add_child(content)
 	replay_button = Button.new()
 	replay_button.text = "CHƠI LẠI"
@@ -66,6 +66,8 @@ func configure_online(host: bool) -> void:
 func add_line(parent: VBoxContainer, value: String, font_size: int = 16, tint: Color = Color.WHITE) -> void:
 	var label := Label.new()
 	label.text = value
+	if font_size >= 22:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", tint)

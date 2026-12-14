@@ -31,7 +31,7 @@ func create_interface() -> void:
 	# Nen toi
 	var background := ColorRect.new()
 
-	background.color = Color(0, 0, 0, 0.65)
+	background.color = Color(0.02, 0.05, 0.07, 0.76)
 
 	add_child(background)
 
@@ -40,13 +40,14 @@ func create_interface() -> void:
 	)
 
 	# Can giua cua so
+	var outer_scroll := ScrollContainer.new()
+	add_child(outer_scroll)
+	outer_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer_scroll.follow_focus = true
 	var center := CenterContainer.new()
-
-	add_child(center)
-
-	center.set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT
-	)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer_scroll.add_child(center)
 
 	var panel := PanelContainer.new()
 
@@ -56,8 +57,8 @@ func create_interface() -> void:
 
 	var style := StyleBoxFlat.new()
 
-	style.bg_color = Color("#14252E")
-	style.border_color = Color("#A18D59")
+	style.bg_color = Color("#152B30")
+	style.border_color = Color("#C5AD73")
 
 	style.set_corner_radius_all(12)
 	style.set_border_width_all(2)

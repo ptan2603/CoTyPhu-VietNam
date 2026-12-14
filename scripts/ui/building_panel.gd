@@ -20,16 +20,21 @@ func _ready() -> void:
 	bg.color = Color(0, 0, 0, 0.75)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer_scroll := ScrollContainer.new()
+	add_child(outer_scroll)
+	outer_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer_scroll.follow_focus = true
 	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer_scroll.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 340
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#14252E")
+	style.bg_color = Color("#152B30")
 	style.set_corner_radius_all(12)
 	style.set_border_width_all(1)
-	style.border_color = Color("#A18D59")
+	style.border_color = Color("#C5AD73")
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 14

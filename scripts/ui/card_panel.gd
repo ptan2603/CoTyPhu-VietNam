@@ -28,7 +28,7 @@ func create_interface() -> void:
 
 	var background := ColorRect.new()
 
-	background.color = Color(0, 0, 0, 0.65)
+	background.color = Color(0.02, 0.05, 0.07, 0.76)
 
 	add_child(background)
 
@@ -56,7 +56,7 @@ func create_interface() -> void:
 
 	card_style = StyleBoxFlat.new()
 
-	card_style.bg_color = Color("#14252E")
+	card_style.bg_color = Color("#152B30")
 	card_style.set_corner_radius_all(14)
 	card_style.set_border_width_all(2)
 	card_style.border_color = Color("#A18D59")
