@@ -23,6 +23,10 @@ func _ready() -> void:
 	property_manager.ownership_changed.connect(
 		_on_ownership_changed
 	)
+	
+	if not NetworkManager.match_started:
+		await get_tree().create_timer(2.0).timeout
+		test_utility_visuals()
 
 
 func get_level(tile_id: int) -> int:
@@ -258,7 +262,8 @@ func update_building_model(tile_id: int) -> void:
 	var level: int = get_level(tile_id)
 
 	var is_station: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "station"
-	if level <= 0 and not is_station:
+	var is_utility: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "utility"
+	if level <= 0 and not is_station and not is_utility:
 		return
 
 	var owner: PlayerData = player_manager.get_player(property_manager.get_owner_id(tile_id))
@@ -286,6 +291,10 @@ func update_building_model(tile_id: int) -> void:
 
 	if is_station:
 		create_station(root, owner.player_color, tile_id > 10 and tile_id < 30)
+		return
+
+	if is_utility:
+		create_utility(root, owner.player_color, tile_id > 10 and tile_id < 30, tile_id == 12)
 		return
 
 	# Cap 5: Khach san
@@ -403,3 +412,59 @@ func create_station(parent: Node3D, color: Color, far_side: bool) -> void:
 	for x in [0.12, 0.34]:
 		var wheel := Visuals.cylinder(station, 0.045, 0.045, 0.22, Vector3(x, 0.08, 0.025), Color("#25333A"), 12)
 		wheel.rotation_degrees.x = 90.0
+
+
+func create_utility(parent: Node3D, color: Color, far_side: bool, electricity: bool) -> void:
+	var model := Node3D.new()
+	parent.add_child(model)
+	model.position = Vector3(0, 0.125, 0.73 if far_side else -0.73)
+	if far_side:
+		model.rotation_degrees.y = 180.0
+	var cream := Color("#FFF0D8")
+	var glass := Color("#79B8D5")
+	var trim := color.darkened(0.25)
+	Visuals.box(model, Vector3(0.88, 0.035, 0.34), Vector3(0, 0.0175, 0), trim)
+	Visuals.box(model, Vector3(0.39, 0.21, 0.24), Vector3(-0.22, 0.14, 0), cream)
+	Visuals.box(model, Vector3(0.43, 0.05, 0.29), Vector3(-0.22, 0.27, 0), color)
+	for x in [-0.32, -0.12]:
+		Visuals.box(model, Vector3(0.11, 0.09, 0.012), Vector3(x, 0.17, 0.126), glass)
+	if electricity:
+		# Transformer bank with two insulated terminals.
+		Visuals.box(model, Vector3(0.34, 0.18, 0.24), Vector3(0.23, 0.125, 0), color)
+		for x in [0.12, 0.23, 0.34]:
+			Visuals.box(model, Vector3(0.025, 0.14, 0.018), Vector3(x, 0.13, 0.127), trim)
+		for x in [0.13, 0.33]:
+			Visuals.cylinder(model, 0.035, 0.045, 0.18, Vector3(x, 0.305, 0), Color("#AABBC3"), 12)
+			for y in [0.26, 0.31, 0.36]:
+				Visuals.cylinder(model, 0.055, 0.055, 0.022, Vector3(x, y, 0), cream, 12)
+		# Yellow warning symbol on the front of the building.
+		var bolt := Visuals.box(model, Vector3(0.035, 0.085, 0.015), Vector3(-0.22, 0.16, 0.13), Color("#FBC02D"))
+		bolt.rotation_degrees.z = -25.0
+	else:
+		# Raised cylindrical water tank with four supports.
+		for x in [0.12, 0.34]:
+			for z in [-0.085, 0.085]:
+				Visuals.box(model, Vector3(0.035, 0.24, 0.035), Vector3(x, 0.155, z), cream)
+		Visuals.cylinder(model, 0.135, 0.135, 0.19, Vector3(0.23, 0.36, 0), color, 20)
+		Visuals.cylinder(model, 0.12, 0.145, 0.045, Vector3(0.23, 0.4775, 0), trim, 20)
+		Visuals.cylinder(model, 0.14, 0.14, 0.035, Vector3(0.23, 0.29, 0), glass, 20)
+		Visuals.cylinder(model, 0.025, 0.025, 0.22, Vector3(0.23, 0.145, 0), glass, 12)
+
+
+func test_utility_visuals() -> void:
+	var test_tiles: Array[int] = [12, 28]
+
+	for i in range(test_tiles.size()):
+		var player: PlayerData = player_manager.get_player(i)
+
+		if player == null:
+			continue
+
+		var tile_id: int = test_tiles[i]
+		var old_position: int = player.tile_position
+
+		player.tile_position = tile_id
+
+		property_manager.buy_property(i, tile_id, 0)
+
+		player.tile_position = old_position
