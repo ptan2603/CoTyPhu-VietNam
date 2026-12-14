@@ -290,6 +290,7 @@ func update_ownership_marker(
 		var old_marker = ownership_markers[tile_id]
 
 		if is_instance_valid(old_marker):
+			old_marker.hide()
 			old_marker.queue_free()
 
 		ownership_markers.erase(tile_id)
@@ -309,6 +310,10 @@ func update_ownership_marker(
 		return
 
 	if tile_id >= board.tile_positions.size():
+		return
+
+	# Residential houses now identify their owner without covering the price.
+	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and building_manager.get_level(tile_id) in [1, 2, 3, 4]:
 		return
 
 	var marker := MeshInstance3D.new()
@@ -335,7 +340,8 @@ func update_ownership_marker(
 	var tile_rotation: float = \
 		board.get_tile_rotation(tile_id)
 
-	var offset := Vector3(0, 0.05, 0.80)
+	var direction: float = -1.0 if tile_id > 10 and tile_id < 30 else 1.0
+	var offset := Vector3(0, 0.16, -0.90 * direction)
 
 	offset = offset.rotated(
 		Vector3.UP,

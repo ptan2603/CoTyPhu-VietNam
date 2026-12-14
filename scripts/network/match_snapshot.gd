@@ -97,9 +97,10 @@ static func apply(main: Node, data: Dictionary) -> void:
 	NetworkManager.doubles_count = int(data["doubles_count"])
 	players.set_active_player(NetworkManager.test_active_seat)
 	for tile in range(40):
-		if old_owners.get(tile, -1) != properties.property_owners.get(tile, -1):
+		var owner_changed: bool = old_owners.get(tile, -1) != properties.property_owners.get(tile, -1)
+		var level_changed: bool = old_levels.get(tile, 0) != buildings.building_levels.get(tile, 0)
+		if owner_changed or level_changed:
 			properties.update_ownership_marker(tile)
-		if old_levels.get(tile, 0) != buildings.building_levels.get(tile, 0):
 			buildings.update_building_model(tile)
 		if effects_changed or old_round != turns.round_number:
 			effects._refresh(tile)

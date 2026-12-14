@@ -210,6 +210,7 @@ func build(
 	building_levels[tile_id] = new_level
 
 	update_building_model(tile_id)
+	property_manager.update_ownership_marker(tile_id)
 
 	building_changed.emit(tile_id)
 
@@ -231,6 +232,7 @@ func clear_buildings(tile_id: int) -> void:
 	building_levels.erase(tile_id)
 
 	update_building_model(tile_id)
+	property_manager.update_ownership_marker(tile_id)
 
 	building_changed.emit(tile_id)
 
@@ -238,6 +240,8 @@ func clear_buildings(tile_id: int) -> void:
 func _on_ownership_changed(tile_id: int) -> void:
 	if property_manager.get_owner_id(tile_id) == -1:
 		clear_buildings(tile_id)
+	elif get_level(tile_id) > 0:
+		update_building_model(tile_id)
 
 
 func update_building_model(tile_id: int) -> void:
@@ -253,7 +257,11 @@ func update_building_model(tile_id: int) -> void:
 
 	var level: int = get_level(tile_id)
 
-	if level == 0:
+	if level <= 0:
+		return
+
+	var owner: PlayerData = player_manager.get_player(property_manager.get_owner_id(tile_id))
+	if owner == null:
 		return
 
 	if tile_id < 0:
@@ -280,35 +288,32 @@ func update_building_model(tile_id: int) -> void:
 		create_hotel(root)
 		return
 
-	# Cap 1 - 4: Nha
+	# Keep houses opposite the price strip on all four edges.
+	var far_side: bool = tile_id > 10 and tile_id < 30
+	var direction: float = -1.0 if far_side else 1.0
 	for i in range(level):
-		var x: float = (
-			float(i) - float(level - 1) / 2.0
-		) * 0.22
-
-		create_house(
-			root,
-			Vector3(x, 0, -0.72)
-		)
+		var x: float = (float(i) - float(level - 1) / 2.0) * 0.25
+		create_house(root, Vector3(x, 0.125, -0.76 * direction), owner.player_color, far_side)
 
 
-func create_house(
-	parent: Node3D,
-	house_position: Vector3
-) -> void:
-
+func create_house(parent: Node3D, house_position: Vector3, color: Color, far_side: bool) -> void:
 	var house := Node3D.new()
-
 	parent.add_child(house)
-
 	house.position = house_position
-
-	Visuals.box(house, Vector3(0.17, 0.17, 0.22), Vector3(0, 0.085, 0), Color("#66A66C"))
-	var roof := Visuals.cylinder(house, 0.0, 0.155, 0.12, Vector3(0, 0.23, 0), Color("#245B39"), 4)
-	roof.rotation_degrees.y = 45
-	Visuals.box(house, Vector3(0.055, 0.085, 0.012), Vector3(0, 0.043, 0.116), Color("#6B4934"))
-	for x in [-0.05, 0.05]:
-		Visuals.box(house, Vector3(0.035, 0.045, 0.012), Vector3(x, 0.12, 0.116), Color("#E8D39C"))
+	if far_side:
+		house.rotation_degrees.y = 180.0
+	Visuals.box(house, Vector3(0.23, 0.035, 0.27), Vector3(0, 0.0175, 0), color.darkened(0.25))
+	Visuals.box(house, Vector3(0.19, 0.20, 0.23), Vector3(0, 0.135, 0), Color("#FFF0D8"))
+	# Two sloped roof panels, with an overhang and owner-colored trim.
+	for side in [-1.0, 1.0]:
+		var roof := Visuals.box(house, Vector3(0.16, 0.045, 0.28), Vector3(side * 0.057, 0.265, 0), color if side > 0 else color.darkened(0.16))
+		roof.rotation_degrees.z = -side * 35.0
+	Visuals.box(house, Vector3(0.19, 0.035, 0.235), Vector3(0, 0.225, 0), color)
+	Visuals.box(house, Vector3(0.055, 0.105, 0.012), Vector3(0, 0.0875, 0.121), color.darkened(0.25))
+	for x in [-0.058, 0.058]:
+		Visuals.box(house, Vector3(0.04, 0.055, 0.012), Vector3(x, 0.155, 0.121), Color("#79B8D5"))
+	for side in [-1.0, 1.0]:
+		Visuals.box(house, Vector3(0.012, 0.065, 0.065), Vector3(side * 0.101, 0.15, 0), Color("#79B8D5"))
 
 
 func create_hotel(parent: Node3D) -> void:
