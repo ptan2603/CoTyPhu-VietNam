@@ -60,7 +60,8 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
-const DICE_ANIMATION_TIME: float = 0.36
+const DICE_ANIMATION_TIME: float = 1.0
+var player_hud: Control
 var dice_tween: Tween
 var dice_result_text: String = ""
 var online_tween: Tween
@@ -191,7 +192,11 @@ func _ready() -> void:
 			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			item.custom_minimum_size.x = 260
 	_apply_city_lighting()
-	_add_readable_hud_background()
+	player_hud = preload("res://scripts/ui/player_hud.gd").new()
+	$UI.add_child(player_hud)
+	$UI.move_child(player_hud, 0)
+	player_hud.setup(self)
+	$UI/HUD.hide()
 	gameplay_feedback = FEEDBACK_SCRIPT.new()
 	add_child(gameplay_feedback)
 	gameplay_feedback.setup(self)
@@ -2068,6 +2073,8 @@ func _exit_tree() -> void:
 func _play_dice_animation(d1: int, d2: int) -> void:
 	_finish_dice_animation()
 	AudioManager.play_sfx("dice_roll")
+	if is_instance_valid(player_hud):
+		player_hud.animate_dice(d1, d2, DICE_ANIMATION_TIME)
 	dice_result_text = "Xúc xắc: %d + %d = %d" % [d1, d2, d1 + d2]
 	dice_tween = create_tween()
 	for i in range(6):

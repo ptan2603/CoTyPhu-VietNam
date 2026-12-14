@@ -39,18 +39,18 @@ func setup_layout() -> void:
 	)
 
 	# Vi tri va kich thuoc bang nguoi choi
-	offset_left = -300.0
+	offset_left = -250.0
 	offset_right = -12.0
 	offset_top = 12.0
 	offset_bottom = -20.0
 
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var style := StyleBoxFlat.new()
 
-	style.bg_color = Color(0.055, 0.10, 0.13, 0.97)
+	style.bg_color = Color(0.055, 0.10, 0.13, 0.0)
 	style.set_corner_radius_all(10)
-	style.set_border_width_all(1)
+	style.set_border_width_all(0)
 	style.border_color = Color("#A18D59")
 
 	add_theme_stylebox_override(
@@ -122,10 +122,12 @@ func create_interface() -> void:
 	)
 
 	content.add_child(end_turn_button)
+	end_turn_button.hide()
 
 	# Duong phan cach
 	var separator := HSeparator.new()
 	content.add_child(separator)
+	separator.hide()
 
 	# Danh sach nguoi choi
 	var scroll := ScrollContainer.new()
@@ -161,8 +163,7 @@ func refresh_players() -> void:
 		players_list.remove_child(child)
 		child.queue_free()
 
-	title_label.text = "NGƯỜI CHƠI (%d)" % \
-		player_manager.get_player_count()
+	title_label.hide()
 
 	for i in range(
 		player_manager.get_player_count()
@@ -272,10 +273,7 @@ func create_player_card(
 
 	var property_label := Label.new()
 
-	property_label.text = "Tài sản: %d | Ô: %d" % [
-		data.get_property_count(),
-		data.tile_position
-	]
+	property_label.text = "Tài sản: %d" % data.get_property_count()
 
 	property_label.add_theme_font_size_override(
 		"font_size", 13
