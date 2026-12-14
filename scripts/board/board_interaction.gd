@@ -43,7 +43,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if get_tree().has_meta("local_menu_open"):
+	if get_tree().has_meta("local_menu_open") or $"../UI/BuildingPanel".visible:
 		return
 	if event is InputEventMouseButton:
 
@@ -61,6 +61,9 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if pending_click:
+		if $"../UI/BuildingPanel".visible:
+			pending_click = false
+			return
 		pending_click = false
 
 		select_tile_at_mouse(click_position)
