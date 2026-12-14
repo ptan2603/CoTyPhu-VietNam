@@ -4,6 +4,7 @@ var game: Node
 var roll: Button
 var end: Button
 var clock: Label
+var clock_frame: TextureRect
 var status: Label
 var dice_view: Control
 var dice_values: Array[int] = [1, 1]
@@ -17,20 +18,26 @@ func setup(source: Node) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = preload("res://scripts/ui/branding.gd").build_theme()
-	roll = make_button("TUNG XÚC XẮC", Vector2(0.5, 0.72), Vector2(260, 58))
+	roll = make_button("TUNG XÚC XẮC", Vector2(0.5, 0.72), Vector2(300, 66))
 	roll.pressed.connect(game.roll_dice)
-	end = make_button("KẾT THÚC LƯỢT", Vector2(0.5, 0.72), Vector2(260, 58))
+	end = make_button("KẾT THÚC LƯỢT", Vector2(0.5, 0.72), Vector2(300, 66))
 	end.pressed.connect(game.turn_manager.end_turn)
-	var menu := make_button("⚙", Vector2(0.04, 0.06), Vector2(56, 48))
+	var menu := make_button("⚙", Vector2(0.5, 0.045), Vector2(56, 48))
 	menu.tooltip_text = "Menu (ESC)"
 	menu.pressed.connect(game._toggle_pause_menu)
-	clock = make_label(Vector2(0.5, 0.18), Vector2(200, 54), 30)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#20352e")
-	bg.border_color = Color("#e8d39c")
-	bg.set_border_width_all(2)
-	bg.set_corner_radius_all(8)
-	clock.add_theme_stylebox_override("normal", bg)
+	clock_frame = TextureRect.new()
+	clock_frame.texture = preload("res://assets/images/board/center/clock_frame.svg")
+	clock_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	clock_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	clock_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(clock_frame)
+	clock = Label.new()
+	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock.add_theme_font_size_override("font_size", 27)
+	clock_frame.add_child(clock)
+	clock_frame.hide()
 	status = make_label(Vector2(0.5, 0.92), Vector2(650, 48), 18)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dice_view = Control.new()
@@ -90,12 +97,22 @@ func _process(_delta: float) -> void:
 	end.text = "KẾT THÚC LƯỢT (%ds)" % ceili(remaining_ms / 1000.0) if remaining_ms >= 0 else "KẾT THÚC LƯỢT"
 	end.disabled = remaining_ms == 0
 
-	clock.visible = not finished and turns.game_mode == TurnManager.GameMode.TIMED
+	clock_frame.visible = not finished and turns.game_mode == TurnManager.GameMode.TIMED
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var world: Vector3 = game.board.to_global(Vector3(3.05, 0.04, -3.05))
+		var point: Vector2 = camera.unproject_position(world)
+		var factor: float = get_viewport_rect().size.y / 1080.0 * 0.8
+		clock_frame.size = Vector2(240, 100) * factor
+		clock_frame.position = point - Vector2(clock_frame.size.x * 0.5, clock_frame.size.y * 0.88)
+		clock.position = Vector2(12, 5) * factor
+		clock.size = Vector2(216, 66) * factor
+		clock.add_theme_font_size_override("font_size", maxi(14, roundi(34 * factor)))
 	var remaining: int = maxi(0, ceili(turns.time_limit_minutes * 60 - turns.elapsed_seconds))
 	clock.text = "%02d:%02d" % [int(remaining / 60.0), remaining % 60]
 	if turns.time_expired:
-		clock.text = "VÒNG CUỐI"
-	clock.add_theme_color_override("font_color", Color("#ff7770") if remaining < 60 else Color.WHITE)
+		clock.text = "00:00"
+	clock.add_theme_color_override("font_color", Color("#ff7770") if remaining < 60 else (Color("#ffe08a") if remaining < 300 else Color.WHITE))
 	status.visible = not blocked and not finished
 	status.text = turns.status_message
 	dice_view.visible = showing_dice and not blocked and not finished

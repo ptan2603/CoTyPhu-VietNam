@@ -33,7 +33,7 @@ const SPECIAL_ICONS = {
 const CORNER_SIZE: float = 2.0
 const TILE_WIDTH: float = 1.1
 const TILE_DEPTH: float = 2.0
-const TILE_HEIGHT: float = 0.12
+const TILE_HEIGHT: float = 0.27
 
 const INNER_SIZE: float = TILE_WIDTH * 9.0
 const HALF_BOARD: float = INNER_SIZE / 2.0 + CORNER_SIZE
@@ -50,6 +50,7 @@ func _ready() -> void:
 	create_board_foundation()
 	generate_board()
 	create_center_area()
+	create_center_border()
 	create_board_decoration()
 	var city := City.new()
 	city.name = "CityEnvironment"
@@ -466,3 +467,19 @@ func get_jail_token_offset(slot: int, total: int, jailed: bool) -> Vector3:
 		) * 0.24
 
 	return Vector3(x, 0.025, z)
+
+
+func create_center_border() -> void:
+	var border := Node3D.new()
+	border.name = "CenterBrickBorder"
+	add_child(border)
+	var half: float = INNER_SIZE / 2.0
+	var count: int = 30
+	var length: float = INNER_SIZE / float(count)
+	for i in range(count):
+		var along: float = -half + (float(i) + 0.5) * length
+		var color := Color("#D5BC91") if i % 2 == 0 else Color("#E4CDA7")
+		for side in [-1.0, 1.0]:
+			Visuals.box(border, Vector3(length - 0.014, 0.18, 0.12), Vector3(along, 0.13, side * (half - 0.07)), color)
+			if i > 0 and i < count - 1:
+				Visuals.box(border, Vector3(0.12, 0.18, length - 0.014), Vector3(side * (half - 0.07), 0.13, along), color)

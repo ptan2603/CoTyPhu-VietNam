@@ -60,7 +60,12 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
-const DICE_ANIMATION_TIME: float = 1.0
+const DICE_ANIMATION_TIME: float = 1.25
+const STEP_TRAVEL_TIME: float = 0.20
+const STEP_PRESS_TIME: float = 0.12
+const TILE_PRESS_DEPTH: float = 0.09
+var pressed_tile: int = -1
+var pressed_nodes: Dictionary = {}
 var player_hud: Control
 var dice_tween: Tween
 var dice_result_text: String = ""
@@ -654,11 +659,14 @@ func move_player(
 			token,
 			"global_position",
 			board.to_global(target),
-			0.18
+			STEP_TRAVEL_TIME
 		)
 
 		tween.set_parallel(true)
-		tween.tween_method(token.set_hop, 0.0, 1.0, 0.18)
+		tween.tween_method(token.set_hop, 0.0, 1.0, STEP_TRAVEL_TIME)
+		tween.chain().tween_callback(_begin_tile_press.bind(new_position, token))
+		tween.chain().tween_method(_animate_tile_press, 0.0, 1.0, STEP_PRESS_TIME)
+		tween.chain().tween_callback(_reset_tile_press)
 		await tween.finished
 		token.set_hop(0.0)
 
@@ -1568,7 +1576,7 @@ func _online_travel(player: PlayerData, d1: int, d2: int, steps: int, again: boo
 	if collect_go and steps > 0 and player.tile_position + steps >= 40:
 		player_manager.reward_pass_go(seat)
 	NetworkManager.receive_movement.rpc(seat, d1, d2, steps)
-	await get_tree().create_timer(maxf(0.1, absi(steps) * 0.18) + (DICE_ANIMATION_TIME if d1 > 0 else 0.0)).timeout
+	await get_tree().create_timer(maxf(0.1, absi(steps) * (STEP_TRAVEL_TIME + STEP_PRESS_TIME)) + (DICE_ANIMATION_TIME if d1 > 0 else 0.0)).timeout
 	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
 		return
 	var special: bool = hold or (resolve_tile and not property_manager.is_purchasable(destination))
@@ -1599,14 +1607,18 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 		for i in range(1, absi(steps) + 1):
 			var tile: int = posmod(player.tile_position + i * (1 if steps > 0 else -1), 40)
 			online_tween.tween_callback(AudioManager.play_sfx.bind("token_move"))
-			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), 0.18)
-			online_tween.parallel().tween_method(token.set_hop, 0.0, 1.0, 0.18)
+			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), STEP_TRAVEL_TIME)
+			online_tween.parallel().tween_method(token.set_hop, 0.0, 1.0, STEP_TRAVEL_TIME)
+			online_tween.tween_callback(_begin_tile_press.bind(tile, token))
+			online_tween.tween_method(_animate_tile_press, 0.0, 1.0, STEP_PRESS_TIME)
+			online_tween.tween_callback(_reset_tile_press)
 
 
 func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String) -> void:
 	_finish_dice_animation()
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
+	_reset_tile_press()
 	player_manager.tokens[seat].set_hop(0.0)
 	var player: PlayerData = player_manager.get_player(seat)
 	player.money = cash
@@ -2155,3 +2167,29 @@ func _finish_dice_animation() -> void:
 	if dice_tween != null and dice_tween.is_valid():
 		dice_tween.kill()
 	_reveal_dice_result()
+
+
+# Cosmetic only: logical tile coordinates remain unchanged.
+func _begin_tile_press(tile_id: int, moving_token: Node3D) -> void:
+	_reset_tile_press()
+	pressed_tile = tile_id
+	var nodes: Array = [board.get_node_or_null("Tile_%02d" % tile_id), building_manager.building_models.get(tile_id), property_manager.ownership_markers.get(tile_id), property_effects.markers.get(tile_id), moving_token]
+	for i in range(player_manager.players.size()):
+		if player_manager.players[i].tile_position == tile_id:
+			nodes.append(player_manager.tokens[i])
+	for node in nodes:
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			pressed_nodes[node] = node.position
+
+func _animate_tile_press(progress: float) -> void:
+	var depth: float = sin(clampf(progress, 0.0, 1.0) * PI) * TILE_PRESS_DEPTH
+	for node in pressed_nodes:
+		if is_instance_valid(node):
+			node.position = pressed_nodes[node] - Vector3.UP * depth
+
+func _reset_tile_press() -> void:
+	for node in pressed_nodes:
+		if is_instance_valid(node):
+			node.position = pressed_nodes[node]
+	pressed_nodes.clear()
+	pressed_tile = -1

@@ -48,8 +48,7 @@ func _ready() -> void:
 		fields[key] = check
 	if OS.has_feature("web"):
 		label(root, "Hiển thị do trình duyệt quản lý.")
-	slider(root, "rotation", "Tốc độ xoay (độ/giây)", 20, 180, 5)
-	slider(root, "zoom", "Tốc độ thu phóng", 0.25, 3.0, 0.25)
+	label(root, "Camera bàn cờ: cố định")
 	button(root, "NGHE THỬ HIỆU ỨNG", func(): AudioManager.play_sfx("money_gain"))
 	button(root, "LƯU VÀ ÁP DỤNG", save)
 	button(root, "KHÔI PHỤC MẶC ĐỊNH", reset_defaults)

@@ -8,7 +8,7 @@ extends PanelContainer
 @onready var turn_manager: TurnManager = \
 	$"../../TurnManager"
 
-var players_list: VBoxContainer
+var players_list: Control
 var title_label: Label
 
 var end_turn_button: Button
@@ -33,146 +33,25 @@ func _ready() -> void:
 
 
 func setup_layout() -> void:
-	# Neo bang theo chieu cao canh trai man hinh
-	set_anchors_preset(
-		Control.PRESET_RIGHT_WIDE
-	)
-
-	# Vi tri va kich thuoc bang nguoi choi
-	offset_left = -250.0
-	offset_right = -12.0
-	offset_top = 12.0
-	offset_bottom = -20.0
-
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var style := StyleBoxFlat.new()
-
-	style.bg_color = Color(0.055, 0.10, 0.13, 0.0)
-	style.set_corner_radius_all(10)
-	style.set_border_width_all(0)
-	style.border_color = Color("#A18D59")
-
-	add_theme_stylebox_override(
-		"panel",
-		style
-	)
-
-
-
-
-
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 func create_interface() -> void:
-	var margin := MarginContainer.new()
-
-	margin.add_theme_constant_override(
-		"margin_left", 12
-	)
-
-	margin.add_theme_constant_override(
-		"margin_right", 12
-	)
-
-	margin.add_theme_constant_override(
-		"margin_top", 12
-	)
-
-	margin.add_theme_constant_override(
-		"margin_bottom", 12
-	)
-
-	add_child(margin)
-
-	var content := VBoxContainer.new()
-
-	content.add_theme_constant_override(
-		"separation", 8
-	)
-
-	margin.add_child(content)
-
-	# Tieu de
-	title_label = Label.new()
-
-	title_label.add_theme_font_size_override(
-		"font_size", 18
-	)
-
-	content.add_child(title_label)
-
-	# Nut ket thuc luot
+	players_list = Control.new()
+	players_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(players_list)
+	players_list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	end_turn_button = Button.new()
-
-	end_turn_button.name = "EndTurnButton"
-
-	end_turn_button.text = "Kết thúc lượt"
-
-	end_turn_button.custom_minimum_size = \
-		Vector2(0, 40)
-
-	end_turn_button.add_theme_font_size_override(
-		"font_size", 16
-	)
-
-	end_turn_button.disabled = true
-
-	end_turn_button.pressed.connect(
-		turn_manager.end_turn
-	)
-
-	content.add_child(end_turn_button)
 	end_turn_button.hide()
-
-	# Duong phan cach
-	var separator := HSeparator.new()
-	content.add_child(separator)
-	separator.hide()
-
-	# Danh sach nguoi choi
-	var scroll := ScrollContainer.new()
-
-	scroll.custom_minimum_size.y = 100
-
-	scroll.size_flags_vertical = \
-		Control.SIZE_EXPAND_FILL
-
-	scroll.horizontal_scroll_mode = \
-		ScrollContainer.SCROLL_MODE_DISABLED
-
-	content.add_child(scroll)
-
-	players_list = VBoxContainer.new()
-
-	players_list.size_flags_horizontal = \
-		Control.SIZE_EXPAND_FILL
-
-	players_list.add_theme_constant_override(
-		"separation", 6
-	)
-
-	scroll.add_child(players_list)
-
-	scroll.set_deferred("scroll_vertical", 0)
-
-
-
+	add_child(end_turn_button)
 
 func refresh_players() -> void:
 	for child in players_list.get_children():
 		players_list.remove_child(child)
 		child.queue_free()
-
-	title_label.hide()
-
-	for i in range(
-		player_manager.get_player_count()
-	):
-		var data: PlayerData = \
-			player_manager.get_player(i)
-
-		create_player_card(data)
-
+	for i in range(player_manager.get_player_count()):
+		create_player_card(player_manager.get_player(i))
 
 func create_player_card(
 	data: PlayerData
@@ -198,7 +77,9 @@ func create_player_card(
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 
-	if is_active:
+	if data.is_bankrupt:
+		style.bg_color = Color("#454B50")
+	elif is_active:
 		style.bg_color = Color("#31584B")
 
 		style.set_border_width_all(2)
@@ -211,6 +92,17 @@ func create_player_card(
 	)
 
 	players_list.add_child(panel)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var anchors := [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0.5), Vector2(1, 0.5)]
+	var anchor: Vector2 = anchors[data.player_id % 6]
+	panel.anchor_left = anchor.x
+	panel.anchor_right = anchor.x
+	panel.anchor_top = anchor.y
+	panel.anchor_bottom = anchor.y
+	panel.offset_left = 18.0 if anchor.x == 0 else -288.0
+	panel.offset_right = panel.offset_left + 270.0
+	panel.offset_top = 18.0 if anchor.y == 0 else (-225.0 if anchor.y == 1 else -66.0)
+	panel.offset_bottom = panel.offset_top + 132.0
 
 	var content := VBoxContainer.new()
 	panel.add_child(content)
@@ -221,7 +113,7 @@ func create_player_card(
 	avatar.texture = load("res://assets/images/avatars/player_%d.png" % (data.player_id + 1)) as Texture2D
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	avatar.custom_minimum_size = Vector2(40, 40)
+	avatar.custom_minimum_size = Vector2(50, 50)
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(avatar)
 
@@ -249,7 +141,7 @@ func create_player_card(
 		name_label.text += " *"
 
 	name_label.add_theme_font_size_override(
-		"font_size", 16
+		"font_size", 19
 	)
 
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -261,7 +153,7 @@ func create_player_card(
 	money_label.text = "$%d" % data.money
 
 	money_label.add_theme_font_size_override(
-		"font_size", 22
+		"font_size", 28
 	)
 
 	money_label.add_theme_color_override(
@@ -276,7 +168,7 @@ func create_player_card(
 	property_label.text = "Tài sản: %d" % data.get_property_count()
 
 	property_label.add_theme_font_size_override(
-		"font_size", 13
+		"font_size", 16
 	)
 
 	content.add_child(property_label)

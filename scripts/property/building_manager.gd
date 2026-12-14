@@ -17,6 +17,7 @@ var building_levels: Dictionary = {}
 
 # Cac mo hinh nha tren ban co
 var building_models: Dictionary = {}
+var model_signatures: Dictionary = {}
 
 
 func _ready() -> void:
@@ -245,13 +246,22 @@ func _on_ownership_changed(tile_id: int) -> void:
 
 
 func update_building_model(tile_id: int) -> void:
+	var signature := "%d:%d" % [property_manager.get_owner_id(tile_id), get_level(tile_id)]
+	if model_signatures.get(tile_id, "") == signature:
+		return
+	model_signatures[tile_id] = signature
 	# Xoa mo hinh cu
 	if building_models.has(tile_id):
 		var old_model = building_models[tile_id]
 
 		if is_instance_valid(old_model):
-			old_model.hide()
-			old_model.queue_free()
+			if property_manager.get_owner_id(tile_id) < 0 or get_level(tile_id) == 0:
+				var retire: Tween = old_model.create_tween()
+				retire.tween_property(old_model, "scale", Vector3(0.05, 0.05, 0.05), 0.22)
+				retire.tween_callback(old_model.queue_free)
+			else:
+				old_model.hide()
+				old_model.queue_free()
 
 		building_models.erase(tile_id)
 
@@ -284,6 +294,9 @@ func update_building_model(tile_id: int) -> void:
 		board.get_tile_rotation(tile_id)
 
 	building_models[tile_id] = root
+	root.scale = Vector3(0.85, 0.08, 0.85)
+	var appear := root.create_tween()
+	appear.tween_property(root, "scale", Vector3.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	if is_station:
 		create_station(root, owner.player_color, tile_id > 10 and tile_id < 30)
@@ -303,13 +316,15 @@ func update_building_model(tile_id: int) -> void:
 	var direction: float = -1.0 if far_side else 1.0
 	for i in range(level):
 		var x: float = (float(i) - float(level - 1) / 2.0) * 0.25
-		create_house(root, Vector3(x, 0.125, -0.76 * direction), owner.player_color, far_side)
+		create_house(root, Vector3(x, 0.005, -0.73 * direction), owner.player_color, far_side)
 
 
 func create_house(parent: Node3D, house_position: Vector3, color: Color, far_side: bool) -> void:
 	var house := Node3D.new()
 	parent.add_child(house)
 	house.position = house_position
+	# Keep four houses inside the 1.07-wide tile.
+	house.scale = Vector3(1.05, 1.40, 1.35)
 	if far_side:
 		house.rotation_degrees.y = 180.0
 	Visuals.box(house, Vector3(0.23, 0.035, 0.27), Vector3(0, 0.0175, 0), color.darkened(0.25))
@@ -330,7 +345,8 @@ func create_hotel(parent: Node3D, color: Color, far_side: bool) -> void:
 	var hotel := Node3D.new()
 	parent.add_child(hotel)
 	var direction: float = -1.0 if far_side else 1.0
-	hotel.position = Vector3(0, 0.125, -0.73 * direction)
+	hotel.position = Vector3(0, 0.005, -0.73 * direction)
+	hotel.scale = Vector3(1.30, 1.35, 1.30)
 	if far_side:
 		hotel.rotation_degrees.y = 180.0
 	var cream := Color("#FFF0D8")
@@ -386,7 +402,8 @@ func create_box(
 func create_station(parent: Node3D, color: Color, far_side: bool) -> void:
 	var station := Node3D.new()
 	parent.add_child(station)
-	station.position = Vector3(0, 0.125, 0.73 if far_side else -0.73)
+	station.position = Vector3(0, 0.005, 0.73 if far_side else -0.73)
+	station.scale = Vector3(1.12, 1.30, 1.30)
 	if far_side:
 		station.rotation_degrees.y = 180.0
 	var cream := Color("#FFF0D8")
@@ -413,7 +430,8 @@ func create_station(parent: Node3D, color: Color, far_side: bool) -> void:
 func create_utility(parent: Node3D, color: Color, far_side: bool, electricity: bool) -> void:
 	var model := Node3D.new()
 	parent.add_child(model)
-	model.position = Vector3(0, 0.125, 0.73 if far_side else -0.73)
+	model.position = Vector3(0, 0.005, 0.73 if far_side else -0.73)
+	model.scale = Vector3(1.12, 1.30, 1.30)
 	if far_side:
 		model.rotation_degrees.y = 180.0
 	var cream := Color("#FFF0D8")

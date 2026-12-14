@@ -225,7 +225,7 @@ func refresh_token_positions() -> void:
 			var target: Vector3 = \
 				board.to_global(tile_center + offset)
 
-			tokens[player_index].scale = Vector3.ONE
+			tokens[player_index].scale = Vector3.ONE * (1.15 if group.size() <= 2 else 1.0)
 			tokens[player_index].global_position = target
 
 
