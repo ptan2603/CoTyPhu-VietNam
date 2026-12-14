@@ -20,10 +20,19 @@ func _ready() -> void:
 		push_error("Board data is not ready")
 		return
 
-	Visuals.box(self, Vector3(HALF_BOARD * 2.0 + 0.20, 0.16, HALF_BOARD * 2.0 + 0.20), Vector3(0, -0.085, 0), Color("#294D43"))
+	create_board_foundation()
 	generate_board()
 	create_center_area()
 	create_board_decoration()
+
+
+func create_board_foundation() -> void:
+	# Keep the existing scene base, but replace its visual material.
+	var base := get_node_or_null("Base") as MeshInstance3D
+	if base != null:
+		base.material_override = make_material(Color("#354A46"))
+	var rim := Visuals.box(self, Vector3(HALF_BOARD * 2.0 + 0.30, 0.10, HALF_BOARD * 2.0 + 0.30), Vector3(0, -0.055, 0), Color("#D4B77C"))
+	rim.name = "BoardRim"
 
 
 func generate_board() -> void:
@@ -276,26 +285,17 @@ func create_tile_label(
 func create_center_area() -> void:
 	var center := MeshInstance3D.new()
 	center.name = "CenterArea"
-
-	var mesh := BoxMesh.new()
-
-	mesh.size = Vector3(
-		INNER_SIZE - 0.04,
-		0.04,
-		INNER_SIZE - 0.04
-	)
-
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(INNER_SIZE - 0.04, INNER_SIZE - 0.04)
 	center.mesh = mesh
-	center.position = Vector3(0, 0.02, 0)
-
-	center.material_override = make_material(
-		Color("#D9E8D5")
-	)
-
+	center.position = Vector3(0, 0.04, 0)
+	var material := make_material(Color.WHITE)
+	material.albedo_texture = preload("res://assets/images/board/center/board_center.png")
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	center.material_override = material
 	add_child(center)
-	
-	
-	
+
+
 func create_tile_icon(
 	tile: MeshInstance3D,
 	data: Dictionary
