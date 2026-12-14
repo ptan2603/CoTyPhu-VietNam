@@ -191,8 +191,8 @@ func create_tile(
 	)
 
 	if str(data.get("type", "")) == "property" and not is_corner:
-		create_property_surface(tile, data, mesh.size)
-		create_property_labels(tile, data)
+		create_property_surface(tile, data, mesh.size, tile_id)
+		create_property_labels(tile, data, tile_id)
 	else:
 		create_special_tile_visuals(tile, tile_id, data, is_corner)
 		if is_corner:
@@ -220,12 +220,16 @@ func make_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-func create_property_surface(tile: MeshInstance3D, data: Dictionary, tile_size: Vector3) -> void:
+func create_property_surface(tile: MeshInstance3D, data: Dictionary, tile_size: Vector3, tile_id: int) -> void:
 	var surface := MeshInstance3D.new()
 	surface.name = "PropertySurface"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(tile_size.x, tile_size.z)
 	surface.mesh = plane
+	# The original texture has its dark band on local -Z.
+	# Rotate only the surface on the two near edges.
+	if tile_id < 10 or tile_id > 30:
+		surface.rotation_degrees.y = 180.0
 	surface.position.y = TILE_HEIGHT / 2.0 + 0.002
 	var material := make_material(Color.WHITE)
 	material.albedo_texture = PROPERTY_TEXTURES.get(str(data.get("group", ""))) as Texture2D
@@ -234,17 +238,31 @@ func create_property_surface(tile: MeshInstance3D, data: Dictionary, tile_size: 
 	tile.add_child(surface)
 
 
-func create_property_labels(tile: MeshInstance3D, data: Dictionary) -> void:
+func create_tile_zone(tile: MeshInstance3D, zone_name: String, depth: float, z: float, color: Color) -> void:
+	var zone := MeshInstance3D.new()
+	zone.name = zone_name
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(TILE_WIDTH - 0.07, depth)
+	zone.mesh = plane
+	zone.material_override = make_material(color)
+	zone.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.005, z)
+	tile.add_child(zone)
+
+
+func create_property_labels(tile: MeshInstance3D, data: Dictionary, tile_id: int) -> void:
+	var far_side: bool = tile_id > 10 and tile_id < 30
+	var direction: float = -1.0 if far_side else 1.0
+	var flip: float = 180.0 if far_side else 0.0
 	var label := Label3D.new()
 	label.name = "TileLabel"
 	label.text = str(data.get("name", "Unknown")).to_upper()
-	label.font_size = 64
+	label.font_size = 58
 	label.pixel_size = 0.0032
 	label.width = 290
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.rotation_degrees.x = -90
-	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, -0.20)
+	label.rotation_degrees = Vector3(-90, flip, 0)
+	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, -0.10 * direction)
 	label.modulate = Color("#263238")
 	label.outline_size = 0
 	tile.add_child(label)
@@ -255,15 +273,18 @@ func create_property_labels(tile: MeshInstance3D, data: Dictionary) -> void:
 	price.font_size = 80
 	price.pixel_size = 0.0032
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	price.rotation_degrees.x = -90
-	price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, 0.76)
-	price.modulate = Color("#263238")
-	price.outline_size = 0
+	price.rotation_degrees = Vector3(-90, flip, 0)
+	price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, 0.72 * direction)
+	price.modulate = Color.WHITE
+	price.outline_modulate = Color("#263238")
+	price.outline_size = 8
 	tile.add_child(price)
 
 
 func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dictionary, is_corner: bool) -> void:
 	var kind: String = str(data.get("type", ""))
+	var flip: float = 180.0 if not is_corner and tile_id > 10 and tile_id < 30 else 0.0
+	var direction: float = -1.0 if flip == 180.0 else 1.0
 	var icon_key: String = kind
 	match kind:
 		"station":
@@ -280,6 +301,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 		var icon_size: float = 1.05 if is_corner else 0.76
 		plane.size = Vector2(icon_size, icon_size)
 		icon.mesh = plane
+		icon.rotation_degrees.y = flip
 		icon.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.004, -0.36 if is_corner else 0.03)
 		var material := make_material(Color.WHITE)
 		material.albedo_texture = texture
@@ -301,8 +323,8 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 	label.width = 580 if is_corner else 310
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.rotation_degrees.x = -90
-	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.56 if is_corner else -0.59)
+	label.rotation_degrees = Vector3(-90, flip, 0)
+	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.56 if is_corner else -0.59 * direction)
 	label.modulate = Color("#263238")
 	label.outline_size = 0
 	tile.add_child(label)
@@ -315,8 +337,9 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 		price.font_size = 76
 		price.pixel_size = 0.0032
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		price.rotation_degrees.x = -90
-		price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.76)
+		price.rotation_degrees = Vector3(-90, flip, 0)
+		price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.72 * direction)
+		create_tile_zone(tile, "PriceZone", 0.42, 0.72 * direction, Color("#E8E1D2"))
 		price.modulate = Color("#263238")
 		price.outline_size = 0
 		tile.add_child(price)
