@@ -18,6 +18,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = Branding.build_theme()
 	Branding.add_background(self)
+	# CanvasLayer parent: keep the panel inside the actual viewport.
+	get_viewport().size_changed.connect(_fit_viewport)
+	_fit_viewport()
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -27,34 +30,54 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", Branding.panel_style())
 	margin.add_child(panel)
 	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 8)
 	panel.add_child(root)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.follow_focus = true
+	scroll.follow_focus = false
+	scroll.clip_contents = true
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 12)
 	scroll.add_child(content)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 8)
+	root.add_child(footer)
 	replay_button = Button.new()
 	replay_button.text = "CHƠI LẠI"
 	replay_button.custom_minimum_size.y = 48
-	root.add_child(replay_button)
+	replay_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	replay_button.custom_minimum_size.y = 48
+	replay_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	footer.add_child(replay_button)
 	replay_button.pressed.connect(_replay)
 	lobby_button = Button.new()
 	lobby_button.text = "VỀ PHÒNG CHỜ (GIỮ KẾT NỐI)"
 	lobby_button.custom_minimum_size.y = 44
-	root.add_child(lobby_button)
+	lobby_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lobby_button.custom_minimum_size.y = 48
+	lobby_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	footer.add_child(lobby_button)
 	lobby_button.pressed.connect(func(): lobby_requested.emit())
 	lobby_button.hide()
 	leave_button = Button.new()
 	leave_button.text = "RỜI PHÒNG (NGẮT KẾT NỐI)"
 	leave_button.custom_minimum_size.y = 44
-	root.add_child(leave_button)
+	leave_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave_button.custom_minimum_size.y = 48
+	leave_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	footer.add_child(leave_button)
 	leave_button.pressed.connect(func(): leave_requested.emit())
 	leave_button.hide()
 	hide()
+
+func _fit_viewport() -> void:
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2.ZERO
+	size = get_viewport_rect().size
 
 func configure_online(host: bool) -> void:
 	replay_button.text = "CHƠI LẠI ONLINE" if host else "CHỜ HOST CHỌN TRẬN TIẾP THEO"

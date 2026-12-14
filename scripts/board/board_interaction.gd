@@ -39,34 +39,9 @@ func _ready() -> void:
 		clear_selection
 	)
 
-	print("[BoardInteraction] Ready")
-
-
-func _input(event: InputEvent) -> void:
-	if get_tree().has_meta("local_menu_open") or $"../UI/BuildingPanel".visible:
-		return
-	if event is InputEventMouseButton:
-
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-
-				click_position = event.position
-				pending_click = true
-
-				print(
-					"[Input] Left click: ",
-					click_position
-				)
-
-
-func _physics_process(_delta: float) -> void:
-	if pending_click:
-		if $"../UI/BuildingPanel".visible:
-			pending_click = false
-			return
-		pending_click = false
-
-		select_tile_at_mouse(click_position)
+	tile_info_panel.hide()
+	set_process_input(false)
+	set_physics_process(false)
 
 
 func select_tile_at_mouse(
