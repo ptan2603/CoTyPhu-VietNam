@@ -132,7 +132,6 @@ func observe(initial: bool) -> void:
 			for flag in flags:
 				if not previous.has(flag):
 					special_sounds[EFFECT_SOUNDS[flag]] = true
-					notice(name_text + " — " + flag, Color("90caf9"))
 		effects[tile] = flags
 	for sound_key in special_sounds:
 		AudioManager.play_sfx(str(sound_key))

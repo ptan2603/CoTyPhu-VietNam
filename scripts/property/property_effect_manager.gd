@@ -111,6 +111,7 @@ func apply_card(player_id: int, action: String, tile_id: int, recipient_id: int 
 	if action == "earthquake":
 		var level: int = buildings.get_level(tile_id)
 		if level <= 1:
+			_flash_damage(tile_id)
 			properties.revoke_property(tile_id)
 			return "%s đã mất chủ sở hữu" % title
 		buildings.building_levels[tile_id] = level - 1
@@ -176,38 +177,118 @@ func _ownership_changed(tile_id: int) -> void:
 			festival_tile = -1
 		_refresh(tile_id)
 
+# Cosmetic state only. Prices are derived from the existing rent calculation.
+var visual_elapsed: float = 0.0
+var visual_prices: Dictionary = {}
+var visual_levels: Dictionary = {}
+var visual_owners: Dictionary = {}
+var original_colors: Dictionary = {}
+const EFFECT_ICONS = {
+	"festival": preload("res://assets/images/board/effects/festival.svg"),
+	"storm": preload("res://assets/images/board/effects/storm.svg"),
+	"outage": preload("res://assets/images/board/effects/outage.svg"),
+	"shield": preload("res://assets/images/board/effects/shield.svg")
+}
+
+func _process(delta: float) -> void:
+	visual_elapsed += delta
+	if visual_elapsed < 0.15:
+		return
+	visual_elapsed = 0.0
+	for tile_id in range(40):
+		if not properties.is_purchasable(tile_id):
+			continue
+		_refresh(tile_id)
+		var owner: int = properties.get_owner_id(tile_id)
+		var level: int = buildings.get_level(tile_id)
+		if owner >= 0 and owner == visual_owners.get(tile_id, -1) and level < int(visual_levels.get(tile_id, level)):
+			_flash_damage(tile_id)
+		visual_owners[tile_id] = owner
+		visual_levels[tile_id] = level
+
 func _refresh(tile_id: int) -> void:
-	var lines: PackedStringArray = []
-	if remaining(tile_id) > 0:
-		lines.append("CÚP ĐIỆN %d" % remaining(tile_id))
-	if shields.has(tile_id):
-		lines.append("BẢO VỆ")
+	var tile := board.get_node_or_null("Tile_%02d" % tile_id) as Node3D
+	if tile == null or not properties.is_purchasable(tile_id):
+		return
+	var price := tile.get_node_or_null("TilePrice") as Label3D
+	var owner: int = properties.get_owner_id(tile_id)
+	var amount: int = properties.get_price(tile_id) if owner < 0 else properties.get_rent(tile_id)
+	var flags: Array[String] = []
 	if tile_id == festival_tile:
-		lines.append("LỄ HỘI x3")
+		flags.append("festival")
 	if storm_remaining(tile_id) > 0:
-		lines.append("MƯA BÃO %d" % storm_remaining(tile_id))
-	var signature: String = "\n".join(lines)
+		flags.append("storm")
+	if remaining(tile_id) > 0:
+		flags.append("outage")
+	if shields.has(tile_id):
+		flags.append("shield")
+	var signature: String = ",".join(flags)
+	var tint := Color.WHITE
+	if flags.has("outage"):
+		tint = Color("#777987")
+	elif flags.has("storm"):
+		tint = Color("#91B5EF")
+	elif flags.has("festival"):
+		tint = Color("#FFE080")
+	elif flags.has("shield"):
+		tint = Color("#A3E7CD")
+	if price != null:
+		var price_key: String = "%d:%d:%s" % [owner, amount, signature]
+		if visual_prices.get(tile_id, "") != price_key:
+			visual_prices[tile_id] = price_key
+			price.text = "$%d" % amount
+			price.modulate = Color("#FFEA83") if flags.has("festival") and not flags.has("outage") else (Color("#263238") if tile.get_node_or_null("PropertySurface") == null else Color.WHITE)
+			price.outline_modulate = Color("#263238")
+			price.outline_size = 8 if tile.get_node_or_null("PropertySurface") != null or not flags.is_empty() else 0
 	if marker_signatures.get(tile_id, "") == signature:
 		return
-	if markers.has(tile_id):
-		var old: Label3D = markers[tile_id]
-		old.hide()
-		old.queue_free()
-		markers.erase(tile_id)
-	marker_signatures.erase(tile_id)
-	if lines.is_empty():
-		return
 	marker_signatures[tile_id] = signature
-	var marker := Label3D.new()
-	marker.text = "\n".join(lines)
-	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	marker.font_size = 36
-	marker.pixel_size = 0.003
-	marker.outline_size = 8
-	marker.modulate = Color("#FFCA28") if remaining(tile_id) > 0 else (Color("#F5A6D0") if tile_id == festival_tile else (Color("#90CAF9") if storm_remaining(tile_id) > 0 else Color("#A5D6A7")))
-	board.add_child(marker)
-	marker.position = board.tile_positions[tile_id] + Vector3(0, 0.95, 0)
-	markers[tile_id] = marker
+	var surface := tile.get_node_or_null("PropertySurface") as MeshInstance3D
+	if surface == null:
+		surface = tile as MeshInstance3D
+	if surface != null and surface.material_override is StandardMaterial3D:
+		var mat := surface.material_override as StandardMaterial3D
+		if not original_colors.has(tile_id):
+			original_colors[tile_id] = mat.albedo_color
+			mat = mat.duplicate() as StandardMaterial3D
+			surface.material_override = mat
+		mat.albedo_color = original_colors[tile_id] * tint
+	var old := tile.get_node_or_null("EffectIcons")
+	if old != null:
+		tile.remove_child(old)
+		old.queue_free()
+	if flags.is_empty():
+		return
+	# Child of the tile: follows piano animation automatically.
+	var root := Node3D.new()
+	root.name = "EffectIcons"
+	tile.add_child(root)
+	for i in range(flags.size()):
+		var icon := Sprite3D.new()
+		icon.texture = EFFECT_ICONS[flags[i]]
+		icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		icon.pixel_size = 0.0038
+		icon.position = Vector3((i - (flags.size() - 1) * 0.5) * 0.29, 0.48, 0)
+		root.add_child(icon)
+	root.scale = Vector3.ONE * 0.15
+	var tween := root.create_tween()
+	tween.tween_property(root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _flash_damage(tile_id: int) -> void:
+	var tile := board.get_node_or_null("Tile_%02d" % tile_id) as Node3D
+	if tile == null:
+		return
+	var flash := Sprite3D.new()
+	flash.texture = preload("res://assets/images/board/effects/damage.svg")
+	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	flash.pixel_size = 0.006
+	flash.position.y = 0.6
+	tile.add_child(flash)
+	var tween := flash.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(flash, "position:y", 1.1, 0.65)
+	tween.tween_property(flash, "modulate:a", 0.0, 0.65)
+	tween.chain().tween_callback(flash.queue_free)
 
 func grant_inflation(player_id: int) -> String:
 	if inflation.has(player_id):

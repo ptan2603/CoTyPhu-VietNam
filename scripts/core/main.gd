@@ -61,8 +61,8 @@ var turn_label: Label
 var status_label: Label
 var clock_label: Label
 const DICE_ANIMATION_TIME: float = 1.25
-const STEP_TRAVEL_TIME: float = 0.20
-const STEP_PRESS_TIME: float = 0.12
+const STEP_TRAVEL_TIME: float = 0.15
+const STEP_PRESS_TIME: float = 0.10
 const TILE_PRESS_DEPTH: float = 0.09
 var pressed_tile: int = -1
 var pressed_nodes: Dictionary = {}
