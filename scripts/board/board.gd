@@ -3,6 +3,17 @@ extends Node3D
 
 const Visuals = preload("res://scripts/board/board_visuals.gd")
 
+const PROPERTY_TEXTURES = {
+	"blue": preload("res://assets/images/board/tiles/tile_blue.png"),
+	"brown": preload("res://assets/images/board/tiles/tile_brown.png"),
+	"gray": preload("res://assets/images/board/tiles/tile_gray.png"),
+	"green": preload("res://assets/images/board/tiles/tile_green.png"),
+	"orange": preload("res://assets/images/board/tiles/tile_orange.png"),
+	"pink": preload("res://assets/images/board/tiles/tile_pink.png"),
+	"red": preload("res://assets/images/board/tiles/tile_red.png"),
+	"yellow": preload("res://assets/images/board/tiles/tile_yellow.png"),
+}
+
 const CORNER_SIZE: float = 2.0
 const TILE_WIDTH: float = 1.1
 const TILE_DEPTH: float = 2.0
@@ -165,10 +176,13 @@ func create_tile(
 		)
 	)
 
-	if not is_corner:
-		create_color_strip(tile, data)
-
-	create_tile_label(tile, data, is_corner)
+	if str(data.get("type", "")) == "property" and not is_corner:
+		create_property_surface(tile, data, mesh.size)
+		create_property_labels(tile, data)
+	else:
+		if not is_corner:
+			create_color_strip(tile, data)
+		create_tile_label(tile, data, is_corner)
 	create_tile_icon(tile, data)
 	var kind: String = str(data.get("type", ""))
 	if kind in ["station", "utility"]:
@@ -196,6 +210,48 @@ func make_material(color: Color) -> StandardMaterial3D:
 		BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	return material
+
+
+func create_property_surface(tile: MeshInstance3D, data: Dictionary, tile_size: Vector3) -> void:
+	var surface := MeshInstance3D.new()
+	surface.name = "PropertySurface"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(tile_size.x, tile_size.z)
+	surface.mesh = plane
+	surface.position.y = TILE_HEIGHT / 2.0 + 0.002
+	var material := make_material(Color.WHITE)
+	material.albedo_texture = PROPERTY_TEXTURES.get(str(data.get("group", ""))) as Texture2D
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	surface.material_override = material
+	tile.add_child(surface)
+
+
+func create_property_labels(tile: MeshInstance3D, data: Dictionary) -> void:
+	var label := Label3D.new()
+	label.name = "TileLabel"
+	label.text = str(data.get("name", "Unknown")).to_upper()
+	label.font_size = 64
+	label.pixel_size = 0.0032
+	label.width = 290
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.rotation_degrees.x = -90
+	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, -0.20)
+	label.modulate = Color("#263238")
+	label.outline_size = 0
+	tile.add_child(label)
+
+	var price := Label3D.new()
+	price.name = "TilePrice"
+	price.text = "$%d" % int(data.get("price", 0))
+	price.font_size = 80
+	price.pixel_size = 0.0032
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price.rotation_degrees.x = -90
+	price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, 0.76)
+	price.modulate = Color("#263238")
+	price.outline_size = 0
+	tile.add_child(price)
 
 
 func create_color_strip(
