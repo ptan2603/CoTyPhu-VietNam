@@ -313,7 +313,7 @@ func update_ownership_marker(
 		return
 
 	# Residential houses now identify their owner without covering the price.
-	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and building_manager.get_level(tile_id) in [1, 2, 3, 4]:
+	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and building_manager.get_level(tile_id) in [1, 2, 3, 4, 5]:
 		return
 
 	var marker := MeshInstance3D.new()

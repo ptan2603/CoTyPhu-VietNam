@@ -285,7 +285,7 @@ func update_building_model(tile_id: int) -> void:
 
 	# Cap 5: Khach san
 	if level == 5:
-		create_hotel(root)
+		create_hotel(root, owner.player_color, tile_id > 10 and tile_id < 30)
 		return
 
 	# Keep houses opposite the price strip on all four edges.
@@ -316,16 +316,32 @@ func create_house(parent: Node3D, house_position: Vector3, color: Color, far_sid
 		Visuals.box(house, Vector3(0.012, 0.065, 0.065), Vector3(side * 0.101, 0.15, 0), Color("#79B8D5"))
 
 
-func create_hotel(parent: Node3D) -> void:
+func create_hotel(parent: Node3D, color: Color, far_side: bool) -> void:
 	var hotel := Node3D.new()
 	parent.add_child(hotel)
-	hotel.position = Vector3(0, 0, -0.72)
-	Visuals.box(hotel, Vector3(0.72, 0.40, 0.30), Vector3(0, 0.20, 0), Color("#B94D4D"))
-	Visuals.box(hotel, Vector3(0.78, 0.055, 0.34), Vector3(0, 0.4275, 0), Color("#78343A"))
-	Visuals.box(hotel, Vector3(0.14, 0.12, 0.015), Vector3(0, 0.06, 0.16), Color("#E8D39C"))
-	for y in [0.18, 0.31]:
-		for x in [-0.23, 0.0, 0.23]:
-			Visuals.box(hotel, Vector3(0.105, 0.075, 0.015), Vector3(x, y, 0.16), Color("#FFF3C4"))
+	var direction: float = -1.0 if far_side else 1.0
+	hotel.position = Vector3(0, 0.125, -0.73 * direction)
+	if far_side:
+		hotel.rotation_degrees.y = 180.0
+	var cream := Color("#FFF0D8")
+	var glass := Color("#79B8D5")
+	var trim := color.darkened(0.22)
+	# Base, three-storey body and owner-colored roof.
+	Visuals.box(hotel, Vector3(0.76, 0.04, 0.34), Vector3(0, 0.02, 0), trim)
+	Visuals.box(hotel, Vector3(0.66, 0.43, 0.27), Vector3(0, 0.255, 0), cream)
+	Visuals.box(hotel, Vector3(0.74, 0.055, 0.33), Vector3(0, 0.4975, 0), color)
+	Visuals.box(hotel, Vector3(0.48, 0.035, 0.20), Vector3(0, 0.5425, 0), trim)
+	for y in [0.20, 0.34]:
+		for x in [-0.22, 0.0, 0.22]:
+			for side in [-1.0, 1.0]:
+				Visuals.box(hotel, Vector3(0.105, 0.085, 0.012), Vector3(x, y, side * 0.141), glass)
+		for side in [-1.0, 1.0]:
+			Visuals.box(hotel, Vector3(0.012, 0.085, 0.11), Vector3(side * 0.336, y, 0), glass)
+	# Entrance, canopy and colored corner columns.
+	Visuals.box(hotel, Vector3(0.15, 0.115, 0.012), Vector3(0, 0.0975, 0.141), glass.darkened(0.25))
+	Visuals.box(hotel, Vector3(0.24, 0.035, 0.075), Vector3(0, 0.17, 0.17), color)
+	for x in [-0.30, 0.30]:
+		Visuals.box(hotel, Vector3(0.045, 0.43, 0.015), Vector3(x, 0.255, 0.142), trim)
 
 
 func create_box(
