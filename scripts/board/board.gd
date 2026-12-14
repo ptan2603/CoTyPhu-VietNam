@@ -195,6 +195,15 @@ func create_tile(
 		create_property_labels(tile, data)
 	else:
 		create_special_tile_visuals(tile, tile_id, data, is_corner)
+		if is_corner:
+			var pivot := Node3D.new()
+			pivot.name = "CornerVisuals"
+			tile.add_child(pivot)
+			for child in tile.get_children():
+				if child.name in ["TileIcon", "TileLabel"]:
+					child.reparent(pivot, false)
+			pivot.rotation_degrees.y = -45.0
+			pivot.scale = Vector3(0.82, 1.0, 0.82)
 
 	# Day 04 - Tao Collision cho o dat
 	create_tile_collision(tile, tile_id, mesh.size)
@@ -327,114 +336,42 @@ func create_center_area() -> void:
 	add_child(center)
 
 
-func create_board_title() -> void:
-	var title := Label3D.new()
-
-	title.name = "BoardTitle"
-
-	title.text = "CỜ TỶ PHÚ\nVIỆT NAM"
-
-	title.font_size = 120
-	title.pixel_size = 0.009
-
-	title.horizontal_alignment = \
-		HORIZONTAL_ALIGNMENT_CENTER
-
-	title.modulate = Color("#315C40")
-
-	title.outline_size = 0
-
-	title.rotation_degrees = Vector3(
-		-90,
-		25,
-		0
-	)
-
-	title.position = Vector3(
-		0,
-		0.06,
-		0
-	)
-
-	add_child(title)
-	
-	
-	
-func create_card_deck(
-	deck_name: String,
-	deck_text: String,
-	deck_color: Color,
-	deck_position: Vector3
-) -> void:
-
-	var deck := MeshInstance3D.new()
-	deck.name = deck_name
-
-	var mesh := BoxMesh.new()
-
-	mesh.size = Vector3(
-		2.5,
-		0.12,
-		1.5
-	)
-
-	deck.mesh = mesh
-	deck.position = deck_position
-
-	deck.rotation_degrees.y = 25
-
-	deck.material_override = make_material(
-		deck_color
-	)
-
-	add_child(deck)
-
-	var label := Label3D.new()
-	label.name = "DeckLabel"
-
-	label.text = deck_text
-
-	label.font_size = 72
-	label.pixel_size = 0.004
-
-	label.modulate = Color.WHITE
-
-	label.outline_size = 0
-
-	label.horizontal_alignment = \
-		HORIZONTAL_ALIGNMENT_CENTER
-
-	label.rotation_degrees.x = -90
-
-	label.position = Vector3(
-		0,
-		0.07,
-		0
-	)
-
-	deck.add_child(label)
-	
-	
-	
-	
-	
+# Local X is screen-right and local +Z points toward START at the default camera.
 func create_board_decoration() -> void:
-	create_board_title()
+	var decoration := Node3D.new()
+	decoration.name = "BoardDecoration"
+	add_child(decoration)
+	decoration.rotation_degrees.y = -45.0
+	var logo := preload("res://assets/images/branding/game_logo.png")
+	create_center_image(decoration, "BoardTitle", logo, Vector2(5.8, 2.9), Vector3(0, 0.065, -0.9), true)
+	create_card_deck(decoration, "ChanceDeck", preload("res://assets/images/cards/chance_card.png"), Vector3(-1.45, 0.0, 1.65))
+	create_card_deck(decoration, "FortuneDeck", preload("res://assets/images/cards/fortune_card.png"), Vector3(1.45, 0.0, 1.65))
 
-	create_card_deck(
-		"ChanceDeck",
-		"?\nCƠ HỘI",
-		Color("#C24C76"),
-		Vector3(2.8, 0.10, -2.8)
-	)
 
-	create_card_deck(
-		"FortuneDeck",
-		"$\nKHÍ VẬN",
-		Color("#D4AB45"),
-		Vector3(-2.8, 0.10, 2.8)
-	)
+func create_center_image(parent: Node3D, node_name: String, texture: Texture2D, dimensions: Vector2, location: Vector3, transparent: bool) -> void:
+	var image := MeshInstance3D.new()
+	image.name = node_name
+	var plane := PlaneMesh.new()
+	plane.size = dimensions
+	image.mesh = plane
+	var material := make_material(Color.WHITE)
+	material.albedo_texture = texture
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if transparent:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	image.material_override = material
+	parent.add_child(image)
+	image.position = location
 
+
+func create_card_deck(parent: Node3D, deck_name: String, texture: Texture2D, location: Vector3) -> void:
+	var deck := Node3D.new()
+	deck.name = deck_name
+	parent.add_child(deck)
+	deck.position = location
+	for i in range(4):
+		Visuals.box(deck, Vector3(1.42, 0.035, 1.90), Vector3(0, 0.06 + i * 0.036, 0), Color("#E9E1D1") if i % 2 == 0 else Color("#FFF8E8"))
+	create_center_image(deck, "CardFace", texture, Vector2(1.42, 1.90), Vector3(0, 0.19, 0), false)
 
 
 func create_tile_collision(

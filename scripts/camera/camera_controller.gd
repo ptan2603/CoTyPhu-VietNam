@@ -20,6 +20,11 @@ var focus_point: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	reload_settings()
+	projection = Camera3D.PROJECTION_ORTHOGONAL
+	keep_aspect = Camera3D.KEEP_HEIGHT
+	global_position = Vector3(-14.0, 22.0, 14.0)
+	look_at(Vector3.ZERO, Vector3.UP)
+	size = 16.0
 	initial_transform = global_transform
 	initial_size = size
 	target_zoom = size
@@ -122,10 +127,11 @@ func pan_camera(mouse_delta: Vector2) -> void:
 	)
 
 	var sensitivity: float = size / viewport_height
+	var pitch_factor: float = maxf(absf(global_transform.basis.z.y), 0.1)
 
 	var movement: Vector3 = (
 		-right * mouse_delta.x
-		+ forward * mouse_delta.y
+		+ forward * mouse_delta.y / pitch_factor
 	) * sensitivity * pan_speed
 
 	var new_focus: Vector3 = focus_point + movement
