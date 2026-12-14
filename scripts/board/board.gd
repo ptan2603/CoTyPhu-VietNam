@@ -14,6 +14,20 @@ const PROPERTY_TEXTURES = {
 	"yellow": preload("res://assets/images/board/tiles/tile_yellow.png"),
 }
 
+const SPECIAL_ICONS = {
+	"start": preload("res://assets/images/board/icons/start.png"),
+	"jail": preload("res://assets/images/board/icons/jail.png"),
+	"festival": preload("res://assets/images/board/icons/festival.png"),
+	"go_to_jail": preload("res://assets/images/board/icons/go_to_jail.png"),
+	"chance": preload("res://assets/images/board/icons/chance.png"),
+	"fortune": preload("res://assets/images/board/icons/fortune.png"),
+	"bus_station": preload("res://assets/images/board/icons/bus_station.png"),
+	"electricity": preload("res://assets/images/board/icons/electricity.png"),
+	"water": preload("res://assets/images/board/icons/water.png"),
+	"income_tax": preload("res://assets/images/board/icons/income_tax.png"),
+	"special_tax": preload("res://assets/images/board/icons/special_tax.png"),
+}
+
 const CORNER_SIZE: float = 2.0
 const TILE_WIDTH: float = 1.1
 const TILE_DEPTH: float = 2.0
@@ -180,23 +194,8 @@ func create_tile(
 		create_property_surface(tile, data, mesh.size)
 		create_property_labels(tile, data)
 	else:
-		if not is_corner:
-			create_color_strip(tile, data)
-		create_tile_label(tile, data, is_corner)
-	create_tile_icon(tile, data)
-	var kind: String = str(data.get("type", ""))
-	if kind in ["station", "utility"]:
-		var model := Node3D.new()
-		model.name = "Landmark"
-		tile.add_child(model)
-		model.position = Vector3(0, TILE_HEIGHT / 2.0, -0.65)
-		if kind == "station":
-			Visuals.station(model)
-		elif tile_id == 12:
-			Visuals.power(model)
-		else:
-			Visuals.water(model)
-	
+		create_special_tile_visuals(tile, tile_id, data, is_corner)
+
 	# Day 04 - Tao Collision cho o dat
 	create_tile_collision(tile, tile_id, mesh.size)
 
@@ -254,88 +253,64 @@ func create_property_labels(tile: MeshInstance3D, data: Dictionary) -> void:
 	tile.add_child(price)
 
 
-func create_color_strip(
-	tile: MeshInstance3D,
-	data: Dictionary
-) -> void:
+func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dictionary, is_corner: bool) -> void:
+	var kind: String = str(data.get("type", ""))
+	var icon_key: String = kind
+	match kind:
+		"station":
+			icon_key = "bus_station"
+		"utility":
+			icon_key = "electricity" if tile_id == 12 else "water"
+		"tax":
+			icon_key = "income_tax" if tile_id == 4 else "special_tax"
+	var texture := SPECIAL_ICONS.get(icon_key) as Texture2D
+	if texture != null:
+		var icon := MeshInstance3D.new()
+		icon.name = "TileIcon"
+		var plane := PlaneMesh.new()
+		var icon_size: float = 1.05 if is_corner else 0.76
+		plane.size = Vector2(icon_size, icon_size)
+		icon.mesh = plane
+		icon.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.004, -0.36 if is_corner else 0.03)
+		var material := make_material(Color.WHITE)
+		material.albedo_texture = texture
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		icon.material_override = material
+		tile.add_child(icon)
 
-	var strip := MeshInstance3D.new()
-	strip.name = "ColorStrip"
-
-	var mesh := BoxMesh.new()
-
-	mesh.size = Vector3(
-		TILE_WIDTH - 0.05,
-		0.02,
-		0.35
-	)
-
-	strip.mesh = mesh
-
-	strip.position = Vector3(
-		0,
-		TILE_HEIGHT / 2.0 + 0.01,
-		-0.80
-	)
-
-	strip.material_override = make_material(
-		Color(data.get("color", "#FFFFFF"))
-	)
-
-	tile.add_child(strip)
-
-
-func create_tile_label(
-	tile: MeshInstance3D,
-	data: Dictionary,
-	is_corner: bool
-) -> void:
-
+	var title: String = str(data.get("name", "Unknown")).to_upper()
+	if kind == "festival":
+		title = "QUẢNG TRƯỜNG\nLỄ HỘI"
+	elif kind == "utility":
+		title = "CÔNG TY\nĐIỆN LỰC" if tile_id == 12 else "CÔNG TY\nCẤP NƯỚC"
 	var label := Label3D.new()
 	label.name = "TileLabel"
-
-	var tile_name: String = str(
-		data.get("name", "Unknown")
-	)
-
-	var price: int = int(data.get("price", 0))
-	var amount: int = int(data.get("amount", 0))
-
-	label.text = "Lễ hội" if str(data.get("type", "")) == "festival" else tile_name
-
-	if price > 0:
-		label.text += "\n$%d" % price
-
-	elif amount > 0:
-		label.text += "\n$%d" % amount
-
-	label.font_size = 48
-	label.pixel_size = 0.0035
-	label.width = 270
-
-	if is_corner:
-		label.font_size = 64
-		label.width = 480
-		label.position = Vector3(0, 0.08, 0)
-	else:
-		label.position = Vector3(0, 0.08, 0.05)
-
-	label.autowrap_mode = \
-		TextServer.AUTOWRAP_WORD_SMART
-
-	label.horizontal_alignment = \
-		HORIZONTAL_ALIGNMENT_CENTER
-
+	label.text = title
+	label.font_size = 64 if is_corner else 52
+	label.pixel_size = 0.003
+	label.width = 580 if is_corner else 310
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.rotation_degrees.x = -90
-
-	label.modulate = Color("#263746")
+	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.56 if is_corner else -0.59)
+	label.modulate = Color("#263238")
 	label.outline_size = 0
-	
-	if str(data.get("type", "")) != "property":
-
-		label.position.z = -0.15
-
 	tile.add_child(label)
+
+	var amount: int = int(data.get("price", data.get("amount", 0)))
+	if amount > 0:
+		var price := Label3D.new()
+		price.name = "TilePrice"
+		price.text = "$%d" % amount
+		price.font_size = 76
+		price.pixel_size = 0.0032
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		price.rotation_degrees.x = -90
+		price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.76)
+		price.modulate = Color("#263238")
+		price.outline_size = 0
+		tile.add_child(price)
 
 
 func create_center_area() -> void:
@@ -352,77 +327,6 @@ func create_center_area() -> void:
 	add_child(center)
 
 
-func create_tile_icon(
-	tile: MeshInstance3D,
-	data: Dictionary
-) -> void:
-
-	var tile_type: String = str(
-		data.get("type", "")
-	)
-
-	var icon_text: String = ""
-
-	match tile_type:
-		"chance":
-			icon_text = "?"
-
-		"fortune":
-			icon_text = "$"
-
-		"station":
-			icon_text = "BUS"
-
-		"utility":
-			var tile_name: String = str(
-				data.get("name", "")
-			)
-
-			if "điện" in tile_name.to_lower():
-				icon_text = "E"
-			else:
-				icon_text = "W"
-
-		"tax":
-			icon_text = "TAX"
-
-		"start":
-			icon_text = "GO"
-
-		"festival":
-			icon_text = "LH"
-
-		"jail", "go_to_jail":
-			icon_text = "!"
-
-		_:
-			return
-
-	var icon := Label3D.new()
-	icon.name = "TileIcon"
-
-	icon.text = icon_text
-	icon.font_size = 64
-	icon.pixel_size = 0.0045
-
-	icon.rotation_degrees.x = -90
-
-	icon.position = Vector3(
-		0,
-		0.085,
-		0.55
-	)
-
-	icon.modulate = Color(
-		data.get("color", "#263746")
-	).darkened(0.25)
-
-	icon.outline_size = 0
-
-	tile.add_child(icon)
-	
-	
-	
 func create_board_title() -> void:
 	var title := Label3D.new()
 
