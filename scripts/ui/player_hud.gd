@@ -86,6 +86,10 @@ func _process(_delta: float) -> void:
 	var finished: bool = turns.current_state == TurnManager.TurnState.GAME_OVER
 	roll.visible = not blocked and not finished and not showing_dice and not game.roll_button.disabled and turns.can_roll()
 	end.visible = not blocked and not finished and not showing_dice and turns.can_end_turn()
+	var remaining_ms: int = game.auto_end_remaining_ms()
+	end.text = "KẾT THÚC LƯỢT (%ds)" % ceili(remaining_ms / 1000.0) if remaining_ms >= 0 else "KẾT THÚC LƯỢT"
+	end.disabled = remaining_ms == 0
+
 	clock.visible = not finished and turns.game_mode == TurnManager.GameMode.TIMED
 	var remaining: int = maxi(0, ceili(turns.time_limit_minutes * 60 - turns.elapsed_seconds))
 	clock.text = "%02d:%02d" % [int(remaining / 60.0), remaining % 60]

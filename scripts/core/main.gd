@@ -280,7 +280,59 @@ func create_turn_interface() -> void:
 	hud.move_child(clock_label, 2)
 
 
+# Day 24.6.2: one authoritative countdown per completed turn.
+const AUTO_END_MS: int = 5000
+var auto_end_key: String = ""
+var auto_end_deadline: int = 0
+
+func _auto_end_turn_key() -> String:
+	if not is_instance_valid(player_hud) or is_moving or player_manager.is_moving:
+		return ""
+	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+		return ""
+	if NetworkManager.match_started:
+		if not NetworkManager.is_connected or not NetworkManager.turn_test_ready or NetworkManager.returning or NetworkManager.move_phase != 2 or NetworkManager.bankrupt_seats.has(NetworkManager.test_active_seat):
+			return ""
+		return "%d:%d:%d" % [NetworkManager.test_turn, NetworkManager.test_active_seat, NetworkManager.action_revision]
+	if not turn_manager.game_started or not turn_manager.can_end_turn():
+		return ""
+	if property_panel.visible or upgrade_panel.visible or building_panel.visible or card_panel.visible or jail_panel.visible or property_target_panel.visible:
+		return ""
+	return str(turn_manager.turn_number)
+
+func _refresh_auto_end() -> void:
+	var key: String = _auto_end_turn_key()
+	if key != auto_end_key:
+		auto_end_key = key
+		auto_end_deadline = 0
+	if key.is_empty():
+		return
+	if NetworkManager.match_started and not NetworkManager.is_host:
+		return
+	if auto_end_deadline == 0 and not player_hud.showing_dice:
+		auto_end_deadline = Time.get_ticks_msec() + AUTO_END_MS
+
+func auto_end_remaining_ms() -> int:
+	if auto_end_deadline == 0 or auto_end_key.is_empty() or auto_end_key != _auto_end_turn_key():
+		return -1
+	return maxi(0, auto_end_deadline - Time.get_ticks_msec())
+
+func _update_auto_end() -> void:
+	_refresh_auto_end()
+	if NetworkManager.match_started and not NetworkManager.is_host:
+		return
+	if auto_end_remaining_ms() != 0:
+		return
+	# Clear before advancing; existing turn/revision checks reject late requests.
+	auto_end_deadline = 0
+	auto_end_key = ""
+	if NetworkManager.match_started:
+		NetworkManager.advance_solvent_turn()
+	else:
+		turn_manager.end_turn()
+
 func _process(_delta: float) -> void:
+	_update_auto_end()
 	if NetworkManager.match_started and NetworkManager.is_host and NetworkManager.turn_test_ready:
 		snapshot_wait += _delta
 		if snapshot_wait >= 1.0 and NetworkManager.move_phase != 1:
@@ -1584,10 +1636,16 @@ func _send_match_snapshot() -> void:
 		return
 	snapshot_wait = 0.0
 	turn_manager.update_clock()
-	NetworkManager.publish_snapshot(MatchSnapshot.capture(self))
+	_refresh_auto_end()
+	var data: Dictionary = MatchSnapshot.capture(self)
+	data["auto_end_ms"] = auto_end_remaining_ms()
+	NetworkManager.publish_snapshot(data)
 
 func _on_match_snapshot(data: Dictionary) -> void:
 	MatchSnapshot.apply(self, data)
+	_refresh_auto_end()
+	var remaining: int = int(data.get("auto_end_ms", -1))
+	auto_end_deadline = Time.get_ticks_msec() + clampi(remaining, 0, AUTO_END_MS) if remaining >= 0 and not auto_end_key.is_empty() else 0
 	_refresh_online_debt_ui()
 	_refresh_online_card_ui()
 	_refresh_online_target_ui()
