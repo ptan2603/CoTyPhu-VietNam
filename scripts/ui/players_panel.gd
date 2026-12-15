@@ -13,6 +13,8 @@ var title_label: Label
 
 var end_turn_button: Button
 var latency_labels: Dictionary = {}
+var displayed_state: Array = []
+var refresh_pending: bool = false
 
 
 func _ready() -> void:
@@ -21,7 +23,7 @@ func _ready() -> void:
 	NetworkManager.latency_changed.connect(_refresh_latency)
 
 	player_manager.players_updated.connect(
-		refresh_players
+		_schedule_refresh
 	)
 
 	turn_manager.state_changed.connect(
@@ -48,7 +50,23 @@ func create_interface() -> void:
 	end_turn_button.hide()
 	add_child(end_turn_button)
 
+func _schedule_refresh() -> void:
+	if refresh_pending:
+		return
+	refresh_pending = true
+	refresh_players.call_deferred()
+
 func refresh_players() -> void:
+	refresh_pending = false
+	if not is_inside_tree():
+		return
+	var state: Array = [player_manager.active_player_index, NetworkManager.match_started, NetworkManager.is_connected]
+	for i in range(player_manager.get_player_count()):
+		var data: PlayerData = player_manager.get_player(i)
+		state.append([data.player_id, data.player_name, data.money, data.get_property_count(), data.is_bankrupt, data.is_in_jail, data.player_color, NetworkManager.seat_peer_id(i) if NetworkManager.match_started else -1])
+	if state == displayed_state:
+		return
+	displayed_state = state
 	latency_labels.clear()
 	for child in players_list.get_children():
 		players_list.remove_child(child)

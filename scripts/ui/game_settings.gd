@@ -1,7 +1,8 @@
 extends RefCounted
 
 const PATH = "user://settings.cfg"
-const DEFAULTS = {"master": 100, "music": 80, "sfx": 80, "resolution": 1, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0}
+const DEFAULTS = {"master": 100, "music": 80, "sfx": 80, "resolution": 1, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false}
+const FPS_LIMITS = [0, 30, 60, 120]
 const SIZES = [Vector2i(1024, 600), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 
 static func load_values() -> Dictionary:
@@ -17,6 +18,7 @@ static func load_values() -> Dictionary:
 	values["resolution"] = clampi(int(values["resolution"]), 0, SIZES.size() - 1)
 	values["rotation"] = clampi(int(values["rotation"]), 20, 180)
 	values["zoom"] = clampf(float(values["zoom"]), 0.25, 3.0)
+	values["fps_limit"] = clampi(int(values["fps_limit"]), 0, FPS_LIMITS.size() - 1)
 	return values
 
 static func save_values(values: Dictionary) -> Error:
@@ -38,6 +40,8 @@ static func apply_audio(values: Dictionary) -> void:
 
 static func apply(values: Dictionary) -> void:
 	apply_audio(values)
+	Engine.max_fps = FPS_LIMITS[int(values.get("fps_limit", 0))]
+	Engine.set_meta("ctp_show_fps", bool(values.get("show_fps", false)))
 	if not OS.has_feature("web"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values["vsync"] else DisplayServer.VSYNC_DISABLED)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED)

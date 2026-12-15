@@ -12,6 +12,11 @@ var dice_angle: float = 0.0
 var dice_total: int = 0
 var dice_animation: Tween
 var showing_dice: bool = false
+var fps_label: Label
+var fps_elapsed: float = 1.0
+var fps_enabled: bool = false
+var last_clock_font: int = -1
+var last_clock_color: Color = Color.TRANSPARENT
 
 func setup(source: Node) -> void:
 	game = source
@@ -46,6 +51,9 @@ func setup(source: Node) -> void:
 	dice_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dice_view.draw.connect(draw_dice)
 	dice_view.hide()
+	fps_label = make_label(Vector2(0.5, 0.09), Vector2(180, 28), 16)
+	fps_label.hide()
+	fps_enabled = bool(Engine.get_meta("ctp_show_fps", false))
 
 func place(c: Control, anchor: Vector2, extent: Vector2) -> void:
 	c.anchor_left = anchor.x
@@ -88,6 +96,13 @@ func make_label(anchor: Vector2, extent: Vector2, font_size: int) -> Label:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(game) or not is_instance_valid(roll):
 		return
+	fps_elapsed += _delta
+	if fps_elapsed >= 0.5:
+		fps_elapsed = 0.0
+		fps_enabled = bool(Engine.get_meta("ctp_show_fps", false))
+		fps_label.visible = fps_enabled
+		if fps_enabled:
+			fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	var turns = game.turn_manager
 	var blocked: bool = game.pause_menu.visible or game.game_over_panel.visible or game.property_panel.visible or game.upgrade_panel.visible or game.building_panel.visible or game.card_panel.visible or game.jail_panel.visible or game.property_target_panel.visible
 	var finished: bool = turns.current_state == TurnManager.TurnState.GAME_OVER
@@ -99,7 +114,7 @@ func _process(_delta: float) -> void:
 
 	clock_frame.visible = not finished and turns.game_mode == TurnManager.GameMode.TIMED
 	var camera := get_viewport().get_camera_3d()
-	if camera != null:
+	if camera != null and clock_frame.visible:
 		var world: Vector3 = game.board.to_global(Vector3(3.05, 0.04, -3.05))
 		var point: Vector2 = camera.unproject_position(world)
 		var factor: float = get_viewport_rect().size.y / 1080.0 * 0.8
@@ -107,12 +122,18 @@ func _process(_delta: float) -> void:
 		clock_frame.position = point - Vector2(clock_frame.size.x * 0.5, clock_frame.size.y * 0.88)
 		clock.position = Vector2(12, 5) * factor
 		clock.size = Vector2(216, 66) * factor
-		clock.add_theme_font_size_override("font_size", maxi(14, roundi(34 * factor)))
+		var font_size := maxi(14, roundi(34 * factor))
+		if font_size != last_clock_font:
+			last_clock_font = font_size
+			clock.add_theme_font_size_override("font_size", font_size)
 	var remaining: int = maxi(0, ceili(turns.time_limit_minutes * 60 - turns.elapsed_seconds))
 	clock.text = "%02d:%02d" % [int(remaining / 60.0), remaining % 60]
 	if turns.time_expired:
 		clock.text = "00:00"
-	clock.add_theme_color_override("font_color", Color("#ff7770") if remaining < 60 else (Color("#ffe08a") if remaining < 300 else Color.WHITE))
+	var clock_color := Color("#ff7770") if remaining < 60 else (Color("#ffe08a") if remaining < 300 else Color.WHITE)
+	if clock_color != last_clock_color:
+		last_clock_color = clock_color
+		clock.add_theme_color_override("font_color", clock_color)
 	status.visible = not blocked and not finished
 	status.text = turns.status_message
 	dice_view.visible = showing_dice and not blocked and not finished

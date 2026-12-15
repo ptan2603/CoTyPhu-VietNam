@@ -48,6 +48,16 @@ func _ready() -> void:
 		fields[key] = check
 	if OS.has_feature("web"):
 		label(root, "Hiển thị do trình duyệt quản lý.")
+	label(root, "Giới hạn FPS")
+	var fps_limit := OptionButton.new()
+	for limit in Settings.FPS_LIMITS:
+		fps_limit.add_item("Không giới hạn" if limit == 0 else "%d FPS" % limit)
+	root.add_child(fps_limit)
+	fields["fps_limit"] = fps_limit
+	var show_fps := CheckButton.new()
+	show_fps.text = "Hiển thị FPS trong trận"
+	root.add_child(show_fps)
+	fields["show_fps"] = show_fps
 	label(root, "Camera bàn cờ: cố định")
 	button(root, "NGHE THỬ HIỆU ỨNG", func(): AudioManager.play_sfx("money_gain"))
 	button(root, "LƯU VÀ ÁP DỤNG", save)
