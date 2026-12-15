@@ -1,5 +1,6 @@
 extends Control
 
+const ReleaseInfo = preload("res://scripts/ui/release_info.gd")
 const Branding = preload("res://scripts/ui/branding.gd")
 const Settings = preload("res://scripts/ui/game_settings.gd")
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
@@ -11,6 +12,7 @@ var count: SpinBox
 var mode: OptionButton
 var minutes: SpinBox
 var status: Label
+var info_panel: Control
 
 func _ready() -> void:
 	AudioManager.play_music("menu")
@@ -39,6 +41,8 @@ func _ready() -> void:
 		setup.show())
 	add_button(actions, "MULTIPLAYER ONLINE", open_lobby)
 	add_button(actions, "CÀI ĐẶT", open_settings)
+	add_button(actions, "HƯỚNG DẪN CHƠI", open_guide)
+	add_button(actions, "CREDITS", open_credits)
 	setup = VBoxContainer.new()
 	root.add_child(setup)
 	add_label(setup, "Số người chơi")
@@ -70,7 +74,7 @@ func _ready() -> void:
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	add_label(root, "v0.0.29.1")
+	add_label(root, "v1.0.0-rc.1")
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()
@@ -115,3 +119,45 @@ func valid_scene(path: String) -> bool:
 func open_settings() -> void:
 	var panel := SettingsPanel.new()
 	add_child(panel)
+
+func open_guide() -> void:
+	open_info("HƯỚNG DẪN CHƠI", ReleaseInfo.GUIDE)
+
+func open_credits() -> void:
+	open_info("CREDITS", ReleaseInfo.CREDITS)
+
+func open_info(heading: String, content: String) -> void:
+	if is_instance_valid(info_panel):
+		return
+	info_panel = PanelContainer.new()
+	add_child(info_panel)
+	info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	info_panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	var column := VBoxContainer.new()
+	info_panel.add_child(column)
+	var title := Label.new()
+	title.text = heading
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	column.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var body := Label.new()
+	body.text = content
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	add_button(column, "QUAY LẠI", close_info)
+	column.get_child(column.get_child_count() - 1).grab_focus()
+
+func close_info() -> void:
+	if is_instance_valid(info_panel):
+		info_panel.queue_free()
+		info_panel = null
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(info_panel) and event.is_action_pressed("ui_cancel"):
+		close_info()
+		get_viewport().set_input_as_handled()

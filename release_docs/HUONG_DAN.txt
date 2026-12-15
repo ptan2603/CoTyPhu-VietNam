@@ -1,0 +1,9 @@
+﻿CỜ TỶ PHÚ VIỆT NAM — RC1
+
+Giải nén toàn bộ ZIP vào một thư mục. Chạy CoTyPhu.exe; giữ CoTyPhu.pck cùng thư mục. Không cần Godot.
+
+Host: tạo phòng port 8081. Trong PowerShell tại thư mục cloudflared, chạy:
+.\cloudflared.exe tunnel --url http://127.0.0.1:8081
+Giữ cửa sổ mở. Đổi https:// của URL tunnel thành wss:// và gửi riêng cho bạn bè. Client nhập URL đó, Join, Ready. Không thêm port 8081 vào URL WSS. Tunnel có thể đổi địa chỉ khi khởi động lại. Không có mật khẩu phòng hoặc khôi phục trận đang chơi.
+
+Xem LUAT_CHOI.txt và CREDITS.txt.

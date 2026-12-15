@@ -1,0 +1,5 @@
+﻿v1.0.0-rc.1
+- Thêm hướng dẫn và Credits trong menu.
+- Giữ tối ưu UI và tùy chọn FPS Day 29.1.
+- Giữ hệ thống RTT, heartbeat và timeout.
+- Chưa hỗ trợ reconnect khôi phục trận.
