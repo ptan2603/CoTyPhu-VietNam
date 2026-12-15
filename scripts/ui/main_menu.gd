@@ -74,7 +74,7 @@ func _ready() -> void:
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	add_label(root, "v1.0.0-rc.1")
+	add_label(root, "v1.0.0")
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()

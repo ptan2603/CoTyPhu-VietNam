@@ -1,6 +1,6 @@
 extends RefCounted
 
-const GUIDE = """CỜ TỶ PHÚ VIỆT NAM — v1.0.0-rc.1
+const GUIDE = """CỜ TỶ PHÚ VIỆT NAM — v1.0.0
 
 1. BẮT ĐẦU
 Chọn Offline hoặc Multiplayer Online, từ 2 đến 6 người. Mỗi người bắt đầu với $1.500. Chọn sinh tồn hoặc giới hạn thời gian.
@@ -24,7 +24,7 @@ Host tạo phòng port 8081. Client nhập địa chỉ do Host cung cấp, ch�
 ESC mở menu trong trận. Có thể điều chỉnh âm lượng, độ phân giải, VSync, giới hạn FPS và hiển thị FPS. Mở menu không tạm dừng trận online.
 """
 
-const CREDITS = """CỜ TỶ PHÚ VIỆT NAM — v1.0.0-rc.1
+const CREDITS = """CỜ TỶ PHÚ VIỆT NAM — v1.0.0
 
 Dự án game cá nhân Cờ Tỷ Phú Việt Nam.
 Công nghệ: Godot Engine, GDScript, WebSocket.

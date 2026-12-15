@@ -1,4 +1,4 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.0-rc.1
+﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.0
 
 1. BẮT ĐẦU
 Chọn Offline hoặc Multiplayer Online, từ 2 đến 6 người. Mỗi người bắt đầu với $1.500. Chọn sinh tồn hoặc giới hạn thời gian.

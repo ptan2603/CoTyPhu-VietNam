@@ -1,4 +1,4 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.0-rc.1
+﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.0
 
 Dự án game cá nhân Cờ Tỷ Phú Việt Nam.
 Công nghệ: Godot Engine, GDScript, WebSocket.

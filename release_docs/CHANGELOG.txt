@@ -1,5 +1,6 @@
-﻿v1.0.0-rc.1
-- Thêm hướng dẫn và Credits trong menu.
-- Giữ tối ưu UI và tùy chọn FPS Day 29.1.
-- Giữ hệ thống RTT, heartbeat và timeout.
-- Chưa hỗ trợ reconnect khôi phục trận.
+﻿v1.0.0
+- Phiên bản Windows chính thức đầu tiên.
+- Giữ nguyên gameplay và tính năng của RC1.
+- Offline và Multiplayer 2–6 người; RTT, heartbeat, timeout.
+- Cài đặt FPS, âm thanh, hướng dẫn và Credits.
+- Chưa hỗ trợ khôi phục trận, mật khẩu phòng hoặc chuyển Host. Web tạm ngưng.
