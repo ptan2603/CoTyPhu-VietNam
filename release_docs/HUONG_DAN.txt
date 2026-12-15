@@ -7,3 +7,6 @@ Host: tạo phòng port 8081. Trong PowerShell tại thư mục cloudflared, ch�
 Giữ cửa sổ mở. Đổi https:// của URL tunnel thành wss:// và gửi riêng cho bạn bè. Client nhập URL đó, Join, Ready. Không thêm port 8081 vào URL WSS. Tunnel có thể đổi địa chỉ khi khởi động lại. Không có mật khẩu phòng hoặc khôi phục trận đang chơi.
 
 Xem LUAT_CHOI.txt và CREDITS.txt.
+
+DAY 30.1 — NSCT
+Hết 10 giây tự tung xúc xắc, xác nhận thẻ, bỏ qua mua hoặc nâng cấp. Trong tù ưu tiên thẻ miễn tù, nếu không có thì tung một lần mỗi lượt, tối đa 3 lượt. Chọn mục tiêu thẻ vẫn thủ công.

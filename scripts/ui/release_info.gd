@@ -26,7 +26,7 @@ ESC mở menu trong trận. Có thể điều chỉnh âm lượng, độ phân 
 
 const CREDITS = """CỜ TỶ PHÚ VIỆT NAM — v1.0.0
 
-Dự án game cá nhân Cờ Tỷ Phú Việt Nam.
+Dự án game cá nhân Cờ Tỷ Phú Việt Nam. Tác giả: NSCT.
 Công nghệ: Godot Engine, GDScript, WebSocket.
 Hỗ trợ phát triển và hình ảnh: ChatGPT / OpenAI (theo ghi chú tài nguyên dự án).
 Âm thanh: Pixabay (theo assets/audio/licenses.txt).
@@ -34,3 +34,24 @@ Kết nối Internet tùy chọn: Cloudflare Tunnel.
 
 Ghi chú: thông tin tác giả từng âm thanh và giấy phép cụ thể cần được chủ dự án xác minh trước khi phân phối công khai. Godot Engine và các thành phần bên thứ ba có thông báo giấy phép riêng. Credits không thay thế các thông báo giấy phép bắt buộc.
 """
+
+const CREDIT_CARDS = [
+	["Godot Engine", "GAME ENGINE", "Đồ họa 2.5D và hệ thống game"],
+	["GDScript", "PROGRAMMING", "Gameplay và Multiplayer"],
+	["ChatGPT / OpenAI", "DEVELOPMENT & ART", "Hỗ trợ phát triển và hình ảnh"],
+	["Pixabay", "AUDIO", "Nguồn âm thanh theo ghi chú dự án"],
+	["Cloudflare", "CONNECTIVITY", "Quick Tunnel tùy chọn"],
+	["Bạn bè", "PLAYTEST", "Kiểm thử và phản hồi"]
+]
+const SECTIONS = [
+	["Bắt đầu", "2–6 NGƯỜI  |  40 Ô  |  $1.500", "Chọn Offline hoặc Online, sinh tồn hoặc giới hạn thời gian.", [["Mục tiêu", "Mua tài sản, thu tiền thuê và quản lý tiền mặt."], ["Điều khiển", "ESC mở menu; trận online vẫn tiếp tục."]]],
+	["Lượt chơi", "10 GIÂY  /  5 GIÂY", "Tung hai xúc xắc và tiến theo tổng điểm.", [["Tự động", "Hết 10 giây tự tung; hết 10 giây ở bảng mua hoặc nâng cấp sẽ bỏ qua."], ["Đổ đôi", "Được tung thêm nếu đủ điều kiện; ba lần đôi liên tiếp vào tù."], ["Kết thúc", "Sau khi xử lý xong, tự chuyển lượt sau 5 giây nếu không được tung thêm."]]],
+	["Đất & xây dựng", "TRỌN NHÓM ×2", "Mua đất chưa có chủ khi đủ tiền; nâng cấp khi đến đất của mình.", [["Công trình", "Tối đa 4 nhà rồi khách sạn. Chi phí và điều kiện hiện trên bảng mua hoặc nâng cấp."], ["Tiền thuê", "Phụ thuộc cấp công trình, nhóm màu và hiệu ứng. Trọn nhóm nhân đôi tiền thuê."], ["Bỏ qua", "Không tự chi tiền khi hết 10 giây."]]],
+	["Bến xe & điện nước", "4 BẾN = THẮNG NGAY", "Bến xe và công ty không xây nhà.", [["1 / 2 / 3 / 4 bến", "$25 / $50 / $100 / $200 tiền thuê."], ["Điện và nước", "Một công ty $100; cả hai $500."]]],
+	["Cơ Hội & Khí Vận", "10 GIÂY XÁC NHẬN", "Đọc thẻ; hết giờ tự xác nhận.", [["Các loại thẻ", "Tiền thưởng, phí, di chuyển, miễn tù, sửa chữa và hiệu ứng tài sản."], ["Chọn mục tiêu", "Nếu thẻ cần chọn tài sản hoặc người chơi, bạn phải tự chọn; không có giới hạn thời gian."]]],
+	["Hiệu ứng", "LỄ HỘI ×3", "Hiệu ứng có thể thay đổi tiền thuê hoặc tài sản.", [["Lễ hội", "Một lễ hội toàn bàn; phí tổ chức tại ô lễ hội $50. Kết hợp trọn nhóm có thể nhân 6."], ["Mưa bão / mất điện", "Mưa bão giảm 50% tiền thuê trong 2 vòng; mất điện đưa tiền thuê về 0 trong 3 vòng."], ["Bảo vệ / động đất", "Bảo vệ chặn một hiệu ứng gây hại; động đất giảm cấp công trình theo điều kiện thẻ."], ["Phiếu thuê / lạm phát", "Phiếu giảm một lần tiền thuê; lạm phát tăng gấp đôi khoản phí bắt buộc phù hợp."]]],
+	["Nhà tù", "3 LƯỢT THỬ", "Trả phí cơ bản $50, dùng thẻ hoặc tung xúc xắc.", [["Hết 10 giây", "Ưu tiên dùng thẻ miễn tù; nếu không có thẻ, tự tung một lần."], ["Tung đôi", "Ra tù và di chuyển; không được tung thêm vì đôi ra tù."], ["Lần thứ ba", "Không tung đôi vẫn ra tù miễn phí. Hai lần thất bại đầu kết thúc lượt."]]],
+	["Thanh lý & phá sản", "70% GIÁ TRỊ", "Khi thiếu tiền trả nợ, chọn tài sản thanh lý.", [["Giá trị", "Giá đất cộng giá trị công trình; thanh lý nhận 70%."], ["Phá sản", "Nếu vẫn không đủ trả nợ, người chơi phá sản và không còn lượt chơi."]]],
+	["Chiến thắng", "SINH TỒN / THỜI GIAN", "Người sống sót cuối cùng thắng hoặc xếp hạng khi hết thời gian.", [["Giới hạn thời gian", "Hoàn thành vòng hiện tại; tổng tài sản gồm tiền và giá trị tài sản. Hòa xét tiền mặt rồi số tài sản."], ["Độc quyền bến xe", "Đủ 4 bến thắng ngay; các người chơi khác đồng hạng."]]],
+	["Multiplayer", "HOST 8081 / WSS", "Tất cả dùng cùng bản game. Host tạo phòng, Client Join và Ready.", [["Internet", "Host chạy cloudflared tunnel --url http://127.0.0.1:8081; gửi địa chỉ wss:// riêng cho bạn bè."], ["Thời gian", "Host quyết định hành động tự động; Client chỉ hiển thị và gửi thao tác."], ["Mất mạng", "Chưa hỗ trợ khôi phục trận. Quick Tunnel không có cam kết uptime."]]]
+]

@@ -4,3 +4,6 @@
 - Offline và Multiplayer 2–6 người; RTT, heartbeat, timeout.
 - Cài đặt FPS, âm thanh, hướng dẫn và Credits.
 - Chưa hỗ trợ khôi phục trận, mật khẩu phòng hoặc chuyển Host. Web tạm ngưng.
+
+DAY 30.1 — NSCT
+Hết 10 giây tự tung xúc xắc, xác nhận thẻ, bỏ qua mua hoặc nâng cấp. Trong tù ưu tiên thẻ miễn tù, nếu không có thì tung một lần mỗi lượt, tối đa 3 lượt. Chọn mục tiêu thẻ vẫn thủ công.

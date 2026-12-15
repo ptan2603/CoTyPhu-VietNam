@@ -13,6 +13,7 @@ var details: Label
 var options: VBoxContainer
 var summary: Label
 var buy_button: Button
+var skip_button: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,11 +62,11 @@ func _ready() -> void:
 	buy_button.custom_minimum_size.y = 40
 	buy_button.pressed.connect(_buy)
 	content.add_child(buy_button)
-	var skip := Button.new()
-	skip.text = "Bỏ qua"
-	skip.custom_minimum_size.y = 36
-	skip.pressed.connect(_finish.bind(-1))
-	content.add_child(skip)
+	skip_button = Button.new()
+	skip_button.text = "Bỏ qua"
+	skip_button.custom_minimum_size.y = 36
+	skip_button.pressed.connect(_finish.bind(-1))
+	content.add_child(skip_button)
 	hide()
 
 func show_property(tile: Dictionary, player: PlayerData, manager: PropertyManager) -> void:

@@ -61,7 +61,7 @@ var turn_label: Label
 var status_label: Label
 var clock_label: Label
 const DICE_ANIMATION_TIME: float = 1.25
-const STEP_TRAVEL_TIME: float = 0.15
+const STEP_TRAVEL_TIME: float = 0.12
 const STEP_PRESS_TIME: float = 0.10
 const TILE_PRESS_DEPTH: float = 0.09
 var pressed_tile: int = -1
@@ -336,7 +336,97 @@ func _update_auto_end() -> void:
 	else:
 		turn_manager.end_turn()
 
+const AUTO_ACTION_MS: int = 10000
+var auto_action_key: String = ""
+var auto_action_deadline: int = 0
+
+func _action_kind() -> String:
+	if not is_instance_valid(player_hud) or turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
+		return ""
+	if NetworkManager.match_started:
+		if not NetworkManager.is_connected or not NetworkManager.turn_test_ready or NetworkManager.returning or NetworkManager.bankrupt_seats.has(NetworkManager.test_active_seat):
+			return ""
+		match NetworkManager.move_phase:
+			0:
+				if is_moving or player_hud.showing_dice:
+					return ""
+				return "jail" if player_manager.get_player(NetworkManager.test_active_seat).is_in_jail else "roll"
+			3: return "purchase"
+			4: return "upgrade"
+			7: return "card"
+		return ""
+	if not turn_manager.game_started:
+		return ""
+	# Offline resolution awaits panel signals while is_moving remains true.
+	if card_panel.visible: return "card"
+	if property_panel.visible: return "purchase"
+	if upgrade_panel.visible: return "upgrade"
+	if building_panel.visible or property_target_panel.visible or is_moving or player_hud.showing_dice or not turn_manager.can_roll():
+		return ""
+	return "jail" if player_manager.get_active_player().is_in_jail else "roll"
+
+func _action_key() -> String:
+	var kind := _action_kind()
+	if kind.is_empty(): return ""
+	if NetworkManager.match_started:
+		return "%d:%d:%d:%s" % [NetworkManager.test_turn, NetworkManager.test_active_seat, NetworkManager.action_revision, kind]
+	return "%d:%s" % [turn_manager.turn_number, kind]
+
+func _refresh_auto_action() -> void:
+	var key := _action_key()
+	if key != auto_action_key:
+		auto_action_key = key
+		auto_action_deadline = 0
+	if not key.is_empty() and auto_action_deadline == 0 and (not NetworkManager.match_started or NetworkManager.is_host):
+		auto_action_deadline = Time.get_ticks_msec() + AUTO_ACTION_MS
+
+func auto_action_remaining_ms() -> int:
+	if auto_action_deadline == 0 or auto_action_key != _action_key(): return -1
+	return maxi(0, auto_action_deadline - Time.get_ticks_msec())
+
+func _update_auto_action() -> void:
+	if not is_instance_valid(player_hud): return
+	_refresh_auto_action()
+	var ms := auto_action_remaining_ms()
+	var suffix := " (%ds)" % ceili(ms / 1000.0) if ms >= 0 else ""
+	card_panel.confirm_button.text = "XÁC NHẬN" + suffix if _action_kind() == "card" else "XÁC NHẬN"
+	property_panel.skip_button.text = "Bỏ qua" + suffix if _action_kind() == "purchase" else "Bỏ qua"
+	upgrade_panel.skip_button.text = "Bỏ qua" + suffix if _action_kind() == "upgrade" else "Bỏ qua"
+	jail_panel.roll_button.text = "Tung xúc xắc" + suffix if _action_kind() == "jail" else "Tung xúc xắc"
+	if _action_kind() == "jail":
+		var player = player_manager.get_active_player()
+		if player.jail_free_cards > 0:
+			jail_panel.card_button.text = "Sử dụng thẻ miễn tù (%d)" % player.jail_free_cards + suffix
+	if ms != 0 or (NetworkManager.match_started and not NetworkManager.is_host): return
+	var kind := _action_kind()
+	auto_action_deadline = 0
+	auto_action_key = ""
+	if NetworkManager.match_started:
+		var seat := NetworkManager.test_active_seat
+		var sender := NetworkManager.seat_peer_id(seat)
+		var revision := NetworkManager.action_revision
+		if sender < 0: return
+		match kind:
+			"roll": NetworkManager._handle_move_action(sender, 0, revision)
+			"jail":
+				if player_manager.get_player(seat).jail_free_cards > 0:
+					NetworkManager._handle_special(sender, 1, revision)
+				else: NetworkManager._handle_move_action(sender, 0, revision)
+			"card": NetworkManager._handle_special(sender, 2, revision)
+			"purchase": NetworkManager._handle_purchase(sender, -1, revision)
+			"upgrade": NetworkManager._handle_upgrade(sender, false, revision)
+	else:
+		match kind:
+			"roll": roll_dice()
+			"jail":
+				if player_manager.get_active_player().jail_free_cards > 0: _on_jail_card_pressed()
+				else: roll_dice()
+			"card": card_panel._on_confirm_pressed()
+			"purchase": property_panel._finish(-1)
+			"upgrade": upgrade_panel.finish_decision(false)
+
 func _process(_delta: float) -> void:
+	_update_auto_action()
 	_update_auto_end()
 	if NetworkManager.match_started and NetworkManager.is_host and NetworkManager.turn_test_ready:
 		snapshot_wait += _delta
@@ -1651,10 +1741,16 @@ func _send_match_snapshot() -> void:
 	_refresh_auto_end()
 	var data: Dictionary = MatchSnapshot.capture(self)
 	data["auto_end_ms"] = auto_end_remaining_ms()
+	_refresh_auto_action()
+	data["auto_action_ms"] = auto_action_remaining_ms()
 	NetworkManager.publish_snapshot(data)
 
 func _on_match_snapshot(data: Dictionary) -> void:
 	MatchSnapshot.apply(self, data)
+	_sync_action_panels()
+	_refresh_auto_action()
+	var action_ms: int = int(data.get("auto_action_ms", -1))
+	auto_action_deadline = Time.get_ticks_msec() + clampi(action_ms, 0, AUTO_ACTION_MS) if action_ms >= 0 and not auto_action_key.is_empty() else 0
 	_refresh_auto_end()
 	var remaining: int = int(data.get("auto_end_ms", -1))
 	auto_end_deadline = Time.get_ticks_msec() + clampi(remaining, 0, AUTO_END_MS) if remaining >= 0 and not auto_end_key.is_empty() else 0
@@ -1664,6 +1760,14 @@ func _on_match_snapshot(data: Dictionary) -> void:
 	if NetworkManager.move_phase == 6:
 		_show_online_results()
 
+
+func _sync_action_panels() -> void:
+	if not NetworkManager.local_can_move_action(3):
+		property_panel.hide()
+		property_panel.decision_pending = false
+	if not NetworkManager.local_can_move_action(4):
+		upgrade_panel.hide()
+		upgrade_panel.decision_pending = false
 
 func _open_online_purchase() -> void:
 	if not NetworkManager.local_can_move_action(3):
@@ -1691,6 +1795,7 @@ func _host_purchase(seat: int, level: int) -> void:
 		_host_finish_online("station_monopoly")
 		return
 	NetworkManager.finish_purchase()
+	_sync_action_panels()
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
 	update_tile_info()
 	update_turn_interface()
@@ -1730,6 +1835,7 @@ func _host_upgrade(seat: int, wants_upgrade: bool) -> void:
 	else:
 		turn_manager.set_message("Đã bỏ qua nâng cấp")
 	NetworkManager.finish_upgrade()
+	_sync_action_panels()
 	turn_manager.set_state(TurnManager.TurnState.WAITING_ROLL if NetworkManager.move_phase == 0 else TurnManager.TurnState.WAITING_END_TURN)
 	update_tile_info()
 	update_turn_interface()

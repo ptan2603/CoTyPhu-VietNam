@@ -107,6 +107,8 @@ func _process(_delta: float) -> void:
 	var blocked: bool = game.pause_menu.visible or game.game_over_panel.visible or game.property_panel.visible or game.upgrade_panel.visible or game.building_panel.visible or game.card_panel.visible or game.jail_panel.visible or game.property_target_panel.visible
 	var finished: bool = turns.current_state == TurnManager.TurnState.GAME_OVER
 	roll.visible = not blocked and not finished and not showing_dice and not game.roll_button.disabled and turns.can_roll()
+	var action_ms: int = game.auto_action_remaining_ms()
+	roll.text = "TUNG XÚC XẮC (%ds)" % ceili(action_ms / 1000.0) if action_ms >= 0 else "TUNG XÚC XẮC"
 	end.visible = not blocked and not finished and not showing_dice and turns.can_end_turn()
 	var remaining_ms: int = game.auto_end_remaining_ms()
 	end.text = "KẾT THÚC LƯỢT (%ds)" % ceili(remaining_ms / 1000.0) if remaining_ms >= 0 else "KẾT THÚC LƯỢT"

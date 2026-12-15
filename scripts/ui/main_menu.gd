@@ -126,7 +126,7 @@ func open_guide() -> void:
 func open_credits() -> void:
 	open_info("CREDITS", ReleaseInfo.CREDITS)
 
-func open_info(heading: String, content: String) -> void:
+func open_info(heading: String, _content: String) -> void:
 	if is_instance_valid(info_panel):
 		return
 	info_panel = PanelContainer.new()
@@ -134,23 +134,94 @@ func open_info(heading: String, content: String) -> void:
 	info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	info_panel.add_theme_stylebox_override("panel", Branding.panel_style())
 	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
 	info_panel.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v1.0.0"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color("#E5C77F"))
+	header.add_child(title)
+	var exit := Button.new()
+	exit.text = "X  THOÁT"
+	exit.pressed.connect(close_info)
+	header.add_child(exit)
+	var layout := HBoxContainer.new()
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 16)
+	column.add_child(layout)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	if heading == "CREDITS":
+		layout.add_child(scroll)
+		scroll.add_child(body)
+		Branding.add_logo(body, 110)
+		_info_card(body, "NSCT", "GAME DESIGN & DEVELOPMENT", "Thiết kế và phát triển Cờ Tỷ Phú Việt Nam")
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		body.add_child(grid)
+		for item in ReleaseInfo.CREDIT_CARDS:
+			_info_card(grid, item[0], item[1], item[2])
+		_info_card(body, "CẢM ƠN BẠN ĐÃ CHƠI!", "", "Nguồn âm thanh chi tiết cần được xác minh trước khi phân phối công khai. Xem thông báo giấy phép đi kèm game.")
+	else:
+		var nav_scroll := ScrollContainer.new()
+		nav_scroll.custom_minimum_size.x = 220
+		nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		layout.add_child(nav_scroll)
+		var nav := VBoxContainer.new()
+		nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav_scroll.add_child(nav)
+		layout.add_child(scroll)
+		scroll.add_child(body)
+		var group := ButtonGroup.new()
+		for i in range(ReleaseInfo.SECTIONS.size()):
+			var button := Button.new()
+			button.text = "%02d  %s" % [i + 1, ReleaseInfo.SECTIONS[i][0]]
+			button.custom_minimum_size.y = 38
+			button.toggle_mode = true
+			button.button_group = group
+			nav.add_child(button)
+			button.pressed.connect(_show_guide_section.bind(i, body, scroll))
+			if i == 0: button.button_pressed = true
+		_show_guide_section(0, body, scroll)
+	add_button(column, "←  QUAY VỀ MENU CHÍNH", close_info)
+	exit.grab_focus()
+
+func _info_card(parent: Container, heading: String, subtitle: String, detail: String) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := Branding.panel_style()
+	style.bg_color = Color("#203C30")
+	panel.add_theme_stylebox_override("panel", style)
+	parent.add_child(panel)
+	var box := VBoxContainer.new()
+	panel.add_child(box)
 	var title := Label.new()
 	title.text = heading
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 26)
-	column.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	var body := Label.new()
-	body.text = content
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body)
-	add_button(column, "QUAY LẠI", close_info)
-	column.get_child(column.get_child_count() - 1).grab_focus()
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color("#E5C77F"))
+	box.add_child(title)
+	if not subtitle.is_empty(): add_label(box, subtitle)
+	add_label(box, detail)
+
+func _show_guide_section(index: int, body: VBoxContainer, scroll: ScrollContainer) -> void:
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	var section: Array = ReleaseInfo.SECTIONS[index]
+	_info_card(body, section[0], section[1], section[2])
+	for item in section[3]:
+		_info_card(body, item[0], "", item[1])
+	scroll.set_deferred("scroll_vertical", 0)
 
 func close_info() -> void:
 	if is_instance_valid(info_panel):

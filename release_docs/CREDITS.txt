@@ -7,3 +7,6 @@ Hỗ trợ phát triển và hình ảnh: ChatGPT / OpenAI (theo ghi chú tài n
 Kết nối Internet tùy chọn: Cloudflare Tunnel.
 
 Ghi chú: thông tin tác giả từng âm thanh và giấy phép cụ thể cần được chủ dự án xác minh trước khi phân phối công khai. Godot Engine và các thành phần bên thứ ba có thông báo giấy phép riêng. Credits không thay thế các thông báo giấy phép bắt buộc.
+
+DAY 30.1 — NSCT
+Tác giả: NSCT.
