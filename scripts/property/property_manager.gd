@@ -127,7 +127,7 @@ func get_rent_at_level(tile_id: int, level: int) -> int:
 	var base: int = _get_rent_at_level_base(tile_id, level)
 	var effects = get_node_or_null("../PropertyEffectManager")
 	if effects != null:
-		return floori(base * effects.rent_multiplier(tile_id))
+		return floori(base * effects.rent_multiplier(tile_id) + 0.000001)
 	return base
 
 

@@ -214,14 +214,14 @@ func _apply_city_lighting() -> void:
 	if sun != null:
 		sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
 		sun.light_color = Color("#FFF2DF")
-		sun.light_energy = 0.85
+		sun.light_energy = 0.72
 		sun.shadow_enabled = not OS.has_feature("web")
 		sun.directional_shadow_max_distance = 45.0
 	var world := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world != null and world.environment != null:
 		world.environment = world.environment.duplicate() as Environment
 		world.environment.ambient_light_color = Color("#DCE7F5")
-		world.environment.ambient_light_energy = 0.48
+		world.environment.ambient_light_energy = 0.40
 
 
 func _add_readable_hud_background() -> void:
@@ -426,6 +426,8 @@ func _update_auto_action() -> void:
 			"upgrade": upgrade_panel.finish_decision(false)
 
 func _process(_delta: float) -> void:
+	if visual_preview:
+		return
 	_update_auto_action()
 	_update_auto_end()
 	if NetworkManager.match_started and NetworkManager.is_host and NetworkManager.turn_test_ready:
@@ -2202,7 +2204,50 @@ func _return_to_menu() -> void:
 		push_error("Return to menu failed: " + str(error))
 
 
+var visual_preview: bool = false
+var visual_preview_seeded: bool = false
+
+func _debug_visual_preview(key: int) -> void:
+	if not OS.is_debug_build() or NetworkManager.match_started or NetworkManager.is_connected:
+		return
+	if visual_preview:
+		building_panel.hide()
+		property_target_panel.hide()
+		property_target_panel.pending = false
+		visual_preview = false
+		return
+	if is_moving or not turn_manager.can_roll() or building_panel.visible or property_target_panel.visible or card_panel.visible or property_panel.visible or upgrade_panel.visible or jail_panel.visible:
+		return
+	var player: PlayerData = player_manager.get_active_player()
+	if not visual_preview_seeded:
+		for tile_id in [1, 3, 6, 8]:
+			if property_manager.get_owner_id(tile_id) == -1:
+				property_manager.property_owners[tile_id] = player.player_id
+				player.add_property(tile_id)
+				building_manager.building_levels[tile_id] = 1
+				building_manager.update_building_model(tile_id)
+				property_manager.update_ownership_marker(tile_id)
+				property_manager.ownership_changed.emit(tile_id)
+		visual_preview_seeded = true
+	var ids: Array[int] = property_manager.get_liquidatable_tiles(player.player_id)
+	if ids.is_empty(): return
+	visual_preview = true
+	if key == KEY_F6:
+		building_panel.show_debt(player, player.money + 500, "TEST UI", "Ngân hàng")
+	else:
+		property_target_panel.open_targets("TEST UI - Chọn tài sản", ids, property_manager, player_manager, true)
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_F6, KEY_F7]:
+		if OS.is_debug_build() and not NetworkManager.match_started and not NetworkManager.is_connected:
+			_debug_visual_preview(event.physical_keycode)
+			get_viewport().set_input_as_handled()
+			return
+	if visual_preview:
+		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+			_debug_visual_preview(KEY_F6)
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if is_instance_valid(pause_menu):
 			_toggle_pause_menu()

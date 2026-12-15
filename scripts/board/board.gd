@@ -264,9 +264,9 @@ func create_property_labels(tile: MeshInstance3D, data: Dictionary, tile_id: int
 	var label := Label3D.new()
 	label.name = "TileLabel"
 	label.text = str(data.get("name", "Unknown")).to_upper()
-	label.font_size = 66
+	label.font_size = 72
 	label.pixel_size = 0.0032
-	label.width = 290
+	label.width = 310
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.rotation_degrees = Vector3(-90, flip, 0)
@@ -278,7 +278,7 @@ func create_property_labels(tile: MeshInstance3D, data: Dictionary, tile_id: int
 	var price := Label3D.new()
 	price.name = "TilePrice"
 	price.text = "$%d" % int(data.get("price", 0))
-	price.font_size = 88
+	price.font_size = 94
 	price.pixel_size = 0.0032
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	price.rotation_degrees = Vector3(-90, flip, 0)
@@ -326,7 +326,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 	var label := Label3D.new()
 	label.name = "TileLabel"
 	label.text = title
-	label.font_size = 72 if is_corner else 60
+	label.font_size = 78 if is_corner else 65
 	label.pixel_size = 0.003
 	label.width = 580 if is_corner else 310
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -342,7 +342,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 		var price := Label3D.new()
 		price.name = "TilePrice"
 		price.text = "$%d" % amount
-		price.font_size = 84
+		price.font_size = 90
 		price.pixel_size = 0.0032
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		price.rotation_degrees = Vector3(-90, flip, 0)

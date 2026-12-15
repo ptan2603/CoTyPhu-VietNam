@@ -1,4 +1,4 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.1
+﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.2
 
 1. BẮT ĐẦU
 Chọn Offline hoặc Multiplayer Online, từ 2 đến 6 người. Mỗi người bắt đầu với $1.500. Chọn sinh tồn hoặc giới hạn thời gian.
@@ -25,3 +25,5 @@ DAY 30.1 — NSCT
 Hết 10 giây tự tung xúc xắc, xác nhận thẻ, bỏ qua mua hoặc nâng cấp. Trong tù ưu tiên thẻ miễn tù, nếu không có thì tung một lần mỗi lượt, tối đa 3 lượt. Chọn mục tiêu thẻ vẫn thủ công.
 
 Hotfix v1.0.1: Le hoi x3, to chuc lai cung o x4 toi da; khong chon ben xe. Doi o thi ve x3. Quan co pha san an khoi ban.
+
+Hotfix v1.0.3: Le hoi x3, x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6. Dat x6 van chon lai duoc; doi o ve x3.

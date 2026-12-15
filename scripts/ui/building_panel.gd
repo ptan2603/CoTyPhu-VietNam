@@ -30,6 +30,7 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel = PanelContainer.new()
+	panel.custom_minimum_size.x = 640
 	add_child(panel)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#152B30")
@@ -46,14 +47,16 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "CHỌN TÀI SẢN ĐỂ BÁN"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color("#FFD58A"))
 	content.add_child(title)
 	info = Label.new()
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 25)
 	content.add_child(info)
 	summary = Label.new()
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary.add_theme_font_size_override("font_size", 25)
 	content.add_child(summary)
 	var row := HBoxContainer.new()
 	content.add_child(row)
@@ -68,8 +71,12 @@ func _ready() -> void:
 	var toggle_list := Button.new()
 	toggle_list.text = "DANH SÁCH"
 	row.add_child(toggle_list)
+	for button in [bankrupt_button, auto_button, toggle_list]:
+		button.add_theme_font_size_override("font_size", 23)
+		button.custom_minimum_size.y = 52
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = 120
+	scroll.custom_minimum_size.y = 220
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content.add_child(scroll)
 	items = VBoxContainer.new()
@@ -78,7 +85,8 @@ func _ready() -> void:
 	scroll.hide()
 	toggle_list.pressed.connect(func(): scroll.visible = not scroll.visible)
 	sell = Button.new()
-	sell.custom_minimum_size.y = 40
+	sell.custom_minimum_size.y = 60
+	sell.add_theme_font_size_override("font_size", 26)
 	sell.pressed.connect(_confirm)
 	content.add_child(sell)
 	dialog = ConfirmationDialog.new()
@@ -111,11 +119,15 @@ func show_debt(player: PlayerData, amount: int, reason: String, recipient: Strin
 		var tile: Dictionary = BoardDataManager.get_tile(tile_id)
 		var check := CheckBox.new()
 		check.text = "%s | $%d" % [str(tile.get("name", "")), property_manager.get_liquidation_value(tile_id)]
+		check.custom_minimum_size.y = 48
+		check.add_theme_font_size_override("font_size", 24)
 		check.toggled.connect(_toggle.bind(tile_id))
 		items.add_child(check)
 		choices[tile_id] = check
 		var marker := Button.new()
 		marker.toggle_mode = true
+		marker.add_theme_font_size_override("font_size", 24)
+		marker.custom_minimum_size = Vector2(80, 42)
 		marker.text = "$%d" % property_manager.get_liquidation_value(tile_id)
 		marker.tooltip_text = str(tile.get("name", ""))
 		marker.toggled.connect(_toggle.bind(tile_id))

@@ -228,7 +228,7 @@ func refresh_token_positions() -> void:
 			var target: Vector3 = \
 				board.to_global(tile_center + offset)
 
-			tokens[player_index].scale = Vector3.ONE * (1.15 if group.size() <= 2 else 1.0)
+			tokens[player_index].scale = Vector3.ONE * (1.30 if group.size() <= 2 else 1.10)
 			tokens[player_index].global_position = target
 
 
@@ -244,7 +244,7 @@ func _refresh_jail_tokens(group: Array[int]) -> void:
 		var zone: Array[int] = inmates if jailed else visitors
 		for slot in range(zone.size()):
 			var token: PlayerToken = tokens[zone[slot]]
-			token.scale = Vector3.ONE * 0.65
+			token.scale = Vector3.ONE * 0.70
 			var offset: Vector3 = board.get_jail_token_offset(slot, zone.size(), jailed)
 			token.global_position = board.to_global(board.tile_positions[10] + offset)
 

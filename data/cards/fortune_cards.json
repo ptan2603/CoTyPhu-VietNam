@@ -129,7 +129,7 @@
 	{
 	  "id": 18,
 	  "title": "Lễ hội",
-	  "description": "Tổ chức lễ hội trên tài sản của bạn (trừ bến xe), tiền thuê x3. Tổ chức lại cùng ô lên x4 tối đa; đổi ô thì lễ hội cũ kết thúc.",
+	  "description": "Tổ chức lễ hội trên tài sản của bạn (trừ bến xe), tiền thuê x3. Tổ chức lại cùng ô tăng theo mức x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6; đạt x6 vẫn được chọn; đổi ô thì lễ hội cũ kết thúc.",
 	  "action": "festival"
 	},
 	{

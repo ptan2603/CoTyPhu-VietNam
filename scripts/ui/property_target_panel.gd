@@ -22,16 +22,20 @@ func _ready() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer_scroll.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 360
+	panel.custom_minimum_size.x = 740
 	center.add_child(panel)
 	var content := VBoxContainer.new()
 	panel.add_child(content)
+	content.add_theme_constant_override("separation", 12)
 	heading = Label.new()
+	heading.add_theme_font_size_override("font_size", 30)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(heading)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = 280
+	scroll.custom_minimum_size.y = 480
 	content.add_child(scroll)
 	items = VBoxContainer.new()
+	items.add_theme_constant_override("separation", 8)
 	items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(items)
 	hide()
@@ -46,13 +50,15 @@ func open_targets(title: String, ids: Array[int], properties: PropertyManager, p
 		var owner: PlayerData = players.get_player(properties.get_owner_id(tile_id))
 		var button := Button.new()
 		button.text = "%s | %s | %s" % [str(tile.get("name", "")), owner.player_name, properties.building_manager.get_level_text(tile_id)]
-		button.custom_minimum_size.y = 44
+		button.custom_minimum_size.y = 66
+		button.add_theme_font_size_override("font_size", 25)
 		button.pressed.connect(_choose.bind(tile_id))
 		items.add_child(button)
 	if allow_cancel:
 		var cancel := Button.new()
 		cancel.text = "Không tổ chức lễ hội"
-		cancel.custom_minimum_size.y = 44
+		cancel.custom_minimum_size.y = 66
+		cancel.add_theme_font_size_override("font_size", 25)
 		cancel.pressed.connect(_choose.bind(-1))
 		items.add_child(cancel)
 	pending = true
@@ -75,7 +81,8 @@ func open_recipients(ids: Array[int], players: Node) -> void:
 		var player: PlayerData = players.get_player(id)
 		var button := Button.new()
 		button.text = player.player_name
-		button.custom_minimum_size.y = 44
+		button.custom_minimum_size.y = 66
+		button.add_theme_font_size_override("font_size", 25)
 		button.pressed.connect(_choose.bind(id))
 		items.add_child(button)
 	pending = true

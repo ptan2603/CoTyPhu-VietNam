@@ -117,9 +117,9 @@ func _process(_delta: float) -> void:
 	clock_frame.visible = not finished and turns.game_mode == TurnManager.GameMode.TIMED
 	var camera := get_viewport().get_camera_3d()
 	if camera != null and clock_frame.visible:
-		var world: Vector3 = game.board.to_global(Vector3(3.05, 0.04, -3.05))
+		var world: Vector3 = game.board.to_global(Vector3(2.65, 0.04, -2.65))
 		var point: Vector2 = camera.unproject_position(world)
-		var factor: float = get_viewport_rect().size.y / 1080.0 * 0.95
+		var factor: float = get_viewport_rect().size.y / 1080.0 * 0.78
 		clock_frame.size = Vector2(240, 100) * factor
 		clock_frame.position = point - Vector2(clock_frame.size.x * 0.5, clock_frame.size.y * 0.958)
 		clock.position = Vector2(12, 5) * factor

@@ -1,3 +1,8 @@
+v1.0.3 - Visual quality, festival x3 to x6, larger target and sale UI
+
+v1.0.2 - Board and UI scaling
+- Wider settings panel, larger board labels and tokens, smaller clock, adaptive camera framing.
+
 v1.0.1 - Visual and gameplay hotfix
 - Larger board and HUD; festival x4; bankrupt tokens hidden.
 

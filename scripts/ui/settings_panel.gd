@@ -21,11 +21,12 @@ func _ready() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Branding.panel_style())
 	center.add_child(panel)
 	var root := VBoxContainer.new()
-	root.custom_minimum_size.x = 340
+	root.custom_minimum_size.x = 700
 	root.add_theme_constant_override("separation", 5)
 	panel.add_child(root)
 	Branding.add_logo(root, 80)

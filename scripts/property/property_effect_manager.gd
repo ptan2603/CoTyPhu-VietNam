@@ -7,7 +7,8 @@ extends Node
 var outages: Dictionary = {}
 var shields: Dictionary = {}
 var festival_tile: int = -1
-var festival_multiplier: int = 3
+const FESTIVAL_LEVELS: Array[float] = [3.0, 3.5, 4.0, 4.3, 4.5, 5.3, 5.5, 6.0]
+var festival_multiplier: float = 3.0
 var storms: Dictionary = {}
 var rent_coupons: Dictionary = {}
 var inflation: Dictionary = {}
@@ -45,7 +46,7 @@ func targets(player_id: int, action: String) -> Array[int]:
 			result.append(tile_id)
 		elif action == "gift_property" and owner == player_id and buildings.get_level(tile_id) < 5 and not recipients(player_id).is_empty():
 			result.append(tile_id)
-		elif action == "festival" and owner == player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) != "station" and (tile_id != festival_tile or festival_multiplier < 4):
+		elif action == "festival" and owner == player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) != "station":
 			result.append(tile_id)
 		elif action == "emergency_repair" and owner == player_id and remaining(tile_id) > 0:
 			result.append(tile_id)
@@ -85,14 +86,15 @@ func apply_card(player_id: int, action: String, tile_id: int, recipient_id: int 
 		return "Đã tặng %s cho %s" % [title, recipient.player_name]
 	if action == "festival":
 		var old_tile: int = festival_tile
-		festival_multiplier = 4 if old_tile == tile_id else 3
+		var level: int = FESTIVAL_LEVELS.find(festival_multiplier)
+		festival_multiplier = FESTIVAL_LEVELS[mini(level + 1, FESTIVAL_LEVELS.size() - 1)] if old_tile == tile_id else 3.0
 		festival_tile = tile_id
 		var organizer: PlayerData = players.get_player(player_id)
 		organizer.record_stat("festivals")
 		if old_tile >= 0 and old_tile != tile_id:
 			_refresh(old_tile)
 		_refresh(tile_id)
-		return "%s tổ chức lễ hội - Tiền thuê x%d" % [title, festival_multiplier]
+		return "%s tổ chức lễ hội - Tiền thuê x%s" % [title, str(festival_multiplier)]
 	if action == "emergency_repair":
 		outages.erase(tile_id)
 		_refresh(tile_id)
@@ -126,7 +128,7 @@ func apply_card(player_id: int, action: String, tile_id: int, recipient_id: int 
 		return "%s bị mưa bão trong 2 vòng" % title
 	if action == "cancel_festival":
 		festival_tile = -1
-		festival_multiplier = 3
+		festival_multiplier = 3.0
 		_refresh(tile_id)
 		return "Lễ hội tại %s đã kết thúc" % title
 	# Round boundary countdown; expires at start of round N+3.
@@ -178,7 +180,7 @@ func _ownership_changed(tile_id: int) -> void:
 		storms.erase(tile_id)
 		if festival_tile == tile_id:
 			festival_tile = -1
-			festival_multiplier = 3
+			festival_multiplier = 3.0
 		_refresh(tile_id)
 
 # Cosmetic state only. Prices are derived from the existing rent calculation.
