@@ -31,7 +31,7 @@ func _ready() -> void:
 	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else NetworkManager.main_scene_path
 	create_interface()
 	NetworkManager.latency_changed.connect(_refresh_latency)
-	if NetworkManager.is_connected:
+	if not NetworkManager.local_player_name.is_empty():
 		name_input.text = NetworkManager.local_player_name
 		address_input.text = NetworkManager.server_address
 	NetworkManager.match_config_changed.connect(refresh_config)

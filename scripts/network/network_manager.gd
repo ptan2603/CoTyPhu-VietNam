@@ -65,6 +65,11 @@ var latency_pending: Dictionary = {}
 var latency_last_seen: Dictionary = {}
 var latency_next_probe: int = 0
 
+const CONNECTION_TIMEOUT_MS: int = 20000
+var connection_started_ms: int = 0
+var last_host_probe_ms: int = 0
+var peer_watch: Dictionary = {}
+
 var status_message: String = "Chưa kết nối"
 
 
@@ -160,6 +165,7 @@ func join_game(
 	multiplayer.multiplayer_peer = peer
 
 	is_connecting = true
+	connection_started_ms = Time.get_ticks_msec()
 
 	set_status("Đang kết nối đến máy chủ...")
 
@@ -185,6 +191,9 @@ func disconnect_game() -> void:
 	latency_pending.clear()
 	latency_last_seen.clear()
 	latency_next_probe = 0
+	peer_watch.clear()
+	connection_started_ms = 0
+	last_host_probe_ms = 0
 	latency_changed.emit()
 	match_started = false
 	loaded_peers.clear()
@@ -237,8 +246,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if not is_host:
 		return
 
-	if match_started:
-		_abort_match.call_deferred()
+	peer_watch.erase(peer_id)
+	if match_started and match_seats.has(peer_id):
+		_abort_match.call_deferred("Người chơi đã mất kết nối. Trận đấu đã kết thúc.")
 		return
 	players.erase(peer_id)
 
@@ -248,6 +258,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 func _on_connected_to_server() -> void:
 	is_connected = true
 	is_connecting = false
+	last_host_probe_ms = Time.get_ticks_msec()
 
 	set_status("Đã kết nối đến máy chủ")
 
@@ -267,7 +278,7 @@ func _on_connection_failed() -> void:
 
 func _on_server_disconnected() -> void:
 	if match_started:
-		_abort_match.call_deferred()
+		_abort_match.call_deferred("Máy chủ đã ngắt kết nối. Trận đấu đã kết thúc.")
 		return
 	disconnect_game()
 
@@ -456,11 +467,12 @@ func _enter_match() -> void:
 		push_error("Cannot load Main: " + str(error))
 		_abort_match()
 
-func _abort_match() -> void:
+func _abort_match(reason: String = "Trận đấu đã kết thúc do rời phòng.") -> void:
 	if returning or not match_started:
 		return
 	returning = true
 	disconnect_game()
+	set_status(reason)
 	var error: Error = get_tree().change_scene_to_file(lobby_scene_path)
 	if error != OK:
 		push_error("Cannot return to Lobby: " + str(error))
@@ -808,6 +820,34 @@ func _enter_connected_lobby() -> void:
 
 # Day 26.2: host measures application RTT without changing gameplay state.
 func _process(_delta: float) -> void:
+	var tick := Time.get_ticks_msec()
+	if returning:
+		return
+	if is_connecting and tick - connection_started_ms >= CONNECTION_TIMEOUT_MS:
+		disconnect_game()
+		set_status("Kết nối quá thời gian chờ. Hãy thử lại.")
+		return
+	if is_connected and not is_host and tick - last_host_probe_ms >= CONNECTION_TIMEOUT_MS:
+		if match_started:
+			_abort_match.call_deferred("Không nhận phản hồi từ Host. Trận đấu đã kết thúc.")
+		else:
+			disconnect_game()
+			set_status("Không nhận phản hồi từ Host. Hãy kết nối lại.")
+		return
+	if is_host and is_connected and peer != null:
+		for id in players.keys():
+			if int(id) == 1:
+				continue
+			if not peer_watch.has(id):
+				peer_watch[id] = tick
+			if tick - int(peer_watch[id]) >= CONNECTION_TIMEOUT_MS:
+				if match_started:
+					_abort_match.call_deferred("Người chơi không phản hồi. Trận đấu đã kết thúc.")
+					return
+				players.erase(id)
+				peer_watch.erase(id)
+				peer.disconnect_peer(int(id))
+				sync_players()
 	if not is_host or not is_connected or peer == null:
 		return
 	var now := Time.get_ticks_msec()
@@ -831,6 +871,7 @@ func _process(_delta: float) -> void:
 @rpc("authority", "call_remote", "reliable")
 func latency_probe(nonce: int) -> void:
 	if is_connected and not is_host:
+		last_host_probe_ms = Time.get_ticks_msec()
 		latency_reply.rpc_id(1, nonce)
 
 
@@ -842,6 +883,7 @@ func latency_reply(nonce: int) -> void:
 	if not players.has(sender) or not latency_pending.has(sender) or int(latency_pending[sender]) != nonce:
 		return
 	latency_pending.erase(sender)
+	peer_watch[sender] = Time.get_ticks_msec()
 	var now := Time.get_ticks_msec()
 	var rtt := now - nonce
 	if rtt < 0 or rtt >= LATENCY_TIMEOUT_MS:
