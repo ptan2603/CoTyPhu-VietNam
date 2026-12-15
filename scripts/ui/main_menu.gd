@@ -74,7 +74,7 @@ func _ready() -> void:
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	add_label(root, "v1.0.0")
+	add_label(root, "v1.0.1")
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()
@@ -139,7 +139,7 @@ func open_info(heading: String, _content: String) -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v1.0.0"
+	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v1.0.1"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color("#E5C77F"))

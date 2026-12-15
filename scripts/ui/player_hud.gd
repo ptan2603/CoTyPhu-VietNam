@@ -23,9 +23,9 @@ func setup(source: Node) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = preload("res://scripts/ui/branding.gd").build_theme()
-	roll = make_button("TUNG XÚC XẮC", Vector2(0.5, 0.72), Vector2(300, 66))
+	roll = make_button("TUNG XÚC XẮC", Vector2(0.5, 0.72), Vector2(370, 78))
 	roll.pressed.connect(game.roll_dice)
-	end = make_button("KẾT THÚC LƯỢT", Vector2(0.5, 0.72), Vector2(300, 66))
+	end = make_button("KẾT THÚC LƯỢT", Vector2(0.5, 0.72), Vector2(370, 78))
 	end.pressed.connect(game.turn_manager.end_turn)
 	var menu := make_button("⚙", Vector2(0.5, 0.045), Vector2(56, 48))
 	menu.tooltip_text = "Menu (ESC)"
@@ -43,7 +43,7 @@ func setup(source: Node) -> void:
 	clock.add_theme_font_size_override("font_size", 27)
 	clock_frame.add_child(clock)
 	clock_frame.hide()
-	status = make_label(Vector2(0.5, 0.92), Vector2(650, 48), 18)
+	status = make_label(Vector2(0.5, 0.92), Vector2(850, 64), 23)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dice_view = Control.new()
 	add_child(dice_view)
@@ -70,7 +70,7 @@ func make_button(caption: String, anchor: Vector2, extent: Vector2) -> Button:
 	b.text = caption
 	add_child(b)
 	place(b, anchor, extent)
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", 27)
 	for state in ["normal", "hover", "pressed"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("#138ec2") if state == "normal" else Color("#0876a6")
@@ -119,9 +119,9 @@ func _process(_delta: float) -> void:
 	if camera != null and clock_frame.visible:
 		var world: Vector3 = game.board.to_global(Vector3(3.05, 0.04, -3.05))
 		var point: Vector2 = camera.unproject_position(world)
-		var factor: float = get_viewport_rect().size.y / 1080.0 * 0.8
+		var factor: float = get_viewport_rect().size.y / 1080.0 * 0.95
 		clock_frame.size = Vector2(240, 100) * factor
-		clock_frame.position = point - Vector2(clock_frame.size.x * 0.5, clock_frame.size.y * 0.88)
+		clock_frame.position = point - Vector2(clock_frame.size.x * 0.5, clock_frame.size.y * 0.958)
 		clock.position = Vector2(12, 5) * factor
 		clock.size = Vector2(216, 66) * factor
 		var font_size := maxi(14, roundi(34 * factor))
@@ -148,7 +148,7 @@ func animate_dice(a: int, b: int, duration: float) -> void:
 	dice_animation = create_tween()
 	for i in range(8):
 		dice_animation.tween_callback(dice_frame.bind(i))
-		dice_animation.tween_interval(duration * 0.8 / 8.0)
+		dice_animation.tween_interval(duration * 0.95 / 8.0)
 	dice_animation.tween_callback(dice_result.bind(a, b))
 	dice_animation.tween_interval(duration * 0.2 + 0.6)
 	dice_animation.tween_callback(func(): showing_dice = false)

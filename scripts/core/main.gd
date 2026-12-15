@@ -1003,7 +1003,7 @@ func update_tile_info() -> void:
 				tile_price_label.text = "Phí thăm tù: $%d (chưa tính Lạm phát)" % special_tile_manager.get_jail_visit_fee(player.player_id)
 
 		"festival":
-			tile_price_label.text = "Tổ chức lễ hội: $%d - Tiền thuê x3" % FESTIVAL_FEE
+			tile_price_label.text = "Tổ chức lễ hội: $%d - Tiền thuê x3/x4" % FESTIVAL_FEE
 
 		"go_to_jail":
 			tile_price_label.text = "Đi đến nhà tù"

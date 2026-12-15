@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Cờ Tỷ Phú Việt Nam"
-config/version="1.0.0"
+config/version="1.0.1"
 run/main_scene="uid://thshw4je3t0b"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="uid://cph6ndnf0e4jp"
@@ -29,6 +29,7 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/initial_position=Vector2i(1280, 720)
 window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
 
 [physics]
 
@@ -39,3 +40,4 @@ window/stretch/mode="canvas_items"
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/anisotropic_filtering_level=3

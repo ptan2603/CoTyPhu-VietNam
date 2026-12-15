@@ -120,10 +120,10 @@ func create_player_card(
 	panel.anchor_right = anchor.x
 	panel.anchor_top = anchor.y
 	panel.anchor_bottom = anchor.y
-	panel.offset_left = 18.0 if anchor.x == 0 else -288.0
-	panel.offset_right = panel.offset_left + 270.0
-	panel.offset_top = 18.0 if anchor.y == 0 else (-225.0 if anchor.y == 1 else -66.0)
-	panel.offset_bottom = panel.offset_top + 132.0
+	panel.offset_left = 18.0 if anchor.x == 0 else -338.0
+	panel.offset_right = panel.offset_left + 320.0
+	panel.offset_top = 18.0 if anchor.y == 0 else (-245.0 if anchor.y == 1 else -80.0)
+	panel.offset_bottom = panel.offset_top + 160.0
 
 	var content := VBoxContainer.new()
 	panel.add_child(content)
@@ -134,7 +134,7 @@ func create_player_card(
 	avatar.texture = load("res://assets/images/avatars/player_%d.png" % (data.player_id + 1)) as Texture2D
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	avatar.custom_minimum_size = Vector2(50, 50)
+	avatar.custom_minimum_size = Vector2(62, 62)
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(avatar)
 
@@ -162,7 +162,7 @@ func create_player_card(
 		name_label.text += " *"
 
 	name_label.add_theme_font_size_override(
-		"font_size", 19
+		"font_size", 23
 	)
 
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -174,7 +174,7 @@ func create_player_card(
 	money_label.text = "$%d" % data.money
 
 	money_label.add_theme_font_size_override(
-		"font_size", 28
+		"font_size", 34
 	)
 
 	money_label.add_theme_color_override(
@@ -189,7 +189,7 @@ func create_player_card(
 	property_label.text = "Tài sản: %d" % data.get_property_count()
 
 	property_label.add_theme_font_size_override(
-		"font_size", 16
+		"font_size", 19
 	)
 
 	var footer := HBoxContainer.new()
@@ -198,7 +198,7 @@ func create_player_card(
 	footer.add_child(property_label)
 	if NetworkManager.match_started and NetworkManager.is_connected:
 		var ping := Label.new()
-		ping.add_theme_font_size_override("font_size", 16)
+		ping.add_theme_font_size_override("font_size", 19)
 		footer.add_child(ping)
 		var id := NetworkManager.seat_peer_id(data.player_id)
 		latency_labels[id] = ping

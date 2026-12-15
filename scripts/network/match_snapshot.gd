@@ -31,6 +31,7 @@ static func capture(main: Node) -> Dictionary:
 		"owners": main.property_manager.property_owners.duplicate(true),
 		"buildings": main.building_manager.building_levels.duplicate(true),
 		"festival_tile": effects.festival_tile,
+		"festival_multiplier": effects.festival_multiplier,
 		"outages": effects.outages.duplicate(true),
 		"storms": effects.storms.duplicate(true),
 		"shields": effects.shields.duplicate(true),
@@ -49,7 +50,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 	var old_owners: Dictionary = properties.property_owners.duplicate()
 	var old_levels: Dictionary = buildings.building_levels.duplicate()
 	var old_round: int = turns.round_number
-	var effects_changed: bool = effects.festival_tile != int(data["festival_tile"]) or effects.outages != data["outages"] or effects.storms != data["storms"] or effects.shields != data["shields"]
+	var effects_changed: bool = effects.festival_tile != int(data["festival_tile"]) or effects.festival_multiplier != int(data.get("festival_multiplier", 3)) or effects.outages != data["outages"] or effects.storms != data["storms"] or effects.shields != data["shields"]
 	for row in data["players"]:
 		var player: PlayerData = players.get_player(int(row["player_id"]))
 		if player == null:
@@ -67,6 +68,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 	properties.property_owners = data["owners"].duplicate(true)
 	buildings.building_levels = data["buildings"].duplicate(true)
 	effects.festival_tile = int(data["festival_tile"])
+	effects.festival_multiplier = clampi(int(data.get("festival_multiplier", 3)), 3, 4)
 	effects.outages = data["outages"].duplicate(true)
 	effects.storms = data["storms"].duplicate(true)
 	effects.shields = data["shields"].duplicate(true)

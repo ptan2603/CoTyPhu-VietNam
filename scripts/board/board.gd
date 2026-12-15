@@ -241,7 +241,7 @@ func create_property_surface(tile: MeshInstance3D, data: Dictionary, tile_size: 
 	surface.position.y = TILE_HEIGHT / 2.0 + 0.002
 	var material := make_material(Color.WHITE)
 	material.albedo_texture = PROPERTY_TEXTURES.get(str(data.get("group", ""))) as Texture2D
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	surface.material_override = material
 	tile.add_child(surface)
 
@@ -264,7 +264,7 @@ func create_property_labels(tile: MeshInstance3D, data: Dictionary, tile_id: int
 	var label := Label3D.new()
 	label.name = "TileLabel"
 	label.text = str(data.get("name", "Unknown")).to_upper()
-	label.font_size = 58
+	label.font_size = 66
 	label.pixel_size = 0.0032
 	label.width = 290
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -278,7 +278,7 @@ func create_property_labels(tile: MeshInstance3D, data: Dictionary, tile_id: int
 	var price := Label3D.new()
 	price.name = "TilePrice"
 	price.text = "$%d" % int(data.get("price", 0))
-	price.font_size = 80
+	price.font_size = 88
 	price.pixel_size = 0.0032
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	price.rotation_degrees = Vector3(-90, flip, 0)
@@ -306,7 +306,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 		var icon := MeshInstance3D.new()
 		icon.name = "TileIcon"
 		var plane := PlaneMesh.new()
-		var icon_size: float = 1.05 if is_corner else 0.76
+		var icon_size: float = 1.15 if is_corner else 0.84
 		plane.size = Vector2(icon_size, icon_size)
 		icon.mesh = plane
 		icon.rotation_degrees.y = flip
@@ -314,7 +314,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 		var material := make_material(Color.WHITE)
 		material.albedo_texture = texture
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		icon.material_override = material
 		tile.add_child(icon)
 
@@ -326,7 +326,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 	var label := Label3D.new()
 	label.name = "TileLabel"
 	label.text = title
-	label.font_size = 64 if is_corner else 52
+	label.font_size = 72 if is_corner else 60
 	label.pixel_size = 0.003
 	label.width = 580 if is_corner else 310
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -342,7 +342,7 @@ func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dicti
 		var price := Label3D.new()
 		price.name = "TilePrice"
 		price.text = "$%d" % amount
-		price.font_size = 76
+		price.font_size = 84
 		price.pixel_size = 0.0032
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		price.rotation_degrees = Vector3(-90, flip, 0)
@@ -362,7 +362,7 @@ func create_center_area() -> void:
 	center.position = Vector3(0, 0.04, 0)
 	var material := make_material(Color.WHITE)
 	material.albedo_texture = preload("res://assets/images/board/center/board_center.png")
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	center.material_override = material
 	add_child(center)
 
@@ -387,7 +387,7 @@ func create_center_image(parent: Node3D, node_name: String, texture: Texture2D, 
 	image.mesh = plane
 	var material := make_material(Color.WHITE)
 	material.albedo_texture = texture
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if transparent:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	image.material_override = material

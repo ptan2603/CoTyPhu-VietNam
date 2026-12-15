@@ -14,7 +14,7 @@ static func style(bg: Color, border: Color) -> StyleBoxFlat:
 
 static func build() -> Theme:
 	var t := Theme.new()
-	t.default_font_size = 16
+	t.default_font_size = 20
 	for kind in ["Button", "OptionButton"]:
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			var bg := Color("#294D43")

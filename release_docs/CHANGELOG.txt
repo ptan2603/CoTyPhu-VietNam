@@ -1,3 +1,6 @@
+v1.0.1 - Visual and gameplay hotfix
+- Larger board and HUD; festival x4; bankrupt tokens hidden.
+
 ﻿v1.0.0
 - Phiên bản Windows chính thức đầu tiên.
 - Giữ nguyên gameplay và tính năng của RC1.

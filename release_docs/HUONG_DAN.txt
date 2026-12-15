@@ -1,4 +1,4 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.0
+﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.1
 
 Giải nén toàn bộ ZIP vào một thư mục. Chạy CoTyPhu.exe; giữ CoTyPhu.pck cùng thư mục. Không cần Godot.
 

@@ -193,11 +193,14 @@ func refresh_token_positions() -> void:
 		push_error("Board positions are not ready")
 		return
 
+	for i in range(tokens.size()):
+		tokens[i].visible = not players[i].is_bankrupt
+
 	for tile_id in range(40):
 		var group: Array[int] = []
 
 		for i in range(players.size()):
-			if players[i].tile_position == tile_id:
+			if not players[i].is_bankrupt and players[i].tile_position == tile_id:
 				group.append(i)
 
 		if tile_id == 10:
@@ -275,6 +278,9 @@ func get_token_offset(
 
 
 func _on_player_data_changed() -> void:
+	for i in range(tokens.size()):
+		if players[i].is_bankrupt and tokens[i].visible:
+			tokens[i].hide()
 	players_updated.emit()
 
 
