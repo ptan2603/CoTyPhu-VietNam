@@ -1,6 +1,7 @@
 
 extends Node
 
+signal latency_changed
 signal players_changed
 signal status_changed(message: String)
 signal connection_changed
@@ -56,6 +57,13 @@ var local_player_name: String = "Người chơi"
 var is_host: bool = false
 var is_connected: bool = false
 var is_connecting: bool = false
+
+const LATENCY_INTERVAL_MS: int = 3000
+const LATENCY_TIMEOUT_MS: int = 9000
+var latency_ms: Dictionary = {}
+var latency_pending: Dictionary = {}
+var latency_last_seen: Dictionary = {}
+var latency_next_probe: int = 0
 
 var status_message: String = "Chưa kết nối"
 
@@ -173,6 +181,11 @@ func disconnect_game() -> void:
 	is_connecting = false
 
 	players.clear()
+	latency_ms.clear()
+	latency_pending.clear()
+	latency_last_seen.clear()
+	latency_next_probe = 0
+	latency_changed.emit()
 	match_started = false
 	loaded_peers.clear()
 	pending_debt.clear()
@@ -791,3 +804,83 @@ func _enter_connected_lobby() -> void:
 		peer.refuse_new_connections = false
 		sync_players()
 	print("[Lobby] Returned without disconnect")
+
+
+# Day 26.2: host measures application RTT without changing gameplay state.
+func _process(_delta: float) -> void:
+	if not is_host or not is_connected or peer == null:
+		return
+	var now := Time.get_ticks_msec()
+	if now < latency_next_probe:
+		return
+	latency_next_probe = now + LATENCY_INTERVAL_MS
+	for id in latency_ms.keys():
+		if not players.has(id) or now - int(latency_last_seen.get(id, 0)) >= LATENCY_TIMEOUT_MS:
+			latency_ms.erase(id)
+			latency_last_seen.erase(id)
+	for id in latency_pending.keys():
+		if not players.has(id) or now - int(latency_pending[id]) >= LATENCY_TIMEOUT_MS:
+			latency_pending.erase(id)
+	for id in multiplayer.get_peers():
+		if players.has(id) and not latency_pending.has(id):
+			latency_pending[id] = now
+			latency_probe.rpc_id(id, now)
+	_publish_latency()
+
+
+@rpc("authority", "call_remote", "reliable")
+func latency_probe(nonce: int) -> void:
+	if is_connected and not is_host:
+		latency_reply.rpc_id(1, nonce)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func latency_reply(nonce: int) -> void:
+	if not is_host or not is_connected:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not players.has(sender) or not latency_pending.has(sender) or int(latency_pending[sender]) != nonce:
+		return
+	latency_pending.erase(sender)
+	var now := Time.get_ticks_msec()
+	var rtt := now - nonce
+	if rtt < 0 or rtt >= LATENCY_TIMEOUT_MS:
+		return
+	latency_ms[sender] = rtt
+	latency_last_seen[sender] = now
+	print("[RTT] ", players[sender].get("name", "Player"), ": ", rtt, " ms")
+	_publish_latency()
+
+
+func _publish_latency() -> void:
+	latency_changed.emit()
+	if not multiplayer.get_peers().is_empty():
+		receive_latency.rpc(latency_ms)
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_latency(values: Dictionary) -> void:
+	if not is_connected or is_host:
+		return
+	latency_ms = values.duplicate()
+	latency_changed.emit()
+
+
+func seat_peer_id(seat: int) -> int:
+	for id in match_seats:
+		if int(match_seats[id]) == seat:
+			return int(id)
+	return -1
+
+
+func update_latency_label(label: Label, id: int) -> void:
+	var value := int(latency_ms.get(id, -1))
+	var color := Color("#AAB8BC")
+	label.text = "-- ms"
+	if id == 1:
+		label.text = "HOST"
+		color = Color("#80D89B")
+	elif value >= 0:
+		label.text = "%d ms" % value
+		color = Color("#80D89B") if value <= 150 else (Color("#EBC759") if value <= 300 else Color("#F07769"))
+	label.add_theme_color_override("font_color", color)

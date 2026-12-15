@@ -12,11 +12,13 @@ var players_list: Control
 var title_label: Label
 
 var end_turn_button: Button
+var latency_labels: Dictionary = {}
 
 
 func _ready() -> void:
 	setup_layout()
 	create_interface()
+	NetworkManager.latency_changed.connect(_refresh_latency)
 
 	player_manager.players_updated.connect(
 		refresh_players
@@ -47,6 +49,7 @@ func create_interface() -> void:
 	add_child(end_turn_button)
 
 func refresh_players() -> void:
+	latency_labels.clear()
 	for child in players_list.get_children():
 		players_list.remove_child(child)
 		child.queue_free()
@@ -171,7 +174,17 @@ func create_player_card(
 		"font_size", 16
 	)
 
-	content.add_child(property_label)
+	var footer := HBoxContainer.new()
+	content.add_child(footer)
+	property_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(property_label)
+	if NetworkManager.match_started and NetworkManager.is_connected:
+		var ping := Label.new()
+		ping.add_theme_font_size_override("font_size", 16)
+		footer.add_child(ping)
+		var id := NetworkManager.seat_peer_id(data.player_id)
+		latency_labels[id] = ping
+		NetworkManager.update_latency_label(ping, id)
 	
 func update_end_turn_button() -> void:
 	if not is_instance_valid(end_turn_button):
@@ -183,3 +196,10 @@ func update_end_turn_button() -> void:
 
 func _on_turn_state_changed(_new_state: int) -> void:
 	update_end_turn_button()
+
+
+func _refresh_latency() -> void:
+	for id in latency_labels:
+		var label: Label = latency_labels[id]
+		if is_instance_valid(label):
+			NetworkManager.update_latency_label(label, int(id))

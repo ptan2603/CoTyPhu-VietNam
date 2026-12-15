@@ -21,6 +21,7 @@ var status_label: Label
 var player_count_label: Label
 
 var players_list: VBoxContainer
+var latency_labels: Dictionary = {}
 
 
 func _ready() -> void:
@@ -29,6 +30,7 @@ func _ready() -> void:
 	NetworkManager.lobby_scene_path = scene_file_path
 	NetworkManager.main_scene_path = game_scene if not game_scene.is_empty() else NetworkManager.main_scene_path
 	create_interface()
+	NetworkManager.latency_changed.connect(_refresh_latency)
 	if NetworkManager.is_connected:
 		name_input.text = NetworkManager.local_player_name
 		address_input.text = NetworkManager.server_address
@@ -344,6 +346,7 @@ func update_buttons() -> void:
 
 
 func refresh_players() -> void:
+	latency_labels.clear()
 	for child in players_list.get_children():
 		players_list.remove_child(child)
 		child.queue_free()
@@ -364,6 +367,7 @@ func refresh_players() -> void:
 			NetworkManager.players[peer_id]
 
 		create_player_row(
+			int(peer_id),
 			str(data.get("name", "Người chơi")),
 			bool(data.get("is_host", false)),
 			bool(data.get("ready", false))
@@ -375,6 +379,7 @@ func refresh_players() -> void:
 
 
 func create_player_row(
+	peer_id: int,
 	player_name: String,
 	player_is_host: bool,
 	player_ready: bool
@@ -427,6 +432,12 @@ func create_player_row(
 	)
 
 	row.add_child(role_label)
+	var ping := Label.new()
+	ping.custom_minimum_size.x = 65
+	ping.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(ping)
+	latency_labels[peer_id] = ping
+	NetworkManager.update_latency_label(ping, peer_id)
 
 
 func create_empty_row() -> void:
@@ -460,3 +471,10 @@ func _return_to_menu() -> void:
 	var error := get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
 	if error != OK:
 		push_error("Cannot load Main Menu: " + str(error))
+
+
+func _refresh_latency() -> void:
+	for id in latency_labels:
+		var label: Label = latency_labels[id]
+		if is_instance_valid(label):
+			NetworkManager.update_latency_label(label, int(id))
