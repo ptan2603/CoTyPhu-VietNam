@@ -2,7 +2,20 @@
 class_name BuildingManager
 extends Node
 
+const MAX_HOUSES: int = 3
+const HOTEL_LEVEL: int = MAX_HOUSES + 1
 const Visuals = preload("res://scripts/board/board_visuals.gd")
+# Ordered by construction level. Do not preload: isolated game tools can still
+# load the manager without artwork, and a missing asset has a compact fallback.
+const HOUSE_ART := [
+	"res://assets/images/board/buildings/hoi_an_house_1.png",
+	"res://assets/images/board/buildings/hoi_an_house_2.png",
+	"res://assets/images/board/buildings/hoi_an_house_3.png",
+	"res://assets/images/board/buildings/hoi_an_hotel.png",
+]
+const HOUSE_CANVAS_PX := Vector2(512.0, 512.0)
+const HOUSE_ANCHOR_PX := Vector2(256.0, 432.0)
+const HOUSE_PIXEL_SIZE := 0.00168
 
 signal building_changed(tile_id: int)
 
@@ -12,18 +25,22 @@ signal building_changed(tile_id: int)
 @onready var turn_manager = $"../TurnManager"
 
 # Key: ID o dat
-# Value: Cap do xay dung (0 - 5)
+# Value: Cap do xay dung (0 - 4)
 var building_levels: Dictionary = {}
 
 # Cac mo hinh nha tren ban co
 var building_models: Dictionary = {}
 var model_signatures: Dictionary = {}
+var _house_textures: Dictionary = {}
+var _art_envelope := Rect2()
 
 
 func _ready() -> void:
 	property_manager.ownership_changed.connect(
 		_on_ownership_changed
 	)
+	get_viewport().size_changed.connect(_refresh_house_display)
+	print("[Building] Classic3D-only v2 active (house levels 1-3)")
 
 
 func get_level(tile_id: int) -> int:
@@ -38,7 +55,7 @@ func get_level_text(tile_id: int) -> String:
 	if level == 0:
 		return "Đất trống"
 
-	if level == 5:
+	if level == HOTEL_LEVEL:
 		return "1 khách sạn"
 
 	return "%d nhà" % level
@@ -93,7 +110,7 @@ func owns_full_group(
 	return true
 
 
-func get_build_cost(tile_id: int) -> int:
+func get_build_cost(tile_id: int, count: int = 1) -> int:
 	var tile: Dictionary = \
 		BoardDataManager.get_tile(tile_id)
 
@@ -102,13 +119,13 @@ func get_build_cost(tile_id: int) -> int:
 
 	var level: int = get_level(tile_id)
 
-	if level >= 5:
+	if level >= HOTEL_LEVEL or count < 1 or count > (2 if level == 0 else 1):
 		return 0
 
-	if level == 4:
+	if level == MAX_HOUSES:
 		return int(tile.get("hotel_price", 0))
 
-	return int(tile.get("house_price", 0))
+	return count * int(tile.get("house_price", 0))
 
 
 func is_build_phase() -> bool:
@@ -124,7 +141,8 @@ func is_build_phase() -> bool:
 
 func get_build_error(
 	player_id: int,
-	tile_id: int
+	tile_id: int,
+	count: int = 1
 ) -> String:
 
 	if player_manager.active_player_index != player_id:
@@ -163,10 +181,10 @@ func get_build_error(
 	
 	var level: int = get_level(tile_id)
 
-	if level >= 5:
+	if level >= HOTEL_LEVEL:
 		return "Đã đạt cấp tối đa"
 
-	var cost: int = get_build_cost(tile_id)
+	var cost: int = get_build_cost(tile_id, count)
 
 	if cost <= 0:
 		return "Chưa có dữ liệu giá nâng cấp"
@@ -178,35 +196,25 @@ func get_build_error(
 
 
 
-func can_build(
-	player_id: int,
-	tile_id: int
-) -> bool:
-
-	return get_build_error(
-		player_id,
-		tile_id
-	).is_empty()
+func can_build(player_id: int, tile_id: int, count: int = 1) -> bool:
+	return get_build_error(player_id, tile_id, count).is_empty()
 
 
-func build(
-	player_id: int,
-	tile_id: int
-) -> bool:
+func build(player_id: int, tile_id: int, count: int = 1) -> bool:
 
-	if not can_build(player_id, tile_id):
+	if not can_build(player_id, tile_id, count):
 		return false
 
 	var player: PlayerData = \
 		player_manager.get_player(player_id)
 
-	var cost: int = get_build_cost(tile_id)
+	var cost: int = get_build_cost(tile_id, count)
 
 	if not player.remove_money(cost):
 		return false
 
 	var new_level: int = \
-		get_level(tile_id) + 1
+		get_level(tile_id) + count
 
 	building_levels[tile_id] = new_level
 
@@ -255,12 +263,15 @@ func update_building_model(tile_id: int) -> void:
 		var old_model = building_models[tile_id]
 
 		if is_instance_valid(old_model):
-			if property_manager.get_owner_id(tile_id) < 0 or get_level(tile_id) == 0:
+			if property_manager.get_owner_id(tile_id) < 0 and not old_model.has_node("HoiAnBuilding") and not old_model.has_node("ClassicHouses"):
 				var retire: Tween = old_model.create_tween()
 				retire.tween_property(old_model, "scale", Vector3(0.05, 0.05, 0.05), 0.22)
 				retire.tween_callback(old_model.queue_free)
 			else:
+				# Detach immediately so the new level keeps the stable node name
+				# and the previous house never overlaps a hotel or a resale.
 				old_model.hide()
+				old_model.get_parent().remove_child(old_model)
 				old_model.queue_free()
 
 		building_models.erase(tile_id)
@@ -269,7 +280,7 @@ func update_building_model(tile_id: int) -> void:
 
 	var is_station: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "station"
 	var is_utility: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "utility"
-	if level <= 0 and not is_station and not is_utility:
+	if not is_station and not is_utility and str(BoardDataManager.get_tile(tile_id).get("type", "")) != "property":
 		return
 
 	var owner: PlayerData = player_manager.get_player(property_manager.get_owner_id(tile_id))
@@ -294,9 +305,12 @@ func update_building_model(tile_id: int) -> void:
 		board.get_tile_rotation(tile_id)
 
 	building_models[tile_id] = root
-	root.scale = Vector3(0.85, 0.08, 0.85)
-	var appear := root.create_tween()
-	appear.tween_property(root, "scale", Vector3.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# Preserve the scale-in of the old props, not the camera-facing plane.
+	# A nonuniform parent scale would tilt and move the anchored artwork.
+	if is_station or is_utility or level == 0:
+		root.scale = Vector3(0.85, 0.08, 0.85)
+		var appear := root.create_tween()
+		appear.tween_property(root, "scale", Vector3.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	if is_station:
 		create_station(root, owner.player_color, tile_id > 10 and tile_id < 30)
@@ -306,24 +320,38 @@ func update_building_model(tile_id: int) -> void:
 		create_utility(root, owner.player_color, tile_id > 10 and tile_id < 30, tile_id == 12)
 		return
 
-	# Cap 5: Khach san
-	if level == 5:
-		create_hotel(root, owner.player_color, tile_id > 10 and tile_id < 30)
+	if level == 0:
+		create_vacant_land(root, owner.player_color, tile_id > 10 and tile_id < 30)
 		return
 
-	# Keep houses opposite the price strip on all four edges.
+	# A house is always actual 3D geometry, on every display size.
+	# Never create a PNG quad or a numeric badge for levels 1-3.
+	if level >= 1 and level <= MAX_HOUSES:
+		_create_classic_houses(root, level, tile_id, owner.player_color)
+		return
+
+	# Keep the existing hotel renderer unchanged.
+	if level == HOTEL_LEVEL:
+		_create_house_art(root, level, tile_id)
+
+
+func _create_classic_houses(parent: Node3D, level: int, tile_id: int, color: Color) -> void:
+	var houses := Node3D.new()
+	houses.name = "ClassicHouses"
+	parent.add_child(houses)
+	# Same spacing and placement as the original cream-wall 3D houses.
 	var far_side: bool = tile_id > 10 and tile_id < 30
 	var direction: float = -1.0 if far_side else 1.0
 	for i in range(level):
 		var x: float = (float(i) - float(level - 1) / 2.0) * 0.25
-		create_house(root, Vector3(x, 0.005, -0.73 * direction), owner.player_color, far_side)
+		create_house(houses, Vector3(x, 0.005, -0.73 * direction), color, far_side)
 
 
 func create_house(parent: Node3D, house_position: Vector3, color: Color, far_side: bool) -> void:
 	var house := Node3D.new()
 	parent.add_child(house)
 	house.position = house_position
-	# Keep four houses inside the 1.07-wide tile.
+	# Use the original footprint on the 1.07-wide tile.
 	house.scale = Vector3(1.05, 1.40, 1.35)
 	if far_side:
 		house.rotation_degrees.y = 180.0
@@ -341,33 +369,173 @@ func create_house(parent: Node3D, house_position: Vector3, color: Color, far_sid
 		Visuals.box(house, Vector3(0.012, 0.065, 0.065), Vector3(side * 0.101, 0.15, 0), Color("#79B8D5"))
 
 
-func create_hotel(parent: Node3D, color: Color, far_side: bool) -> void:
-	var hotel := Node3D.new()
-	parent.add_child(hotel)
-	var direction: float = -1.0 if far_side else 1.0
-	hotel.position = Vector3(0, 0.005, -0.73 * direction)
-	hotel.scale = Vector3(1.30, 1.35, 1.30)
+func _house_texture(level: int) -> Texture2D:
+	if not _house_textures.has(level):
+		var path: String = HOUSE_ART[level - 1]
+		if ResourceLoader.exists(path, "Texture2D"):
+			_house_textures[level] = load(path) as Texture2D
+	return _house_textures.get(level)
+
+
+func _create_house_art(parent: Node3D, level: int, tile_id: int) -> void:
+	if level < 1 or level > HOTEL_LEVEL:
+		return
+	parent.set_meta("house_tile", tile_id)
+	var footprint := Vector3(0, 0.014, 0.80 if tile_id > 10 and tile_id < 30 else -0.80)
+	var asset := MeshInstance3D.new()
+	asset.name = "HoiAnBuilding"
+	asset.mesh = QuadMesh.new()
+	_set_house_size(asset, HOUSE_PIXEL_SIZE)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _house_texture(level)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = 0.15
+	asset.material_override = material
+	asset.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	asset.position = footprint
+	parent.add_child(asset)
+
+	var badge := Label3D.new()
+	badge.name = "CompactLevelBadge"
+	badge.text = "KS" if level == HOTEL_LEVEL else str(level)
+	badge.position = footprint + Vector3(0, 0.14, 0)
+	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	badge.font_size = 72
+	badge.modulate = Color("#FFF1D0")
+	badge.outline_modulate = Color("#101923")
+	badge.outline_size = 14
+	badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(badge)
+	_place_house(parent, asset, badge, tile_id)
+	_set_house_display(asset, badge)
+
+
+static func needs_compact_houses(size_px: Vector2i, mobile: bool) -> bool:
+	if size_px.x <= 0 or size_px.y <= 0:
+		return false
+	# Keep full artwork in normal desktop layouts. Also cover phone-sized
+	# portrait windows, including browser/mobile previews without mobile flags.
+	return (mobile and size_px.x < 780) or (size_px.x < 620 and size_px.x <= size_px.y)
+
+
+func _set_house_size(asset: MeshInstance3D, pixel_size: float) -> void:
+	var quad := asset.mesh as QuadMesh
+	quad.size = HOUSE_CANVAS_PX * pixel_size
+	# Texture rows increase down but 3D mesh Y increases up. Place the
+	# art's bottom anchor at local (0, 0), not beneath the tile's surface.
+	var center_px := HOUSE_CANVAS_PX * 0.5 - HOUSE_ANCHOR_PX
+	quad.center_offset = Vector3(center_px.x, -center_px.y, 0) * pixel_size
+
+
+func _set_house_display(asset: MeshInstance3D, badge: Label3D) -> void:
+	var size_px := get_window().size
+	var mobile := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	var material := asset.material_override as StandardMaterial3D
+	var compact := needs_compact_houses(size_px, mobile) or material.albedo_texture == null
+	asset.visible = not compact
+	badge.visible = compact
+	if compact:
+		var camera := get_viewport().get_camera_3d()
+		var vertical_span := camera.size if is_instance_valid(camera) else 13.4
+		badge.pixel_size = clampf(13.0 * vertical_span / (maxi(1, size_px.y) * badge.font_size), 0.0035, 0.014)
+
+
+# Use the same placement for all four heights. Check the complete alpha
+# envelope against printed labels (including near-corner neighbors), without
+# moving the tile, its label, or its colored group stripe.
+func _all_house_bounds() -> Rect2:
+	if _art_envelope.has_area():
+		return _art_envelope
+	for level in range(1, HOTEL_LEVEL + 1):
+		var texture := _house_texture(level)
+		if texture == null:
+			continue
+		var image := texture.get_image()
+		if image == null:
+			continue
+		var bounds := Rect2(image.get_used_rect())
+		bounds.position -= HOUSE_ANCHOR_PX
+		_art_envelope = bounds if not _art_envelope.has_area() else _art_envelope.merge(bounds)
+	return _art_envelope
+
+
+func _nearby_print(camera: Camera3D, tile_id: int) -> Array[Rect2]:
+	var regions: Array[Rect2] = []
+	for delta in range(-3, 4):
+		var tile := board.get_node_or_null("Tile_%02d" % posmod(tile_id + delta, 40)) as Node3D
+		if tile == null:
+			continue
+		for key in ["TileLabel", "TilePrice"]:
+			var label := tile.get_node_or_null(key) as Label3D
+			if label == null:
+				continue
+			var box := label.get_aabb()
+			if box.size.x <= 0.0 or box.size.y <= 0.0:
+				continue
+			var start := camera.unproject_position(label.to_global(box.position))
+			var region := Rect2(start, Vector2.ZERO)
+			for x in [box.position.x, box.end.x]:
+				for y in [box.position.y, box.end.y]:
+					region = region.expand(camera.unproject_position(label.to_global(Vector3(x,y,0))))
+			regions.append(region.grow(0.7))
+	return regions
+
+
+func _place_house(root: Node3D, asset: MeshInstance3D, badge: Label3D, tile_id: int) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	# The orthographic board camera has fixed orientation. Align the quad
+	# explicitly so renderer and placement solver use the same geometry.
+	asset.global_basis = camera.global_basis.orthonormalized()
+	var hull := _all_house_bounds()
+	if not hull.has_area():
+		return
+	var labels := _nearby_print(camera, tile_id)
+	var axes := Basis(Vector3.UP, root.rotation.y)
+	var height := get_viewport().get_visible_rect().size.y
+	var scale_to_screen := height / maxf(camera.size, 0.01)
+	var inward := 1.0 if tile_id > 10 and tile_id < 30 else -1.0
+	for scale_factor in [1.0, 0.90, 0.80, 0.72]:
+		var size := HOUSE_PIXEL_SIZE * float(scale_factor)
+		var projected := scale_to_screen * size
+		for depth in [0.80, 0.88, 0.93, 0.73, 0.66]:
+			for across in [0.0, -0.14, 0.14, -0.26, 0.26]:
+				var point := Vector3(across, 0.014, depth * inward)
+				var anchor := camera.unproject_position(board.to_global(root.position + axes * point))
+				var screen := Rect2(anchor + hull.position * projected, hull.size * projected)
+				var overlaps := false
+				for label_rect in labels:
+					if label_rect.intersects(screen):
+						overlaps = true
+						break
+				if not overlaps:
+					asset.position = point
+					_set_house_size(asset, size)
+					badge.position = point + Vector3(0, 0.14, 0)
+					return
+
+
+func _refresh_house_display() -> void:
+	for row in building_models.values():
+		var root := row as Node3D
+		if not is_instance_valid(root):
+			continue
+		var asset := root.get_node_or_null("HoiAnBuilding") as MeshInstance3D
+		var badge := root.get_node_or_null("CompactLevelBadge") as Label3D
+		if asset != null and badge != null:
+			_place_house(root, asset, badge, int(root.get_meta("house_tile", 0)))
+			_set_house_display(asset, badge)
+
+
+func create_vacant_land(parent: Node3D, color: Color, far_side: bool) -> void:
+	var stake := Visuals.land_stake(parent, color)
+	stake.position = Vector3(0, 0.005, 0.76 if far_side else -0.76)
 	if far_side:
-		hotel.rotation_degrees.y = 180.0
-	var cream := Color("#FFF0D8")
-	var glass := Color("#79B8D5")
-	var trim := color.darkened(0.22)
-	# Base, three-storey body and owner-colored roof.
-	Visuals.box(hotel, Vector3(0.76, 0.04, 0.34), Vector3(0, 0.02, 0), trim)
-	Visuals.box(hotel, Vector3(0.66, 0.43, 0.27), Vector3(0, 0.255, 0), cream)
-	Visuals.box(hotel, Vector3(0.74, 0.055, 0.33), Vector3(0, 0.4975, 0), color)
-	Visuals.box(hotel, Vector3(0.48, 0.035, 0.20), Vector3(0, 0.5425, 0), trim)
-	for y in [0.20, 0.34]:
-		for x in [-0.22, 0.0, 0.22]:
-			for side in [-1.0, 1.0]:
-				Visuals.box(hotel, Vector3(0.105, 0.085, 0.012), Vector3(x, y, side * 0.141), glass)
-		for side in [-1.0, 1.0]:
-			Visuals.box(hotel, Vector3(0.012, 0.085, 0.11), Vector3(side * 0.336, y, 0), glass)
-	# Entrance, canopy and colored corner columns.
-	Visuals.box(hotel, Vector3(0.15, 0.115, 0.012), Vector3(0, 0.0975, 0.141), glass.darkened(0.25))
-	Visuals.box(hotel, Vector3(0.24, 0.035, 0.075), Vector3(0, 0.17, 0.17), color)
-	for x in [-0.30, 0.30]:
-		Visuals.box(hotel, Vector3(0.045, 0.43, 0.015), Vector3(x, 0.255, 0.142), trim)
+		stake.rotation_degrees.y = 180.0
 
 
 func create_box(

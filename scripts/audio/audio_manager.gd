@@ -3,6 +3,9 @@ extends Node
 const Settings = preload("res://scripts/ui/game_settings.gd")
 const ROOT = "res://assets/audio/"
 const FADE_TIME = 0.6
+# Keep frequent clicks/steps quieter than gameplay cues, independent of the SFX slider.
+const CUE_GAIN_DB := {"ui_click": -11.0, "token_move": -10.0, "money_gain": -3.0, "money_loss": -2.0, "turn_change": -2.0}
+const CUE_GAP_MS := {"ui_click": 100, "token_move": 85, "money_gain": 120, "money_loss": 120, "turn_change": 120}
 var music_player: AudioStreamPlayer
 var sfx_players: Array[AudioStreamPlayer] = []
 var streams: Dictionary = {}
@@ -12,10 +15,12 @@ var transition: Tween
 var web_unlocked: bool = false
 var next_voice: int = 0
 var active_voices: Dictionary = {}
+var last_cue_ms: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.apply(Settings.load_values())
+	get_tree().root.size_changed.connect(Settings.update_render_quality)
 	music_player = AudioStreamPlayer.new()
 	music_player.bus = &"Music"
 	add_child(music_player)
@@ -93,6 +98,10 @@ func play_sfx(key: String) -> void:
 		key = "building"
 	if key == "dice_land":
 		return
+	var now := Time.get_ticks_msec()
+	var gap: int = CUE_GAP_MS.get(key, 0)
+	if last_cue_ms.has(key) and now - int(last_cue_ms[key]) < gap:
+		return
 	var stream := _stream(ROOT + "sfx/" + key + ".wav")
 	if stream == null:
 		return
@@ -107,7 +116,9 @@ func play_sfx(key: String) -> void:
 	next_voice = (sfx_players.find(voice) + 1) % sfx_players.size()
 	voice.stop()
 	voice.stream = stream
+	voice.volume_db = CUE_GAIN_DB.get(key, 0.0)
 	active_voices[key] = voice
+	last_cue_ms[key] = now
 	voice.play()
 
 
@@ -116,6 +127,7 @@ func stop_all_sfx() -> void:
 		if is_instance_valid(voice):
 			voice.stop()
 	active_voices.clear()
+	last_cue_ms.clear()
 
 func duck_music() -> void:
 	if not is_instance_valid(music_player):

@@ -10,6 +10,7 @@ static func capture(main: Node) -> Dictionary:
 	var effects = main.property_effects
 	return {
 		"schema_version": 2,
+		"building_rules": 2,
 		"action_revision": NetworkManager.action_revision,
 		"move_phase": NetworkManager.move_phase,
 		"pending_target": NetworkManager.pending_target.duplicate(true),
@@ -22,6 +23,7 @@ static func capture(main: Node) -> Dictionary:
 		"active_player_id": main.player_manager.get_active_player().player_id,
 		"turn": turns.turn_number,
 		"round": turns.round_number,
+		"first_seat": NetworkManager.first_turn_seat,
 		"state": int(turns.current_state),
 		"mode": int(turns.game_mode),
 		"time_limit_minutes": turns.time_limit_minutes,
@@ -57,6 +59,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 			continue
 		player.player_name = str(row["player_name"])
 		player.money = int(row["money"])
+		player.taxable_income = maxi(0, int(row.get("taxable_income", 0)))
 		player.tile_position = int(row["tile_position"])
 		player.property_purchase_count = int(row["property_purchase_count"])
 		player.owned_properties.assign(row["owned_properties"])
@@ -67,6 +70,12 @@ static func apply(main: Node, data: Dictionary) -> void:
 		player.stats = row["stats"].duplicate(true)
 	properties.property_owners = data["owners"].duplicate(true)
 	buildings.building_levels = data["buildings"].duplicate(true)
+	if int(data.get("building_rules", 1)) == 1:
+		# Earlier saves used 4 houses at level 4 and hotels at level 5.
+		for tile in buildings.building_levels.keys():
+			var old_level: int = int(buildings.building_levels[tile])
+			if old_level >= BuildingManager.HOTEL_LEVEL:
+				buildings.building_levels[tile] = old_level - 1
 	effects.festival_tile = int(data["festival_tile"])
 	effects.festival_multiplier = clampf(float(data.get("festival_multiplier", 3.0)), 3.0, 6.0)
 	effects.outages = data["outages"].duplicate(true)
@@ -85,6 +94,8 @@ static func apply(main: Node, data: Dictionary) -> void:
 	NetworkManager.test_active_seat = int(data["active_player_id"])
 	NetworkManager.test_turn = turns.turn_number
 	NetworkManager.test_round = turns.round_number
+	NetworkManager.first_turn_seat = clampi(int(data.get("first_seat", 0)), 0, players.get_player_count() - 1)
+	turns.first_turn_seat = NetworkManager.first_turn_seat
 	NetworkManager.action_revision = int(data["action_revision"])
 	NetworkManager.move_phase = int(data["move_phase"])
 	NetworkManager.bankrupt_seats.clear()

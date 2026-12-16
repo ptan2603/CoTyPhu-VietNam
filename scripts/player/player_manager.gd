@@ -9,15 +9,6 @@ const TOKEN_SCENE = preload(
 	"res://scenes/player/player_token.tscn"
 )
 
-const PLAYER_COLORS: Array[Color] = [
-	Color("#EF5350"),
-	Color("#42A5F5"),
-	Color("#66BB6A"),
-	Color("#FFCA28"),
-	Color("#AB47BC"),
-	Color("#FF7043")
-]
-
 @export_range(2, 6, 1) var player_count: int = 4
 @export var starting_money: int = 1500
 @export var go_salary: int = 200
@@ -29,6 +20,10 @@ var players: Array[PlayerData] = []
 var tokens: Array[PlayerToken] = []
 
 var active_player_index: int = 0
+var offline_profile_name: String = ""
+var offline_profile_id: String = ""
+var offline_bot_seats: Array[int] = []
+var offline_bot_difficulty: int = 1
 
 var is_moving: bool = false
 
@@ -36,10 +31,18 @@ var is_moving: bool = false
 func _ready() -> void:
 	if NetworkManager.match_started:
 		player_count = NetworkManager.match_names.size()
-		starting_money = 1500
+		starting_money = NetworkManager.match_starting_money
 	elif get_tree().has_meta("offline_setup"):
 		var setup: Dictionary = get_tree().get_meta("offline_setup")
+		offline_profile_name = str(setup.get("profile_name", "")).left(24)
+		offline_profile_id = str(setup.get("profile_id", ""))
 		player_count = clampi(int(setup.get("count", 4)), 2, 6)
+		starting_money = clampi(int(setup.get("starting_money", starting_money)), NetworkManager.MIN_STARTING_MONEY, NetworkManager.MAX_STARTING_MONEY)
+		var legacy_count: int = 1 if bool(setup.get("bot_last_seat", false)) else 0
+		var machines: int = clampi(int(setup.get("bot_count", legacy_count)), 0, player_count - 1)
+		offline_bot_difficulty = clampi(int(setup.get("bot_difficulty", 1)), 0, 2)
+		for seat in range(player_count - machines, player_count):
+			offline_bot_seats.append(seat)
 	initialize_players()
 
 
@@ -75,11 +78,19 @@ func initialize_players() -> void:
 	)
 
 
+func _offline_name(index: int) -> String:
+	var bot_index := offline_bot_seats.find(index)
+	if index == 0 and not offline_profile_name.is_empty():
+		return offline_profile_name
+	var default_name := "Máy %d" % (bot_index + 1) if bot_index >= 0 else "Người chơi %d" % (index + 1)
+	return default_name + (" (Máy)" if bot_index >= 0 else " (Khách)") if default_name.nocasecmp_to(offline_profile_name) == 0 else default_name
+
+
 func create_player(index: int) -> void:
 	var data := PlayerData.new(
 		index,
-		NetworkManager.match_names[index] if NetworkManager.match_started else "Người chơi %d" % (index + 1),
-		PLAYER_COLORS[index],
+		NetworkManager.match_names[index] if NetworkManager.match_started else _offline_name(index),
+		NetworkManager.TOKEN_COLORS[NetworkManager.match_color_index(index) if NetworkManager.match_started else index],
 		starting_money
 	)
 

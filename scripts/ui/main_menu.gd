@@ -1,5 +1,9 @@
 extends Control
 
+const UI = preload("res://scripts/ui/ui_theme.gd")
+const Records = preload("res://scripts/core/offline_records.gd")
+const RecordsPanel = preload("res://scripts/ui/offline_records_panel.gd")
+const OFFLINE_SAVE = preload("res://scripts/core/offline_checkpoint.gd")
 const ReleaseInfo = preload("res://scripts/ui/release_info.gd")
 const Branding = preload("res://scripts/ui/branding.gd")
 const Settings = preload("res://scripts/ui/game_settings.gd")
@@ -11,15 +15,22 @@ var setup: VBoxContainer
 var count: SpinBox
 var mode: OptionButton
 var minutes: SpinBox
+var starting_money: SpinBox
+var bot_count: SpinBox
+var bot_difficulty: OptionButton
+var bot_note: Label
 var status: Label
 var info_panel: Control
+var records_panel: Control
+var menu_scroll: ScrollContainer
 
 func _ready() -> void:
 	AudioManager.play_music("menu")
-	theme = Branding.build_theme()
+	theme = UI.night()
 	Settings.apply(Settings.load_values())
 	Branding.add_background(self)
 	var scroll := ScrollContainer.new()
+	menu_scroll = scroll
 	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -27,7 +38,7 @@ func _ready() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	panel.add_theme_stylebox_override("panel", UI.night_panel(UI.NIGHT_SURFACE, 18, Color.TRANSPARENT, 18))
 	center.add_child(panel)
 	var root := VBoxContainer.new()
 	root.custom_minimum_size.x = 340
@@ -36,21 +47,55 @@ func _ready() -> void:
 	Branding.add_logo(root, 170)
 	var actions := VBoxContainer.new()
 	root.add_child(actions)
-	add_button(actions, "CHƠI OFFLINE", func():
+	var can_resume := OFFLINE_SAVE.exists()
+	if can_resume:
+		UI.night_action(add_button(actions, "TIẾP TỤC OFFLINE", resume_offline))
+	var offline := add_button(actions, "CHƠI OFFLINE", func():
 		actions.hide()
 		setup.show())
+	if not can_resume:
+		UI.night_action(offline)
 	add_button(actions, "MULTIPLAYER ONLINE", open_lobby)
+	add_button(actions, "HỒ SƠ & LỊCH SỬ", open_records)
 	add_button(actions, "CÀI ĐẶT", open_settings)
 	add_button(actions, "HƯỚNG DẪN CHƠI", open_guide)
 	add_button(actions, "CREDITS", open_credits)
 	setup = VBoxContainer.new()
 	root.add_child(setup)
-	add_label(setup, "Số người chơi")
+	add_label(setup, "Tổng số ghế (người và máy)")
 	count = SpinBox.new()
 	count.min_value = 2
 	count.max_value = 6
 	count.value = 4
 	setup.add_child(count)
+	var bot_row := HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 14)
+	setup.add_child(bot_row)
+	var bot_slots := VBoxContainer.new()
+	bot_slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bot_row.add_child(bot_slots)
+	add_label(bot_slots, "Số máy")
+	bot_count = SpinBox.new()
+	bot_count.min_value = 0
+	bot_count.max_value = int(count.value) - 1
+	bot_slots.add_child(bot_count)
+	var bot_level := VBoxContainer.new()
+	bot_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bot_row.add_child(bot_level)
+	add_label(bot_level, "Độ khó chung")
+	bot_difficulty = OptionButton.new()
+	for label in ["Dễ", "Vừa", "Khó"]:
+		bot_difficulty.add_item(label)
+	bot_difficulty.select(1)
+	bot_level.add_child(bot_difficulty)
+	bot_note = Label.new()
+	bot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	setup.add_child(bot_note)
+	count.value_changed.connect(func(total: float):
+		bot_count.max_value = int(total) - 1
+		_refresh_bot_settings())
+	bot_count.value_changed.connect(func(_value: float): _refresh_bot_settings())
+	_refresh_bot_settings()
 	add_label(setup, "Chế độ chơi")
 	mode = OptionButton.new()
 	mode.add_item("Sinh tồn", 0)
@@ -63,8 +108,15 @@ func _ready() -> void:
 	minutes.value = 60
 	minutes.editable = false
 	setup.add_child(minutes)
+	add_label(setup, "Tiền khởi đầu mỗi người ($)")
+	starting_money = SpinBox.new()
+	starting_money.min_value = NetworkManager.MIN_STARTING_MONEY
+	starting_money.max_value = NetworkManager.MAX_STARTING_MONEY
+	starting_money.step = 1
+	starting_money.value = NetworkManager.DEFAULT_STARTING_MONEY
+	setup.add_child(starting_money)
 	mode.item_selected.connect(func(index: int): minutes.editable = index == 1)
-	add_button(setup, "BẮT ĐẦU", open_game)
+	UI.night_action(add_button(setup, "BẮT ĐẦU", open_game))
 	add_button(setup, "QUAY LẠI", func():
 		setup.hide()
 		actions.show())
@@ -74,7 +126,16 @@ func _ready() -> void:
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	add_label(root, "v1.0.3")
+	if get_tree().has_meta("offline_restore_error"):
+		status.text = str(get_tree().get_meta("offline_restore_error"))
+		get_tree().remove_meta("offline_restore_error")
+	add_label(root, "v1.9.0")
+
+func _refresh_bot_settings() -> void:
+	var machines := int(bot_count.value)
+	bot_difficulty.disabled = machines == 0
+	bot_note.text = "%d người • %d máy" % [int(count.value) - machines, machines]
+
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()
@@ -82,23 +143,43 @@ func add_label(parent: VBoxContainer, value: String) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
 
-func add_button(parent: VBoxContainer, value: String, action: Callable) -> void:
+func add_button(parent: VBoxContainer, value: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = value
 	button.custom_minimum_size.y = 46
 	parent.add_child(button)
 	button.pressed.connect(action)
+	return button
 
 func open_game() -> void:
 	if not valid_scene(game_scene):
 		return
 	if NetworkManager.is_connected or NetworkManager.is_connecting:
 		NetworkManager.disconnect_game()
-	get_tree().set_meta("offline_setup", {"count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value)})
+	var local_name: String = Records.load_records()["profile_name"]
+	get_tree().set_meta("offline_setup", {"profile_name": local_name, "profile_id": Records.PROFILE_ID, "count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value), "starting_money": int(starting_money.value), "bot_count": int(bot_count.value), "bot_difficulty": bot_difficulty.selected})
 	var error := get_tree().change_scene_to_file(game_scene)
 	if error != OK:
 		get_tree().remove_meta("offline_setup")
 		status.text = "Không tải được game: %s" % error
+
+func resume_offline() -> void:
+	if not valid_scene(game_scene):
+		return
+	var saved := OFFLINE_SAVE.load_match()
+	if saved.is_empty():
+		status.text = "Không đọc được bản lưu Offline. Bạn vẫn có thể bắt đầu trận mới."
+		return
+	if NetworkManager.is_connected or NetworkManager.is_connecting:
+		NetworkManager.disconnect_game()
+	get_tree().set_meta("offline_setup", saved["setup"])
+	get_tree().set_meta("offline_restore", saved)
+	var error := get_tree().change_scene_to_file(game_scene)
+	if error != OK:
+		get_tree().remove_meta("offline_setup")
+		get_tree().remove_meta("offline_restore")
+		status.text = "Không mở được bản lưu (%d)." % error
+
 
 func open_lobby() -> void:
 	if not valid_scene(lobby_scene) or not valid_scene(game_scene):
@@ -116,6 +197,21 @@ func valid_scene(path: String) -> bool:
 		return false
 	return true
 
+func open_records() -> void:
+	if is_instance_valid(records_panel):
+		return
+	records_panel = RecordsPanel.new()
+	menu_scroll.hide()
+	add_child(records_panel)
+	records_panel.closed.connect(close_records)
+
+func close_records() -> void:
+	if is_instance_valid(records_panel):
+		records_panel.hide()
+		records_panel.queue_free()
+		records_panel = null
+		menu_scroll.show()
+
 func open_settings() -> void:
 	var panel := SettingsPanel.new()
 	add_child(panel)
@@ -132,14 +228,14 @@ func open_info(heading: String, _content: String) -> void:
 	info_panel = PanelContainer.new()
 	add_child(info_panel)
 	info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	info_panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	info_panel.add_theme_stylebox_override("panel", UI.night_panel(UI.NIGHT_SURFACE, 18, Color.TRANSPARENT, 18))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	info_panel.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v1.0.3"
+	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v1.0.11"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color("#E5C77F"))
@@ -229,6 +325,10 @@ func close_info() -> void:
 		info_panel = null
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(records_panel) and event.is_action_pressed("ui_cancel"):
+		close_records()
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(info_panel) and event.is_action_pressed("ui_cancel"):
 		close_info()
 		get_viewport().set_input_as_handled()

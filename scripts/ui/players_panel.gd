@@ -1,6 +1,8 @@
 
 extends PanelContainer
 
+const UI = preload("res://scripts/ui/ui_theme.gd")
+
 @onready var player_manager = \
 	$"../../PlayerManager"
 	
@@ -46,6 +48,7 @@ func create_interface() -> void:
 	players_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(players_list)
 	players_list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	players_list.resized.connect(_layout_cards)
 	end_turn_button = Button.new()
 	end_turn_button.hide()
 	add_child(end_turn_button)
@@ -73,137 +76,84 @@ func refresh_players() -> void:
 		child.queue_free()
 	for i in range(player_manager.get_player_count()):
 		create_player_card(player_manager.get_player(i))
+	_layout_cards()
 
-func create_player_card(
-	data: PlayerData
-) -> void:
+func _layout_cards() -> void:
+	var view := get_viewport_rect().size
+	var width := clampf(view.x * 0.225, 216.0, 276.0)
+	var margin := 14.0
+	for panel in players_list.get_children():
+		var id := int(panel.get_meta("seat"))
+		var side := float(id % 2)
+		var row := floori(id / 2.0)
+		var offset_y := maxf(123.0, view.y * 0.235) * row + margin
+		panel.anchor_left = side
+		panel.anchor_right = side
+		panel.offset_left = margin if side == 0.0 else -width - margin
+		panel.offset_right = panel.offset_left + width
+		panel.offset_top = offset_y
+		panel.offset_bottom = offset_y + 108.0
 
-	var is_active: bool = (
-		data.player_id ==
-		player_manager.active_player_index
-	)
+func _text(parent: Container, text: String, font_size: int, tint: Color = UI.NIGHT_TEXT) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	parent.add_child(label)
+	return label
 
+func create_player_card(data: PlayerData) -> void:
+	var is_active: bool = data.player_id == player_manager.active_player_index and not data.is_bankrupt
 	var panel := PanelContainer.new()
-
-	var style := StyleBoxFlat.new()
-
-	style.bg_color = Color("#203731")
-
-	style.set_corner_radius_all(9)
-	style.set_border_width_all(1)
-	style.border_color = Color("#A18D59")
-
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-
-	if data.is_bankrupt:
-		style.bg_color = Color("#454B50")
-	elif is_active:
-		style.bg_color = Color("#31584B")
-
-		style.set_border_width_all(2)
-
-		style.border_color = data.player_color
-
-	panel.add_theme_stylebox_override(
-		"panel",
-		style
-	)
-
-	players_list.add_child(panel)
+	panel.name = "Seat%d" % data.player_id
+	panel.set_meta("seat", data.player_id)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var anchors := [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0.5), Vector2(1, 0.5)]
-	var anchor: Vector2 = anchors[data.player_id % 6]
-	panel.anchor_left = anchor.x
-	panel.anchor_right = anchor.x
-	panel.anchor_top = anchor.y
-	panel.anchor_bottom = anchor.y
-	panel.offset_left = 18.0 if anchor.x == 0 else -338.0
-	panel.offset_right = panel.offset_left + 320.0
-	panel.offset_top = 18.0 if anchor.y == 0 else (-245.0 if anchor.y == 1 else -80.0)
-	panel.offset_bottom = panel.offset_top + 160.0
+	var style := UI.night_panel(UI.NIGHT_SURFACE, 14, UI.NIGHT_MINT if is_active else Color.TRANSPARENT, 10)
+	panel.add_theme_stylebox_override("panel", style)
+	players_list.add_child(panel)
 
 	var content := VBoxContainer.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 3)
 	panel.add_child(content)
-
 	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(header)
-	var avatar := TextureRect.new()
-	avatar.texture = load("res://assets/images/avatars/player_%d.png" % (data.player_id + 1)) as Texture2D
-	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	avatar.custom_minimum_size = Vector2(62, 62)
-	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_child(avatar)
+	var token := Panel.new()
+	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	token.custom_minimum_size = Vector2(11, 11)
+	token.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	token.add_theme_stylebox_override("panel", UI.night_panel(data.player_color, 6, Color.TRANSPARENT, 0))
+	header.add_child(token)
+	var player_name := _text(header, data.player_name, 21)
+	player_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
-	var color_rect := ColorRect.new()
-
-	color_rect.color = data.player_color
-
-	color_rect.custom_minimum_size = \
-		Vector2(12, 12)
-
-	color_rect.size_flags_vertical = \
-		Control.SIZE_SHRINK_CENTER
-
-	header.add_child(color_rect)
-
-	var name_label := Label.new()
-
-	name_label.text = data.player_name
-
-	if data.is_bankrupt:
-		name_label.text += " (Phá sản)"
-	elif data.is_in_jail:
-		name_label.text += " (Trong tù)"
-	if is_active:
-		name_label.text += " *"
-
-	name_label.add_theme_font_size_override(
-		"font_size", 23
-	)
-
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	header.add_child(name_label)
-
-	var money_label := Label.new()
-
-	money_label.text = "$%d" % data.money
-
-	money_label.add_theme_font_size_override(
-		"font_size", 34
-	)
-
-	money_label.add_theme_color_override(
-		"font_color",
-		Color("#E8D39C")
-	)
-
-	content.add_child(money_label)
-
-	var property_label := Label.new()
-
-	property_label.text = "Tài sản: %d" % data.get_property_count()
-
-	property_label.add_theme_font_size_override(
-		"font_size", 19
-	)
+	var assets := HBoxContainer.new()
+	assets.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(assets)
+	var cash := _text(assets, "$%d" % data.money, 25)
+	cash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cash.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_text(assets, "%d tài sản" % data.get_property_count(), 16, UI.NIGHT_MUTED)
 
 	var footer := HBoxContainer.new()
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(footer)
-	property_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(property_label)
+	var caption := "Phá sản" if data.is_bankrupt else ("Đang lượt" if is_active else ("Trong tù" if data.is_in_jail else ""))
+	if is_active and data.is_in_jail:
+		caption = "Đang lượt · Trong tù"
+	var tint := UI.NIGHT_DANGER if data.is_bankrupt or data.is_in_jail else UI.NIGHT_MINT
+	var badge := _text(footer, caption, 15, tint)
+	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if NetworkManager.match_started and NetworkManager.is_connected:
-		var ping := Label.new()
-		ping.add_theme_font_size_override("font_size", 19)
-		footer.add_child(ping)
+		var ping := _text(footer, "", 15, UI.NIGHT_MUTED)
 		var id := NetworkManager.seat_peer_id(data.player_id)
 		latency_labels[id] = ping
 		NetworkManager.update_latency_label(ping, id)
-	
+
 func update_end_turn_button() -> void:
 	if not is_instance_valid(end_turn_button):
 		return

@@ -1,74 +1,159 @@
 extends Control
 
+const UI = preload("res://scripts/ui/ui_theme.gd")
 const Branding = preload("res://scripts/ui/branding.gd")
 const Settings = preload("res://scripts/ui/game_settings.gd")
+var preview_in_match: bool = false
 var values: Dictionary
 var fields: Dictionary = {}
 var status: Label
-var saved_audio: Dictionary = {}
+var committed_values: Dictionary = {}
 var populating: bool = false
 var audio_dirty: bool = false
+var graphics_dirty: bool = false
 
 func _ready() -> void:
-	theme = Branding.build_theme()
+	theme = UI.night() if preview_in_match else Branding.build_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	Branding.add_background(self)
-	var scroll := ScrollContainer.new()
-	add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not preview_in_match:
+		Branding.add_background(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	scroll.follow_focus = true
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Branding.panel_style())
+	panel.add_theme_stylebox_override("panel", UI.night_panel(UI.NIGHT_SURFACE, 18, Color.TRANSPARENT, 18) if preview_in_match else Branding.panel_style())
 	center.add_child(panel)
 	var root := VBoxContainer.new()
-	root.custom_minimum_size.x = 700
-	root.add_theme_constant_override("separation", 5)
+	root.add_theme_constant_override("separation", 14)
 	panel.add_child(root)
-	Branding.add_logo(root, 80)
-	label(root, "CÀI ĐẶT")
-	slider(root, "master", "Âm lượng tổng (%)", 0, 100, 1)
-	slider(root, "music", "Nhạc nền (%)", 0, 100, 1)
-	slider(root, "sfx", "Hiệu ứng (%)", 0, 100, 1)
-	label(root, "Độ phân giải cửa sổ")
+	Branding.add_logo(root, 76)
+	_section(root, "CÀI ĐẶT")
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(tabs)
+	tabs.add_theme_font_size_override("font_size", 24)
+	tabs.add_theme_stylebox_override("tab_selected", _tab_style(Color("#386455"), UI.NIGHT_MINT if preview_in_match else Color("#E8D39C")))
+	tabs.add_theme_stylebox_override("tab_unselected", _tab_style(Color("#203A40"), Color("#536D64")))
+	tabs.add_theme_stylebox_override("tab_hovered", _tab_style(Color("#31564D"), Color("#BBA36D")))
+	tabs.add_theme_color_override("font_selected_color", UI.NIGHT_MINT if preview_in_match else Color("#F5E2AE"))
+	tabs.add_theme_stylebox_override("panel", _tab_style(Color("#142B30"), Color("#536D64")))
+	var audio := _settings_tab(tabs, "Âm thanh")
+	var display_page := _settings_tab(tabs, "Màn hình & Map")
+	var columns := BoxContainer.new()
+	columns.add_theme_constant_override("separation", 32)
+	display_page.add_child(columns)
+	var display := VBoxContainer.new()
+	var map := VBoxContainer.new()
+	for column in [display, map]:
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 18)
+		columns.add_child(column)
+	audio.alignment = BoxContainer.ALIGNMENT_CENTER
+	audio.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_section(audio, "ÂM LƯỢNG")
+	_section(display, "HIỂN THỊ")
+	_section(map, "ĐỒ HỌA BÀN CỜ")
+	slider(audio, "master", "Âm lượng tổng (%)", 0, 100, 1)
+	slider(audio, "music", "Nhạc nền (%)", 0, 100, 1)
+	slider(audio, "sfx", "Hiệu ứng (%)", 0, 100, 1)
+	button(audio, "NGHE THỬ HIỆU ỨNG", func(): AudioManager.play_sfx("money_gain"))
+	label(display, "Độ phân giải cửa sổ")
 	var resolution := OptionButton.new()
 	for size_value in Settings.SIZES:
 		resolution.add_item("%d x %d" % [size_value.x, size_value.y])
-	root.add_child(resolution)
+	display.add_child(resolution)
 	fields["resolution"] = resolution
 	resolution.disabled = OS.has_feature("web")
 	for key in ["fullscreen", "vsync"]:
 		var check := CheckButton.new()
 		check.text = "Toàn màn hình" if key == "fullscreen" else "VSync"
 		check.disabled = OS.has_feature("web")
-		root.add_child(check)
+		display.add_child(check)
 		fields[key] = check
 	if OS.has_feature("web"):
-		label(root, "Hiển thị do trình duyệt quản lý.")
-	label(root, "Giới hạn FPS")
+		label(display, "Hiển thị do trình duyệt quản lý.")
+	label(display, "Giới hạn FPS")
 	var fps_limit := OptionButton.new()
 	for limit in Settings.FPS_LIMITS:
 		fps_limit.add_item("Không giới hạn" if limit == 0 else "%d FPS" % limit)
-	root.add_child(fps_limit)
+	display.add_child(fps_limit)
 	fields["fps_limit"] = fps_limit
 	var show_fps := CheckButton.new()
 	show_fps.text = "Hiển thị FPS trong trận"
-	root.add_child(show_fps)
+	display.add_child(show_fps)
 	fields["show_fps"] = show_fps
-	label(root, "Camera bàn cờ: cố định")
-	button(root, "NGHE THỬ HIỆU ỨNG", func(): AudioManager.play_sfx("money_gain"))
-	button(root, "LƯU VÀ ÁP DỤNG", save)
-	button(root, "KHÔI PHỤC MẶC ĐỊNH", reset_defaults)
-	button(root, "QUAY LẠI", queue_free)
+	var sharp_render := CheckButton.new()
+	sharp_render.text = "Tăng độ nét 3D khi cửa sổ nhỏ"
+	sharp_render.disabled = OS.has_feature("web")
+	map.add_child(sharp_render)
+	fields["sharp_render"] = sharp_render
+	slider(map, "map_brightness", "Độ sáng map (%)", 50, 150, 5)
+	slider(map, "render_quality", "Chất lượng render 3D (%)", 75, 200, 5)
+	label(map, "Khử răng cưa 3D (MSAA)")
+	var msaa := OptionButton.new()
+	for option in ["Tắt", "2x", "4x", "8x"]:
+		msaa.add_item(option)
+	map.add_child(msaa)
+	fields["msaa"] = msaa
+	msaa.item_selected.connect(func(_index: int): preview_graphics())
+	sharp_render.toggled.connect(func(_enabled: bool): preview_graphics())
+	label(map, "Camera bàn cờ: cố định")
+	var footer := BoxContainer.new()
+	root.add_child(footer)
+	footer.add_theme_constant_override("separation", 12)
+	var save_button := button(footer, "LƯU VÀ ÁP DỤNG", save)
+	if preview_in_match:
+		UI.night_action(save_button)
+	else:
+		UI.emphasize(save_button)
+	button(footer, "KHÔI PHỤC MẶC ĐỊNH", reset_defaults)
+	button(footer, "QUAY LẠI", queue_free)
 	status = Label.new()
+	status.custom_minimum_size.y = 28
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
-	saved_audio = Settings.load_values()
-	populate(saved_audio)
+	var fit_panel := func():
+		panel.custom_minimum_size = Vector2(clampf(size.x - 32.0, 280.0, 1160.0), clampf(size.y - 28.0, 360.0, 920.0))
+		columns.vertical = size.x < 820.0
+		footer.vertical = size.x < 760.0
+	resized.connect(fit_panel)
+	fit_panel.call()
+	committed_values = Settings.load_values()
+	populate(committed_values)
+
+func _settings_tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	tabs.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 14)
+	scroll.add_child(content)
+	return content
+
+func _tab_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 24
+	style.content_margin_right = 24
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	return style
+
+func _section(parent: VBoxContainer, title: String) -> void:
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 26)
+	heading.add_theme_color_override("font_color", UI.NIGHT_MINT if preview_in_match else Color("#E8D39C"))
+	parent.add_child(heading)
+	parent.add_child(HSeparator.new())
 
 func label(parent: VBoxContainer, title: String) -> void:
 	var item := Label.new()
@@ -86,24 +171,28 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 	item.min_value = low
 	item.max_value = high
 	item.step = step_value
-	item.custom_minimum_size.y = 24
+	item.custom_minimum_size.y = 34
 	parent.add_child(item)
 	var readout := Label.new()
 	header.add_child(readout)
 	readout.text = str(item.value)
 	item.value_changed.connect(func(v: float):
-		readout.text = str(v)
+		readout.text = str(int(v))
 		if not populating and key in ["master", "music", "sfx"]:
 			preview_audio()
+		elif not populating and key in ["map_brightness", "render_quality"]:
+			preview_graphics()
 	)
 	fields[key] = item
 
-func button(parent: VBoxContainer, title: String, action: Callable) -> void:
+func button(parent: Container, title: String, action: Callable) -> Button:
 	var item := Button.new()
 	item.text = title
-	item.custom_minimum_size.y = 34
+	item.custom_minimum_size.y = 48
+	item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(item)
 	item.pressed.connect(action)
+	return item
 
 func populate(source: Dictionary) -> void:
 	populating = true
@@ -130,11 +219,30 @@ func preview_audio() -> void:
 func reset_defaults() -> void:
 	populate(Settings.DEFAULTS)
 	preview_audio()
+	preview_graphics()
 	status.text = "Đang nghe thử mặc định. Bấm Lưu để giữ cài đặt."
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		queue_free()
+
+func preview_graphics() -> void:
+	if populating or status == null:
+		return
+	for key in ["map_brightness", "render_quality"]:
+		values[key] = int(fields[key].value)
+	values["msaa"] = fields["msaa"].selected
+	values["sharp_render"] = fields["sharp_render"].button_pressed
+	Settings.apply_graphics(values)
+	graphics_dirty = true
+	status.text = "Đang xem thử. Bấm Lưu để giữ cài đặt."
+
 func _exit_tree() -> void:
-	if audio_dirty and not saved_audio.is_empty():
-		Settings.apply_audio(saved_audio)
+	if graphics_dirty and not committed_values.is_empty():
+		Settings.apply_graphics(committed_values)
+	if audio_dirty and not committed_values.is_empty():
+		Settings.apply_audio(committed_values)
 
 func save() -> void:
 	for key in fields:
@@ -146,10 +254,14 @@ func save() -> void:
 		elif field is CheckButton:
 			values[key] = field.button_pressed
 	var error := Settings.save_values(values)
-	if error != OK:
+	if error != OK: 
 		status.text = "Không lưu được cài đặt: %s" % error
 		return
-	Settings.apply(values)
-	saved_audio = values.duplicate()
+	var display_changed := false
+	for key in ["resolution", "fullscreen", "vsync"]:
+		display_changed = display_changed or values[key] != committed_values[key]
+	Settings.apply(values, display_changed)
+	committed_values = values.duplicate()
 	audio_dirty = false
+	graphics_dirty = false
 	status.text = "Đã lưu và áp dụng cài đặt."

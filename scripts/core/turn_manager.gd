@@ -31,6 +31,7 @@ var last_tick_ms: int = 0
 
 var current_state: TurnState = TurnState.WAITING_ROLL
 
+var first_turn_seat: int = 0
 var turn_number: int = 1
 var round_number: int = 1
 
@@ -49,6 +50,9 @@ func update_clock() -> void:
 	if not game_started or current_state == TurnState.GAME_OVER:
 		return
 	var now: int = Time.get_ticks_msec()
+	if NetworkManager.recovery_blocks_gameplay() or (not NetworkManager.match_started and get_tree().has_meta("local_menu_open")):
+		last_tick_ms = now
+		return
 	elapsed_seconds += float(now - last_tick_ms) / 1000.0
 	last_tick_ms = now
 	if game_mode == GameMode.TIMED and elapsed_seconds >= time_limit_minutes * 60:
@@ -76,7 +80,7 @@ func finish_game(reason: String) -> void:
 	game_finished.emit(reason)
 
 
-func start_game() -> void:
+func start_game(first_seat: int = 0) -> void:
 	elapsed_seconds = 0.0
 	time_expired = false
 	finish_reason = ""
@@ -88,7 +92,8 @@ func start_game() -> void:
 	consecutive_doubles = 0
 	rolled_double = false
 
-	player_manager.set_active_player(0)
+	first_turn_seat = clampi(first_seat, 0, player_manager.get_player_count() - 1)
+	player_manager.set_active_player(first_turn_seat)
 
 	start_turn()
 
@@ -223,13 +228,12 @@ func end_turn() -> void:
 		player_manager.active_player_index
 
 	for i in range(count):
-		next_index += 1
+		next_index = (next_index + 1) % count
 
-		if next_index >= count:
+		if next_index == first_turn_seat:
 			if game_mode == GameMode.TIMED and time_expired:
 				finish_game("time_limit")
 				return
-			next_index = 0
 			round_number += 1
 
 		var next_player: PlayerData = \

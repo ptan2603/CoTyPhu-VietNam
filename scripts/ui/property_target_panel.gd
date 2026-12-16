@@ -5,15 +5,22 @@ signal target_selected(tile_id: int)
 var items: VBoxContainer
 var heading: Label
 var pending: bool = false
+@onready var board: Node3D = $"../../Board"
+var markers: Dictionary = {}
+var board_mode: bool = false
+var outer_scroll: ScrollContainer
+var bg: ColorRect
+var banner: Label
+var cancel_button: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
+	bg = ColorRect.new()
 	bg.color = Color(0, 0, 0, 0.75)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var outer_scroll := ScrollContainer.new()
+	outer_scroll = ScrollContainer.new()
 	add_child(outer_scroll)
 	outer_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	outer_scroll.follow_focus = true
@@ -38,31 +45,73 @@ func _ready() -> void:
 	items.add_theme_constant_override("separation", 8)
 	items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(items)
+	banner = Label.new()
+	banner.add_theme_font_size_override("font_size", 30)
+	banner.add_theme_color_override("font_color", Color("ffe082"))
+	banner.add_theme_color_override("font_outline_color", Color("14252e"))
+	banner.add_theme_constant_override("outline_size", 8)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(banner)
+	cancel_button = Button.new()
+	cancel_button.text = "Không tổ chức lễ hội"
+	cancel_button.add_theme_font_size_override("font_size", 24)
+	cancel_button.pressed.connect(_choose.bind(-1))
+	add_child(cancel_button)
+	visibility_changed.connect(func():
+		if not visible and board_mode:
+			_clear_board_mode()
+	)
 	hide()
 
+func _clear_board_mode() -> void:
+	board.clear_selection_visuals()
+	for marker in markers.values():
+		remove_child(marker)
+		marker.queue_free()
+	markers.clear()
+	board_mode = false
+	banner.hide()
+	cancel_button.hide()
+
+func _process(_delta: float) -> void:
+	if not visible or not board_mode:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	banner.position = Vector2(0, size.y * 0.38)
+	banner.size.x = size.x
+	cancel_button.reset_size()
+	cancel_button.position = Vector2((size.x - cancel_button.size.x) * 0.5, size.y * 0.46)
+	for id in markers:
+		var marker: Button = markers[id]
+		var world: Vector3 = board.to_global(board.get_tile_position(id) + Vector3.UP * 0.65)
+		marker.reset_size()
+		marker.position = camera.unproject_position(world) - marker.size * 0.5
+
 func open_targets(title: String, ids: Array[int], properties: PropertyManager, players: Node, allow_cancel: bool = false) -> void:
-	heading.text = title + " — Chọn một tài sản"
-	for child in items.get_children():
-		items.remove_child(child)
-		child.queue_free()
+	_clear_board_mode()
+	board_mode = true
+	outer_scroll.hide()
+	bg.hide()
+	banner.text = title + " — Chọn ô đang sáng"
+	banner.show()
+	cancel_button.visible = allow_cancel
+	var empty: Array[int] = []
+	board.show_selection_visuals(ids, empty)
 	for tile_id in ids:
-		var tile: Dictionary = BoardDataManager.get_tile(tile_id)
-		var owner: PlayerData = players.get_player(properties.get_owner_id(tile_id))
 		var button := Button.new()
-		button.text = "%s | %s | %s" % [str(tile.get("name", "")), owner.player_name, properties.building_manager.get_level_text(tile_id)]
-		button.custom_minimum_size.y = 66
-		button.add_theme_font_size_override("font_size", 25)
+		button.text = "CHỌN"
+		button.tooltip_text = str(BoardDataManager.get_tile(tile_id).get("name", ""))
+		button.add_theme_font_size_override("font_size", 20)
+		button.custom_minimum_size = Vector2(80, 42)
 		button.pressed.connect(_choose.bind(tile_id))
-		items.add_child(button)
-	if allow_cancel:
-		var cancel := Button.new()
-		cancel.text = "Không tổ chức lễ hội"
-		cancel.custom_minimum_size.y = 66
-		cancel.add_theme_font_size_override("font_size", 25)
-		cancel.pressed.connect(_choose.bind(-1))
-		items.add_child(cancel)
+		add_child(button)
+		markers[tile_id] = button
 	pending = true
 	show()
+	_process(0.0)
+
 
 func _choose(tile_id: int) -> void:
 	if not pending:
@@ -73,6 +122,9 @@ func _choose(tile_id: int) -> void:
 
 
 func open_recipients(ids: Array[int], players: Node) -> void:
+	_clear_board_mode()
+	outer_scroll.show()
+	bg.show()
 	heading.text = "Tặng tài sản — Chọn người nhận"
 	for child in items.get_children():
 		items.remove_child(child)

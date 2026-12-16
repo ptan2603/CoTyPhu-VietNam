@@ -9,6 +9,7 @@ var player_name: String = ""
 var player_color: Color = Color.WHITE
 
 var money: int = 1500
+var taxable_income: int = 0
 var tile_position: int = 0
 
 var property_purchase_count: int = 0
@@ -46,11 +47,13 @@ func _init(
 	money = starting_money
 
 
-func add_money(amount: int) -> void:
+func add_money(amount: int, count_as_income: bool = true) -> void:
 	if amount <= 0:
 		return
 
 	money += amount
+	if count_as_income:
+		taxable_income += amount
 	record_stat("money_earned", amount)
 
 	data_changed.emit()
@@ -108,6 +111,7 @@ func to_dictionary() -> Dictionary:
 		"player_name": player_name,
 		"player_color": player_color.to_html(),
 		"money": money,
+		"taxable_income": taxable_income,
 		"tile_position": tile_position,
 		"property_purchase_count": property_purchase_count,
 		"owned_properties": owned_properties.duplicate(),

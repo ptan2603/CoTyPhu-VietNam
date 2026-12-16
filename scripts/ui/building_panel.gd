@@ -9,8 +9,6 @@ var info: Label
 var summary: Label
 var sell: Button
 var auto_button: Button
-var bankrupt_button: Button
-var dialog: ConfirmationDialog
 var panel: PanelContainer
 var markers: Dictionary = {}
 var choices: Dictionary = {}
@@ -19,18 +17,17 @@ var available: Array[int] = []
 var pending: bool = false
 var debtor: PlayerData
 var debt: int
-var items: VBoxContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.35)
+	bg.color = Color(0, 0, 0, 0.0)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel = PanelContainer.new()
-	panel.custom_minimum_size.x = 640
+	panel.custom_minimum_size.x = 440
 	add_child(panel)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#152B30")
@@ -39,69 +36,49 @@ func _ready() -> void:
 	style.border_color = Color("#C5AD73")
 	style.content_margin_left = 12
 	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
 	panel.add_theme_stylebox_override("panel", style)
 	var content := VBoxContainer.new()
 	panel.add_child(content)
+	content.add_theme_constant_override("separation", 4)
 	var title := Label.new()
 	title.text = "CHỌN TÀI SẢN ĐỂ BÁN"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color("#FFD58A"))
 	content.add_child(title)
 	info = Label.new()
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.add_theme_font_size_override("font_size", 25)
+	info.add_theme_font_size_override("font_size", 22)
 	content.add_child(info)
 	summary = Label.new()
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	summary.add_theme_font_size_override("font_size", 25)
+	summary.add_theme_font_size_override("font_size", 22)
 	content.add_child(summary)
 	var row := HBoxContainer.new()
 	content.add_child(row)
-	bankrupt_button = Button.new()
-	bankrupt_button.text = "PHÁ SẢN"
-	bankrupt_button.pressed.connect(_ask_bankruptcy)
-	row.add_child(bankrupt_button)
 	auto_button = Button.new()
 	auto_button.text = "BÁN TỰ ĐỘNG"
 	auto_button.pressed.connect(_auto_select)
 	row.add_child(auto_button)
-	var toggle_list := Button.new()
-	toggle_list.text = "DANH SÁCH"
-	row.add_child(toggle_list)
-	for button in [bankrupt_button, auto_button, toggle_list]:
-		button.add_theme_font_size_override("font_size", 23)
-		button.custom_minimum_size.y = 52
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = 220
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	content.add_child(scroll)
-	items = VBoxContainer.new()
-	items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(items)
-	scroll.hide()
-	toggle_list.pressed.connect(func(): scroll.visible = not scroll.visible)
+	auto_button.add_theme_font_size_override("font_size", 19)
+	auto_button.custom_minimum_size.y = 42
+	auto_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell = Button.new()
-	sell.custom_minimum_size.y = 60
-	sell.add_theme_font_size_override("font_size", 26)
+	sell.custom_minimum_size.y = 42
+	sell.add_theme_font_size_override("font_size", 19)
+	sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell.pressed.connect(_confirm)
-	content.add_child(sell)
-	dialog = ConfirmationDialog.new()
-	dialog.title = "Xác nhận phá sản"
-	dialog.dialog_text = "Bán toàn bộ tài sản còn lại để trả nợ. Nếu vẫn thiếu tiền, bạn sẽ phá sản."
-	dialog.confirmed.connect(_confirm_bankruptcy)
-	add_child(dialog)
+	row.add_child(sell)
 	visibility_changed.connect(func():
 		if not visible:
 			pending = false
-			dialog.hide()
+			board.clear_selection_visuals()
 	)
 	hide()
 
-func show_debt(player: PlayerData, amount: int, reason: String, recipient: String) -> void:
+func show_debt(player: PlayerData, amount: int, _reason: String, _recipient: String) -> void:
 	debtor = player
 	debt = amount
 	selected.clear()
@@ -110,20 +87,10 @@ func show_debt(player: PlayerData, amount: int, reason: String, recipient: Strin
 		marker.queue_free()
 	markers.clear()
 	choices.clear()
-	for child in items.get_children():
-		items.remove_child(child)
-		child.queue_free()
-	info.text = "%s → %s\nPhải trả: $%d | Hiện có: $%d" % [reason, recipient, amount, player.money]
+	info.text = "Phải trả: $%d" % amount
 	available = property_manager.get_liquidatable_tiles(player.player_id)
 	for tile_id in available:
 		var tile: Dictionary = BoardDataManager.get_tile(tile_id)
-		var check := CheckBox.new()
-		check.text = "%s | $%d" % [str(tile.get("name", "")), property_manager.get_liquidation_value(tile_id)]
-		check.custom_minimum_size.y = 48
-		check.add_theme_font_size_override("font_size", 24)
-		check.toggled.connect(_toggle.bind(tile_id))
-		items.add_child(check)
-		choices[tile_id] = check
 		var marker := Button.new()
 		marker.toggle_mode = true
 		marker.add_theme_font_size_override("font_size", 24)
@@ -137,6 +104,7 @@ func show_debt(player: PlayerData, amount: int, reason: String, recipient: Strin
 	pending = true
 	_refresh()
 	show()
+	board.show_selection_visuals(available, selected)
 	_layout_markers()
 
 func _process(_delta: float) -> void:
@@ -149,9 +117,10 @@ func _layout_markers() -> void:
 		return
 	panel.reset_size()
 	panel.position = (size - panel.size) * 0.5
+	panel.position.y -= 35.0
 	for tile_id in markers:
 		var marker: Button = markers[tile_id]
-		var world: Vector3 = board.to_global(board.get_tile_position(tile_id) + Vector3.UP * 0.55)
+		var world: Vector3 = board.to_global(board.get_tile_position(tile_id) + Vector3.UP * 0.65)
 		var point := camera.unproject_position(world)
 		marker.reset_size()
 		marker.position = point - marker.size * 0.5
@@ -165,25 +134,21 @@ func _toggle(checked: bool, tile_id: int) -> void:
 	elif not checked:
 		selected.erase(tile_id)
 	_refresh()
+	board.show_selection_visuals(available, selected)
 
 func _refresh() -> void:
 	var total: int = 0
-	var all_value: int = 0
 	for tile_id in available:
-		all_value += property_manager.get_liquidation_value(tile_id)
 		var checked := selected.has(tile_id)
 		markers[tile_id].set_pressed_no_signal(checked)
 		markers[tile_id].text = ("✓ " if checked else "") + "$%d" % property_manager.get_liquidation_value(tile_id)
 		markers[tile_id].disabled = not pending
-		choices[tile_id].set_pressed_no_signal(checked)
-		choices[tile_id].disabled = not pending
 		if checked:
 			total += property_manager.get_liquidation_value(tile_id)
-	summary.text = "Tiền bán: $%d | Còn thiếu: $%d" % [total, maxi(0, debt - debtor.money - total)]
+	summary.text = "Còn thiếu: $%d" % maxi(0, debt - debtor.money - total)
 	sell.text = "BÁN %d TÀI SẢN" % selected.size()
 	sell.disabled = selected.is_empty() or not pending
 	auto_button.disabled = not pending
-	bankrupt_button.disabled = not pending or debtor.money + all_value >= debt
 
 func _auto_select() -> void:
 	if not pending:
@@ -198,16 +163,7 @@ func _auto_select() -> void:
 		selected.append(tile_id)
 		total += property_manager.get_liquidation_value(tile_id)
 	_refresh()
-
-func _ask_bankruptcy() -> void:
-	if pending and not bankrupt_button.disabled:
-		dialog.popup_centered()
-
-func _confirm_bankruptcy() -> void:
-	if not pending or bankrupt_button.disabled:
-		return
-	selected.assign(available)
-	_confirm()
+	board.show_selection_visuals(available, selected)
 
 func _confirm() -> void:
 	if not pending or selected.is_empty():

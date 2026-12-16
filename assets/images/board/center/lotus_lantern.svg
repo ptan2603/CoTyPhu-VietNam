@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="108" viewBox="0 0 160 108">
+ <defs>
+  <radialGradient id="a"><stop stop-color="#ffd287" stop-opacity=".60"/><stop offset=".50" stop-color="#e99548" stop-opacity=".25"/><stop offset="1" stop-color="#b46b32" stop-opacity="0"/></radialGradient>
+  <linearGradient id="b" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff2c2"/><stop offset="1" stop-color="#d18443"/></linearGradient>
+ </defs>
+ <ellipse cx="80" cy="53" rx="73" ry="49" fill="url(#a)"/>
+ <g fill="#edb26c"><rect x="34" y="89" width="92" height="2" rx="1" opacity=".32"/><rect x="57" y="98" width="46" height="2" rx="1" opacity=".21"/></g>
+ <path d="M80 82c-21 0-36-9-46-27 16-2 30 4 37 12C66 51 70 41 80 29c10 12 14 22 9 38 7-8 21-14 37-12-10 18-25 27-46 27Z" fill="url(#b)" stroke="#fff0bd" stroke-width="1.7" stroke-linejoin="round"/>
+ <path d="M80 76c-5-8-6-22 0-31 6 9 5 23 0 31Z" fill="#fff2c6"/>
+ <path d="M65 82h30" fill="none" stroke="#bd7748" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

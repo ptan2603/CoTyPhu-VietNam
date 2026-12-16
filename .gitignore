@@ -1,8 +1,35 @@
-# Godot 4+ specific ignores
+# Godot
 .godot/
 /android/
+
 # Exported game
 build/
+builds/
+*.exe
+*.pck
+*.wasm
+
+# Cloudflare
+tools/cloudflare/cloudflared.exe
+.cloudflared/
 
 # Temporary files
 *.tmp
+*.log
+*.bak
+
+# Compressed files
+*.zip
+*.rar
+*.7z
+
+# Sensitive information
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+
+# Windows
+Thumbs.db
+Desktop.ini

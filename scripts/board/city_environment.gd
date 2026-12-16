@@ -42,7 +42,7 @@ func _surface(dim: Vector3, pos: Vector3, key: String, repeat: float) -> void:
 	mesh.size = dim
 	var mat := StandardMaterial3D.new()
 	mat.roughness = 1.0
-	mat.albedo_color = Color("#A5B09A") if key == "grass" else Color("#C5C5C5")
+	mat.albedo_color = Color("#89947F") if key == "grass" else Color("#A9A9A9")
 	mat.albedo_texture = load(ROOT + key + ".png") as Texture2D
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mat.uv1_scale = Vector3(repeat, repeat, 1)

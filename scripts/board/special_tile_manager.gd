@@ -12,17 +12,37 @@ const MAX_JAIL_TURNS: int = 3
 @onready var card_manager = $"../CardManager"
 
 
-func get_tax(tile_id: int) -> int:
-	var tile: Dictionary = \
-		BoardDataManager.get_tile(tile_id)
+func describe_board_tax(tile_id: int, player: PlayerData) -> Dictionary:
+	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
+	if str(tile.get("type", "")) != "tax" or player == null:
+		return {}
+	var basis: String = str(tile.get("tax_basis", ""))
+	var rate: int = clampi(int(tile.get("tax_rate", 0)), 0, 100)
+	var base: int = 0
+	if basis == "income":
+		base = maxi(0, player.taxable_income)
+	elif basis == "assets":
+		for id in property_manager.get_liquidatable_tiles(player.player_id):
+			base += property_manager.get_asset_value(id)
+	return {"name": str(tile.get("name", "Thuế")), "basis": basis, "base": base, "rate": rate,
+		"amount": floori(float(base) * rate / 100.0)}
 
-	if str(tile.get("type", "")) != "tax":
-		return 0
 
-	return maxi(
-		0,
-		int(tile.get("amount", 0))
-	)
+func assess_board_tax(tile_id: int, player: PlayerData) -> Dictionary:
+	var tax: Dictionary = describe_board_tax(tile_id, player)
+	if str(tax.get("basis", "")) == "income":
+		# Never tax the same income again. Settlements use this fixed assessment.
+		player.taxable_income = 0
+	return tax
+
+
+func board_tax_reason(tax: Dictionary) -> String:
+	var name: String = str(tax.get("name", "Thuế"))
+	if int(tax.get("amount", 0)) <= 0:
+		if int(tax.get("base", 0)) > 0:
+			return "%s: $0 sau làm tròn" % name
+		return "%s: không có %s để tính thuế" % [name, "thu nhập" if tax.get("basis") == "income" else "tài sản"]
+	return "%s (%d%% × $%d)" % [name, int(tax["rate"]), int(tax["base"])]
 
 
 func calculate_repair_cost(
@@ -46,7 +66,7 @@ func calculate_repair_cost(
 		var level: int = \
 			building_manager.get_level(tile_id)
 
-		if level == 5:
+		if level == BuildingManager.HOTEL_LEVEL:
 			total += hotel_fee
 		else:
 			total += level * house_fee
@@ -240,11 +260,3 @@ func get_jail_fine(player_id: int) -> int:
 	if effects != null:
 		return effects.preview_fee(player_id, JAIL_FINE)
 	return JAIL_FINE
-
-func get_jail_visit_fee(visitor_id: int) -> int:
-	var count: int = 0
-	for id in range(player_manager.get_player_count()):
-		var prisoner: PlayerData = player_manager.get_player(id)
-		if prisoner != null and id != visitor_id and prisoner.is_in_jail and not prisoner.is_bankrupt:
-			count += 1
-	return count * 50

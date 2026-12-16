@@ -3,6 +3,7 @@ extends Node3D
 
 const FEEDBACK_SCRIPT = preload("res://scripts/ui/gameplay_feedback.gd")
 var gameplay_feedback: CanvasLayer
+var sync_color_groups_on_snapshot := false
 
 const FESTIVAL_FEE: int = 50
 
@@ -60,6 +61,10 @@ var is_moving: bool = false
 var turn_label: Label
 var status_label: Label
 var clock_label: Label
+var clock_display_second: int = -1
+var clock_display_mode: int = -1
+var clock_display_phase: int = -1
+var recovery_display_second: int = -1
 const DICE_ANIMATION_TIME: float = 1.25
 const STEP_TRAVEL_TIME: float = 0.12
 const STEP_PRESS_TIME: float = 0.10
@@ -70,6 +75,10 @@ var player_hud: Control
 var dice_tween: Tween
 var dice_result_text: String = ""
 var online_tween: Tween
+var roll_destination_outline: Node3D
+var landed_tile_outline: Node3D
+var online_start_reward_seat: int = -1
+var online_start_visual_amount: int = 0
 var snapshot_wait: float = 0.0
 var debt_ui_revision: int = -1
 var card_ui_revision: int = -1
@@ -77,13 +86,33 @@ var target_ui_revision: int = -1
 var online_card_depth: int = 0
 const GAME_OVER_PANEL = preload("res://scripts/ui/game_over_panel.gd")
 var game_over_panel: Node
+const NightMapArt = preload("res://scripts/board/night_map_art.gd")
 const UITheme = preload("res://scripts/ui/ui_theme.gd")
+const OpeningDraw = preload("res://scripts/ui/opening_draw.gd")
+var opening_panel: Control
+var opening_order: Array[int] = []
+const RoomSocialPanel = preload("res://scripts/ui/room_social_panel.gd")
+var room_social: Control
 const PauseMenu = preload("res://scripts/ui/pause_menu.gd")
 var pause_menu: Control
 
 
 #var jail_pay_button: Button
 #var jail_card_button: Button
+
+const OfflineRecords = preload("res://scripts/core/offline_records.gd")
+var offline_match_id: String = ""
+const OFFLINE_SAVE = preload("res://scripts/core/offline_checkpoint.gd")
+const OFFLINE_BOT = preload("res://scripts/core/offline_bot.gd")
+var offline_bot: RefCounted
+var bot_input_shield: Control
+
+func is_offline_bot_turn() -> bool:
+	return offline_bot != null and not NetworkManager.match_started and offline_bot.is_turn()
+
+func _is_offline_bot(player: PlayerData) -> bool:
+	return player != null and is_offline_bot_turn() and player.player_id == player_manager.active_player_index
+
 
 func _ready() -> void:
 	AudioManager.play_music("gameplay")
@@ -143,14 +172,21 @@ func _ready() -> void:
 		game_over_panel.leave_button.text = "VỀ MENU CHÍNH"
 	turn_manager.start_game()
 	if NetworkManager.match_started:
+		sync_color_groups_on_snapshot = NetworkManager.restoring_board
 		turn_manager.game_started = false
 		turn_manager.set_message("Online Day 17.3 - Chờ tất cả máy tải bàn cờ")
 		NetworkManager.network_turn_changed.connect(_on_network_test_turn)
+		NetworkManager.opening_started.connect(_open_online_draw)
+		NetworkManager.opening_revealed.connect(_reveal_opening_draw)
 		NetworkManager.host_roll_requested.connect(_host_online_roll)
 		NetworkManager.host_round_boundary.connect(_host_round_boundary)
 		NetworkManager.movement_started.connect(_on_online_movement)
 		NetworkManager.movement_finished.connect(_on_online_movement_end)
 		NetworkManager.snapshot_received.connect(_on_match_snapshot)
+		NetworkManager.recovery_changed.connect(_on_recovery_changed)
+		NetworkManager.recovery_snapshot_needed.connect(_send_match_snapshot)
+		NetworkManager.checkpoint_restoration_requested.connect(_restore_online_checkpoint)
+		_create_recovery_banner()
 		NetworkManager.host_purchase_requested.connect(_host_purchase)
 		NetworkManager.purchase_retry.connect(_open_online_purchase)
 		NetworkManager.purchase_retry.connect(AudioManager.play_sfx.bind("error"))
@@ -186,7 +222,11 @@ func _ready() -> void:
 	pause_menu.resume_requested.connect(_close_pause_menu)
 	pause_menu.leave_requested.connect(_leave_from_pause)
 	pause_menu.settings_closed.connect(_reload_camera_settings)
-	UITheme.apply_to($UI, preload("res://scripts/ui/branding.gd").build_theme())
+	if NetworkManager.match_started and NetworkManager.is_host:
+		pause_menu.add_checkpoint_controls(_save_online_checkpoint)
+	elif not NetworkManager.match_started:
+		pause_menu.add_checkpoint_controls(_save_offline_checkpoint, true)
+	UITheme.apply_to($UI, UITheme.night())
 	dice_label.add_theme_font_size_override("font_size", 22)
 	dice_label.add_theme_color_override("font_color", Color("#E8D39C"))
 	roll_button.custom_minimum_size.y = 48
@@ -205,7 +245,77 @@ func _ready() -> void:
 	gameplay_feedback = FEEDBACK_SCRIPT.new()
 	add_child(gameplay_feedback)
 	gameplay_feedback.setup(self)
+	if not NetworkManager.match_started and not player_manager.offline_bot_seats.is_empty():
+		offline_bot = OFFLINE_BOT.new(self, player_manager.offline_bot_seats, player_manager.offline_bot_difficulty)
+		bot_input_shield = Control.new()
+		bot_input_shield.name = "BotInputShield"
+		bot_input_shield.mouse_filter = Control.MOUSE_FILTER_STOP
+		$UI.add_child(bot_input_shield)
+		bot_input_shield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bot_input_shield.hide()
+	if not NetworkManager.match_started:
+		offline_match_id = OfflineRecords.new_match_id()
+	if not NetworkManager.match_started and get_tree().has_meta("offline_restore"):
+		var saved: Dictionary = get_tree().get_meta("offline_restore")
+		get_tree().remove_meta("offline_restore")
+		if OFFLINE_SAVE.apply(self, saved):
+			gameplay_feedback.sync_color_groups()
+			pause_menu.current_match_saved = true
+			var saved_id: String = saved.get("match_id", "")
+			offline_match_id = saved_id if not saved_id.is_empty() else Marshalls.raw_to_base64(var_to_bytes(saved)).sha256_text()
+			turn_manager.set_message("Đã mở bản lưu • Lượt %d | %s" % [turn_manager.turn_number, turn_manager.status_message])
+		else:
+			turn_manager.game_started = false
+			_return_to_menu.call_deferred()
+			get_tree().set_meta("offline_restore_error", "Bản lưu không khớp với dữ liệu của phiên bản này.")
+	elif not NetworkManager.match_started and get_tree().has_meta("offline_setup"):
+		turn_manager.game_started = false
+		_open_offline_draw()
 	print("[Main] Day 22.3 initialized")
+
+
+func _create_opening_panel() -> void:
+	if is_instance_valid(opening_panel):
+		return
+	opening_panel = OpeningDraw.new()
+	opening_panel.name = "OpeningDraw"
+	$UI.add_child(opening_panel)
+	opening_panel.picked.connect(_pick_opening_card)
+
+func _open_offline_draw() -> void:
+	_create_opening_panel()
+	opening_order = OpeningDraw.shuffled_seats(player_manager.get_player_count())
+	opening_panel.show_choices(opening_order.size(), true, false)
+	await get_tree().create_timer(6.0).timeout
+	if is_inside_tree() and not opening_order.is_empty():
+		_pick_opening_card(0)
+
+func _open_online_draw() -> void:
+	_create_opening_panel()
+	opening_panel.show_choices(NetworkManager.match_seats.size(), NetworkManager.is_host, true)
+
+func _reveal_opening_draw(index: int, seat: int) -> void:
+	var player: PlayerData = player_manager.get_player(seat)
+	if is_instance_valid(opening_panel) and player != null:
+		opening_panel.reveal(index, player.player_name)
+
+func _pick_opening_card(index: int) -> void:
+	if NetworkManager.match_started:
+		NetworkManager.choose_opening_card(index)
+		return
+	if index < 0 or index >= opening_order.size():
+		return
+	var first := opening_order[index]
+	opening_order.clear()
+	_reveal_opening_draw(index, first)
+	await get_tree().create_timer(1.15).timeout
+	if is_inside_tree():
+		opening_panel.hide()
+		turn_manager.start_game(first)
+		update_turn_interface()
+
+func is_opening_draw() -> bool:
+	return is_instance_valid(opening_panel) and opening_panel.visible
 
 
 # Day 24.4.6: visual-only settings, independent of network state.
@@ -214,14 +324,15 @@ func _apply_city_lighting() -> void:
 	if sun != null:
 		sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
 		sun.light_color = Color("#FFF2DF")
-		sun.light_energy = 0.72
+		sun.light_energy = 0.52
 		sun.shadow_enabled = not OS.has_feature("web")
 		sun.directional_shadow_max_distance = 45.0
 	var world := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world != null and world.environment != null:
 		world.environment = world.environment.duplicate() as Environment
 		world.environment.ambient_light_color = Color("#DCE7F5")
-		world.environment.ambient_light_energy = 0.40
+		world.environment.ambient_light_energy = 0.30
+		NightMapArt.install_backdrop(self, world)
 
 
 func _add_readable_hud_background() -> void:
@@ -339,6 +450,8 @@ func _update_auto_end() -> void:
 const AUTO_ACTION_MS: int = 10000
 var auto_action_key: String = ""
 var auto_action_deadline: int = 0
+var auto_action_display_second: int = -2
+var auto_action_suffix: String = ""
 
 func _action_kind() -> String:
 	if not is_instance_valid(player_hud) or turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
@@ -365,15 +478,14 @@ func _action_kind() -> String:
 		return ""
 	return "jail" if player_manager.get_active_player().is_in_jail else "roll"
 
-func _action_key() -> String:
-	var kind := _action_kind()
+func _action_key(kind: String) -> String:
 	if kind.is_empty(): return ""
 	if NetworkManager.match_started:
 		return "%d:%d:%d:%s" % [NetworkManager.test_turn, NetworkManager.test_active_seat, NetworkManager.action_revision, kind]
 	return "%d:%s" % [turn_manager.turn_number, kind]
 
-func _refresh_auto_action() -> void:
-	var key := _action_key()
+func _refresh_auto_action(kind: String) -> void:
+	var key := _action_key(kind)
 	if key != auto_action_key:
 		auto_action_key = key
 		auto_action_deadline = 0
@@ -381,24 +493,29 @@ func _refresh_auto_action() -> void:
 		auto_action_deadline = Time.get_ticks_msec() + AUTO_ACTION_MS
 
 func auto_action_remaining_ms() -> int:
-	if auto_action_deadline == 0 or auto_action_key != _action_key(): return -1
+	if auto_action_deadline == 0 or auto_action_key != _action_key(_action_kind()): return -1
 	return maxi(0, auto_action_deadline - Time.get_ticks_msec())
 
 func _update_auto_action() -> void:
 	if not is_instance_valid(player_hud): return
-	_refresh_auto_action()
-	var ms := auto_action_remaining_ms()
-	var suffix := " (%ds)" % ceili(ms / 1000.0) if ms >= 0 else ""
-	card_panel.confirm_button.text = "XÁC NHẬN" + suffix if _action_kind() == "card" else "XÁC NHẬN"
-	property_panel.skip_button.text = "Bỏ qua" + suffix if _action_kind() == "purchase" else "Bỏ qua"
-	upgrade_panel.skip_button.text = "Bỏ qua" + suffix if _action_kind() == "upgrade" else "Bỏ qua"
-	jail_panel.roll_button.text = "Tung xúc xắc" + suffix if _action_kind() == "jail" else "Tung xúc xắc"
-	if _action_kind() == "jail":
+	var kind := _action_kind()
+	_refresh_auto_action(kind)
+	# Refresh has already checked the action key. Avoid repeating the same
+	# state/seat checks for each caption while keeping deadline checks per frame.
+	var ms := maxi(0, auto_action_deadline - Time.get_ticks_msec()) if auto_action_deadline > 0 else -1
+	var seconds := ceili(ms / 1000.0) if ms >= 0 else -1
+	if seconds != auto_action_display_second:
+		auto_action_display_second = seconds
+		auto_action_suffix = " (%ds)" % seconds if seconds >= 0 else ""
+	_set_countdown_caption(card_panel.confirm_button, "XÁC NHẬN", kind == "card")
+	_set_countdown_caption(property_panel.skip_button, "Bỏ qua", kind == "purchase")
+	_set_countdown_caption(upgrade_panel.skip_button, "Bỏ qua", kind == "upgrade")
+	_set_countdown_caption(jail_panel.roll_button, "Tung xúc xắc", kind == "jail")
+	if kind == "jail" and jail_panel.visible:
 		var player = player_manager.get_active_player()
 		if player.jail_free_cards > 0:
-			jail_panel.card_button.text = "Sử dụng thẻ miễn tù (%d)" % player.jail_free_cards + suffix
+			_set_countdown_caption(jail_panel.card_button, "Sử dụng thẻ miễn tù (%d)" % player.jail_free_cards, true)
 	if ms != 0 or (NetworkManager.match_started and not NetworkManager.is_host): return
-	var kind := _action_kind()
 	auto_action_deadline = 0
 	auto_action_key = ""
 	if NetworkManager.match_started:
@@ -423,13 +540,47 @@ func _update_auto_action() -> void:
 				else: roll_dice()
 			"card": card_panel._on_confirm_pressed()
 			"purchase": property_panel._finish(-1)
-			"upgrade": upgrade_panel.finish_decision(false)
+			"upgrade": upgrade_panel.finish_decision(0)
+
+func _set_countdown_caption(button: Button, caption: String, show_countdown: bool) -> void:
+	var desired := caption + auto_action_suffix if show_countdown else caption
+	if button.text != desired:
+		button.text = desired
+
 
 func _process(_delta: float) -> void:
-	if visual_preview:
+	if visual_preview or is_opening_draw():
 		return
-	_update_auto_action()
-	_update_auto_end()
+	if not NetworkManager.match_started and is_instance_valid(pause_menu) and pause_menu.visible:
+		if is_instance_valid(bot_input_shield):
+			bot_input_shield.hide()
+		if offline_bot != null:
+			offline_bot.tick(_delta)
+		return
+	if NetworkManager.recovery_blocks_gameplay():
+		if is_instance_valid(recovery_label) and NetworkManager.recovering_client:
+			var remaining := maxi(0, ceili((NetworkManager.recovery_deadline - Time.get_ticks_msec()) / 1000.0))
+			if remaining != recovery_display_second:
+				recovery_display_second = remaining
+				recovery_label.text = "Mất kết nối. Đang thử vào lại đúng ghế… (%d giây)" % remaining
+		return
+	recovery_display_second = -1
+	var bot_turn := is_offline_bot_turn()
+	if is_instance_valid(bot_input_shield):
+		bot_input_shield.visible = bot_turn and not pause_menu.visible and card_panel.visible
+		if bot_input_shield.visible:
+			var focused := get_viewport().gui_get_focus_owner()
+			if focused != null:
+				focused.release_focus()
+	if bot_turn:
+		auto_action_deadline = 0
+		auto_action_key = ""
+		auto_end_deadline = 0
+		auto_end_key = ""
+		offline_bot.tick(_delta)
+	else:
+		_update_auto_action()
+		_update_auto_end()
 	if NetworkManager.match_started and NetworkManager.is_host and NetworkManager.turn_test_ready:
 		snapshot_wait += _delta
 		if snapshot_wait >= 1.0 and NetworkManager.move_phase != 1:
@@ -437,19 +588,73 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(clock_label):
 		return
 	var seconds: int = int(turn_manager.elapsed_seconds)
-	var prefix: String = "Sinh tồn | Đã chơi "
-	if turn_manager.game_mode == TurnManager.GameMode.TIMED:
+	var mode: int = turn_manager.game_mode
+	if mode == TurnManager.GameMode.TIMED:
 		seconds = maxi(0, ceili(turn_manager.time_limit_minutes * 60 - turn_manager.elapsed_seconds))
-		prefix = "Giới hạn | Còn "
-	clock_label.text = prefix + "%02d:%02d:%02d" % [int(seconds / 3600.0), int(seconds / 60.0) % 60, seconds % 60]
-	if turn_manager.time_expired and turn_manager.current_state != TurnManager.TurnState.GAME_OVER:
-		clock_label.text += " | Vòng cuối"
-	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER:
-		clock_label.text += " | Kết thúc"
+	var phase := 2 if turn_manager.current_state == TurnManager.TurnState.GAME_OVER else (1 if turn_manager.time_expired else 0)
+	if seconds == clock_display_second and mode == clock_display_mode and phase == clock_display_phase:
+		return
+	clock_display_second = seconds
+	clock_display_mode = mode
+	clock_display_phase = phase
+	var prefix := "Giới hạn | Còn " if mode == TurnManager.GameMode.TIMED else "Sinh tồn | Đã chơi "
+	var suffix := " | Kết thúc" if phase == 2 else (" | Vòng cuối" if phase == 1 else "")
+	clock_label.text = prefix + "%02d:%02d:%02d" % [int(seconds / 3600.0), int(seconds / 60.0) % 60, seconds % 60] + suffix
 
+
+var recovery_banner: CanvasLayer
+var recovery_label: Label
+var recovery_paused_at: int = -1
 
 var match_results: Array[Dictionary] = []
 var online_results_shown: bool = false
+
+func _create_recovery_banner() -> void:
+	recovery_banner = CanvasLayer.new()
+	recovery_banner.layer = 60
+	add_child(recovery_banner)
+	var shade := ColorRect.new()
+	shade.color = Color(0.03, 0.11, 0.09, 0.72)
+	recovery_banner.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.theme = UITheme.build()
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	recovery_label = Label.new()
+	recovery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(recovery_label)
+	var exit := Button.new()
+	exit.text = "Rời trận"
+	exit.pressed.connect(NetworkManager.leave_match)
+	box.add_child(exit)
+	_on_recovery_changed()
+
+
+func _on_recovery_changed() -> void:
+	recovery_display_second = -1
+	var blocked: bool = NetworkManager.recovery_blocks_gameplay()
+	var now := Time.get_ticks_msec()
+	if blocked and recovery_paused_at < 0:
+		recovery_paused_at = now
+	elif not blocked and recovery_paused_at >= 0:
+		if NetworkManager.is_host:
+			if auto_end_deadline > 0:
+				auto_end_deadline += now - maxi(recovery_paused_at, auto_end_deadline - AUTO_END_MS)
+			if auto_action_deadline > 0:
+				auto_action_deadline += now - maxi(recovery_paused_at, auto_action_deadline - AUTO_ACTION_MS)
+		turn_manager.last_tick_ms = now
+		recovery_paused_at = -1
+	if is_instance_valid(recovery_banner):
+		recovery_banner.visible = blocked
+		recovery_label.text = "Đang tải trận đã lưu…" if NetworkManager.restoring_board else ("Đang kết nối lại…" if NetworkManager.recovering_client else "Tạm dừng: đang chờ người chơi kết nối lại.")
+	update_turn_interface()
+
 
 func _host_round_boundary() -> void:
 	if not NetworkManager.is_host or NetworkManager.move_phase != 2:
@@ -512,6 +717,12 @@ func _on_game_finished(reason: String) -> void:
 		return
 	var mode_name: String = "Sinh tồn" if turn_manager.game_mode == TurnManager.GameMode.SURVIVAL else "Giới hạn thời gian"
 	game_over_panel.show_results(match_results, reason, turn_manager.round_number, turn_manager.elapsed_seconds, mode_name)
+	if not visual_preview and get_tree().has_meta("offline_setup"):
+		var error := OfflineRecords.record_match(offline_match_id, player_manager.offline_profile_id, match_results,
+			player_manager.offline_bot_seats, mode_name, reason, turn_manager.round_number, turn_manager.elapsed_seconds)
+		if error != OK:
+			turn_manager.set_message("Không lưu được lịch sử trận (%d)." % error)
+			push_warning("Offline history save failed: %d" % error)
 	if is_instance_valid(gameplay_feedback):
 		gameplay_feedback.victory(match_results)
 	if get_tree().has_meta("offline_setup"):
@@ -532,6 +743,8 @@ func _replay_match() -> void:
 
 
 func roll_dice() -> void:
+	if visual_preview or is_opening_draw():
+		return
 	if NetworkManager.match_started:
 		NetworkManager.submit_move_action(0)
 		return
@@ -651,11 +864,14 @@ func roll_dice() -> void:
 	# ====================================
 
 	turn_manager.begin_movement()
+	_show_roll_destination(player.tile_position, total)
 
 	await move_player(
 		player.player_id,
 		total
 	)
+	_clear_roll_destination()
+	_mark_landed_tile(player.tile_position)
 
 	# ====================================
 	# XU LY O DICH
@@ -756,6 +972,8 @@ func move_player(
 
 		tween.set_parallel(true)
 		tween.tween_method(token.set_hop, 0.0, 1.0, STEP_TRAVEL_TIME)
+		if collect_go and direction == 1 and old_position == 39 and new_position == 0:
+			tween.chain().tween_callback(_collect_start_reward.bind(player_index))
 		tween.chain().tween_callback(_begin_tile_press.bind(new_position, token))
 		tween.chain().tween_method(_animate_tile_press, 0.0, 1.0, STEP_PRESS_TIME)
 		tween.chain().tween_callback(_reset_tile_press)
@@ -763,13 +981,6 @@ func move_player(
 		token.set_hop(0.0)
 
 		player.set_tile_position(new_position)
-
-		# Chi nhan tien GO khi di tien
-		if collect_go and direction == 1:
-			if old_position == 39 and new_position == 0:
-				player_manager.reward_pass_go(
-					player_index
-				)
 
 		player_manager.refresh_token_positions()
 
@@ -838,14 +1049,13 @@ func resolve_current_tile(
 			)
 
 		"tax":
-			var amount: int = \
-				special_tile_manager.get_tax(tile_id)
-
-			await pay_bank(
-				player,
-				amount,
-				str(tile.get("name", "Thuế")), "tax_paid"
-			)
+			var tax: Dictionary = special_tile_manager.assess_board_tax(tile_id, player)
+			var due: int = int(tax.get("amount", 0))
+			var reason: String = special_tile_manager.board_tax_reason(tax)
+			if due > 0:
+				await pay_bank(player, due, reason, "tax_paid")
+			else:
+				turn_manager.set_message(reason)
 
 		"chance":
 			return await resolve_card_tile(
@@ -862,11 +1072,7 @@ func resolve_current_tile(
 			)
 
 		"jail":
-			var visit_fee: int = special_tile_manager.get_jail_visit_fee(player.player_id)
-			if not player.is_in_jail and visit_fee > 0:
-				await pay_bank(player, visit_fee, "Phí thăm tù", "visit_fees")
-			else:
-				turn_manager.set_message("Thăm tù miễn phí")
+			turn_manager.set_message("Thăm tù miễn phí")
 
 		"festival":
 			await resolve_festival_square(player)
@@ -890,8 +1096,12 @@ func resolve_festival_square(player: PlayerData) -> void:
 		turn_manager.set_message("Không đủ $%d để tổ chức lễ hội" % FESTIVAL_FEE)
 		return
 
-	property_target_panel.open_targets("Tổ chức lễ hội ($%d)" % FESTIVAL_FEE, ids, property_manager, player_manager, true)
-	var chosen: int = await property_target_panel.target_selected
+	var chosen: int
+	if _is_offline_bot(player):
+		chosen = offline_bot.select_target(player, ids, true)
+	else:
+		property_target_panel.open_targets("Tổ chức lễ hội ($%d)" % FESTIVAL_FEE, ids, property_manager, player_manager, true)
+		chosen = await property_target_panel.target_selected
 	if chosen == -1:
 		turn_manager.set_message("Không tổ chức lễ hội")
 		return
@@ -950,7 +1160,7 @@ func update_tile_info() -> void:
 
 			if owner_id == -1:
 				tile_price_label.text = \
-					"Giá mua từ: $%d\nChưa có chủ" % property_manager.get_purchase_price(current_position, 1 if tile_type == "property" else 0)
+					"Giá mua: $%d\nChưa có chủ" % property_manager.get_price(current_position)
 
 			else:
 				var owner: PlayerData = \
@@ -986,8 +1196,9 @@ func update_tile_info() -> void:
 						"Không tìm thấy chủ sở hữu"
 
 		"tax":
-			tile_price_label.text = "Tiền thuế: $%d" % \
-				int(tile.get("amount", 0))
+			var rate: int = int(tile.get("tax_rate", 0))
+			var base_label: String = "thu nhập từ lần tính thuế trước" if tile.get("tax_basis") == "income" else "giá trị tài sản đang sở hữu"
+			tile_price_label.text = "%d%% %s" % [rate, base_label]
 
 		"start":
 			tile_price_label.text = "Ô xuất phát"
@@ -1002,7 +1213,7 @@ func update_tile_info() -> void:
 			if player.is_in_jail:
 				tile_price_label.text = "Đang ở tù"
 			else:
-				tile_price_label.text = "Phí thăm tù: $%d (chưa tính Lạm phát)" % special_tile_manager.get_jail_visit_fee(player.player_id)
+				tile_price_label.text = "Thăm tù miễn phí"
 
 		"festival":
 			tile_price_label.text = "Tổ chức lễ hội: $%d - Tiền thuê x3/x4" % FESTIVAL_FEE
@@ -1077,6 +1288,8 @@ func _on_message_changed(
 	message: String
 ) -> void:
 	status_label.text = message
+	if is_instance_valid(gameplay_feedback):
+		gameplay_feedback.turn_notice(message)
 
 
 
@@ -1096,9 +1309,13 @@ func resolve_property(
 		property_manager.get_owner_id(tile_id)
 
 	if owner_id == -1:
-		turn_manager.set_message("Chờ quyết định mua bất động sản")
-		property_panel.show_property(tile, player, property_manager)
-		var level: int = await property_panel.decision_made
+		var level: int
+		if _is_offline_bot(player):
+			level = 0 if offline_bot.wants_purchase(player) else -1
+		else:
+			turn_manager.set_message("Chờ quyết định mua bất động sản")
+			property_panel.show_property(tile, player, property_manager)
+			level = await property_panel.decision_made
 		if level >= 0:
 			var price: int = property_manager.get_purchase_price(tile_id, level)
 			if property_manager.buy_property(player.player_id, tile_id, level):
@@ -1173,10 +1390,17 @@ func settle_debt(player: PlayerData, amount: int, reason: String, creditor: Play
 	while not player.can_afford(amount):
 		if property_manager.get_liquidatable_tiles(player.player_id).is_empty():
 			break
-		turn_manager.set_message("Thiếu tiền: cần thanh lý tài sản")
-		building_panel.show_debt(player, amount, reason, recipient)
-		var selected: Array[int] = await building_panel.sale_requested
-		property_manager.liquidate_properties(player.player_id, selected)
+		var selected: Array[int]
+		var bot_debt := _is_offline_bot(player)
+		if bot_debt:
+			selected = offline_bot.select_liquidation(player, amount)
+		else:
+			turn_manager.set_message("Thiếu tiền: cần thanh lý tài sản")
+			building_panel.show_debt(player, amount, reason, recipient)
+			selected = await building_panel.sale_requested
+		var proceeds: int = property_manager.liquidate_properties(player.player_id, selected)
+		if bot_debt and proceeds <= 0:
+			break
 	building_panel.hide()
 	property_manager.debt_player_id = -1
 	property_manager.debt_amount = 0
@@ -1235,7 +1459,8 @@ func resolve_card_tile(
 	AudioManager.play_sfx("card_draw")
 	card_panel.show_card(
 		deck_type,
-		card
+		card,
+		player.player_name if _is_offline_bot(player) else ""
 	)
 
 	# Cho nguoi choi nhan Xac nhan
@@ -1266,16 +1491,23 @@ func resolve_card_tile(
 		if ids.is_empty():
 			turn_manager.set_message("Không có tài sản phù hợp")
 			return false
-		property_target_panel.open_targets(str(card.get("title", "")), ids, property_manager, player_manager)
-		var chosen: int = await property_target_panel.target_selected
+		var chosen: int
+		if _is_offline_bot(player):
+			chosen = offline_bot.select_target(player, ids)
+		else:
+			property_target_panel.open_targets(str(card.get("title", "")), ids, property_manager, player_manager)
+			chosen = await property_target_panel.target_selected
 		var recipient_id: int = -1
 		if action == "gift_property":
 			var recipients: Array[int] = property_effects.recipients(player.player_id)
 			if recipients.is_empty():
 				turn_manager.set_message("Không có người nhận phù hợp")
 				return false
-			property_target_panel.open_recipients(recipients, player_manager)
-			recipient_id = await property_target_panel.target_selected
+			if _is_offline_bot(player):
+				recipient_id = recipients[0]
+			else:
+				property_target_panel.open_recipients(recipients, player_manager)
+				recipient_id = await property_target_panel.target_selected
 		turn_manager.set_message(property_effects.apply_card(player.player_id, action, chosen, recipient_id))
 		update_tile_info()
 		return false
@@ -1409,7 +1641,8 @@ func update_jail_interface() -> void:
 
 	# Kiem tra dieu kien hien thi
 	var can_choose: bool = (
-		player.is_in_jail
+		not _is_offline_bot(player)
+		and player.is_in_jail
 		and not player.is_bankrupt
 		and turn_manager.can_roll()
 		and not is_moving
@@ -1541,67 +1774,34 @@ func resolve_property_upgrade(
 		building_manager.get_level(tile_id)
 
 	# Da co khach san
-	if level >= 5:
+	if level >= BuildingManager.HOTEL_LEVEL:
 		turn_manager.set_message(
 			"Bất động sản đã đạt cấp tối đa"
 		)
 
 		return
 
-	var cost: int = \
-		building_manager.get_build_cost(tile_id)
+	var count: int
+	if _is_offline_bot(player):
+		count = offline_bot.build_count(player)
+	else:
+		var cost: int = building_manager.get_build_cost(tile_id)
+		var current_rent: int = property_manager.get_rent(tile_id)
+		var next_rent: int = property_manager.get_rent_at_level(tile_id, level + 1)
+		var has_color_bonus: bool = property_manager.has_color_bonus(player.player_id, tile_id)
+		var build_error: String = building_manager.get_build_error(player.player_id, tile_id)
+		turn_manager.set_message("Chờ quyết định nâng cấp bất động sản")
+		upgrade_panel.show_upgrade(tile, player, level, cost, current_rent, next_rent, has_color_bonus, build_error, property_manager.get_rent_at_level(tile_id, 2))
+		count = await upgrade_panel.decision_made
 
-	var current_rent: int = \
-		property_manager.get_rent(tile_id)
-
-	var next_rent: int = \
-		property_manager.get_rent_at_level(
-			tile_id,
-			level + 1
-		)
-
-	var has_color_bonus: bool = \
-		property_manager.has_color_bonus(
-			player.player_id,
-			tile_id
-	)
-
-	var build_error: String = \
-		building_manager.get_build_error(
-			player.player_id,
-			tile_id
-		)
-
-	turn_manager.set_message(
-		"Chờ quyết định nâng cấp bất động sản"
-	)
-
-	upgrade_panel.show_upgrade(
-		tile,
-		player,
-		level,
-		cost,
-		current_rent,
-		next_rent,
-		has_color_bonus,
-		build_error
-	)
-
-	# Cho nguoi choi lua chon
-	var wants_upgrade: bool = \
-		await upgrade_panel.decision_made
-
-	if not wants_upgrade:
+	if count <= 0:
 		turn_manager.set_message(
 			"Đã bỏ qua nâng cấp bất động sản"
 		)
 
 		return
 
-	var success: bool = building_manager.build(
-		player.player_id,
-		tile_id
-	)
+	var success: bool = building_manager.build(player.player_id, tile_id, count)
 
 	if success:
 		turn_manager.set_message(
@@ -1621,6 +1821,9 @@ func resolve_property_upgrade(
 
 
 func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> void:
+	if is_opening_draw():
+		opening_panel.hide()
+	turn_manager.first_turn_seat = NetworkManager.first_turn_seat
 	if NetworkManager.is_host and not turn_manager.game_started:
 		turn_manager.last_tick_ms = Time.get_ticks_msec()
 		turn_manager.game_started = true
@@ -1665,15 +1868,15 @@ func _host_online_roll(seat: int) -> void:
 func _online_travel(player: PlayerData, d1: int, d2: int, steps: int, again: bool, collect_go: bool = true, resolve_tile: bool = true, hold: bool = false) -> void:
 	var seat: int = player.player_id
 	var destination: int = posmod(player.tile_position + steps, 40)
-	if collect_go and steps > 0 and player.tile_position + steps >= 40:
-		player_manager.reward_pass_go(seat)
-	NetworkManager.receive_movement.rpc(seat, d1, d2, steps)
+	NetworkManager.receive_movement.rpc(seat, d1, d2, steps, collect_go)
 	await get_tree().create_timer(maxf(0.1, absi(steps) * (STEP_TRAVEL_TIME + STEP_PRESS_TIME)) + (DICE_ANIMATION_TIME if d1 > 0 else 0.0)).timeout
 	if not NetworkManager.match_started or not NetworkManager.is_host or not is_inside_tree():
 		return
+	# A frame skip may finish the authoritative timer before its tween callback.
+	_collect_pending_online_start_reward(seat)
 	var special: bool = hold or (resolve_tile and not property_manager.is_purchasable(destination))
 	var purchase: bool = resolve_tile and property_manager.is_purchasable(destination) and property_manager.get_owner_id(destination) == -1
-	var upgrade: bool = resolve_tile and str(BoardDataManager.get_tile(destination).get("type", "")) == "property" and property_manager.get_owner_id(destination) == seat and building_manager.get_level(destination) < 5
+	var upgrade: bool = resolve_tile and str(BoardDataManager.get_tile(destination).get("type", "")) == "property" and property_manager.get_owner_id(destination) == seat and building_manager.get_level(destination) < BuildingManager.HOTEL_LEVEL
 	var rent_result: Dictionary = {"blocked": false, "message": ""}
 	if resolve_tile and property_manager.is_purchasable(destination):
 		rent_result = _host_online_rent(player, destination)
@@ -1682,9 +1885,13 @@ func _online_travel(player: PlayerData, d1: int, d2: int, steps: int, again: boo
 		_online_resolve_special(player)
 
 
-func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
+func _on_online_movement(seat: int, d1: int, d2: int, steps: int, collect_go: bool = true) -> void:
 	var player: PlayerData = player_manager.get_player(seat)
 	var token: PlayerToken = player_manager.tokens[seat]
+	var start_position: int = player.tile_position
+	_clear_roll_destination()
+	online_start_reward_seat = seat if collect_go and steps > 0 and start_position + steps >= 40 else -1
+	online_start_visual_amount = 0
 	card_panel.hide()
 	is_moving = true
 	player_manager.is_moving = true
@@ -1696,11 +1903,14 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 		online_tween = create_tween()
 		if d1 > 0:
 			online_tween.tween_interval(DICE_ANIMATION_TIME)
+			online_tween.tween_callback(_show_roll_destination.bind(start_position, steps))
 		for i in range(1, absi(steps) + 1):
-			var tile: int = posmod(player.tile_position + i * (1 if steps > 0 else -1), 40)
+			var tile: int = posmod(start_position + i * (1 if steps > 0 else -1), 40)
 			online_tween.tween_callback(AudioManager.play_sfx.bind("token_move"))
 			online_tween.tween_property(token, "global_position", board.to_global(board.tile_positions[tile]), STEP_TRAVEL_TIME)
 			online_tween.parallel().tween_method(token.set_hop, 0.0, 1.0, STEP_TRAVEL_TIME)
+			if tile == 0 and online_start_reward_seat == seat:
+				online_tween.tween_callback(_collect_pending_online_start_reward.bind(seat))
 			online_tween.tween_callback(_begin_tile_press.bind(tile, token))
 			online_tween.tween_method(_animate_tile_press, 0.0, 1.0, STEP_PRESS_TIME)
 			online_tween.tween_callback(_reset_tile_press)
@@ -1708,15 +1918,23 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int) -> void:
 
 func _on_online_movement_end(seat: int, position: int, cash: int, stats: Dictionary, again: bool, purchase: bool, upgrade: bool, rent_blocked: bool, rent_message: String) -> void:
 	_finish_dice_animation()
+	# Reliable authoritative end can overtake a slow local animation. Place
+	# fallback feedback at START, then apply the authoritative final balance.
+	_collect_pending_online_start_reward(seat)
+	_clear_roll_destination()
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
 	_reset_tile_press()
 	player_manager.tokens[seat].set_hop(0.0)
 	var player: PlayerData = player_manager.get_player(seat)
+	if online_start_visual_amount > 0 and not NetworkManager.is_host and is_instance_valid(gameplay_feedback):
+		gameplay_feedback.reconcile_start_reward(seat, player.money + online_start_visual_amount)
+	online_start_visual_amount = 0
 	player.money = cash
 	player.stats = stats.duplicate(true)
 	player.set_tile_position(position)
 	player_manager.refresh_token_positions()
+	_mark_landed_tile(position)
 	is_moving = false
 	player_manager.is_moving = false
 	turn_manager.set_message("Chờ quyết định mua tài sản" if purchase else ("Chờ quyết định nâng cấp" if upgrade else ("Xúc xắc đôi - Tung thêm" if again else "Có thể kết thúc lượt")))
@@ -1743,14 +1961,88 @@ func _send_match_snapshot() -> void:
 	_refresh_auto_end()
 	var data: Dictionary = MatchSnapshot.capture(self)
 	data["auto_end_ms"] = auto_end_remaining_ms()
-	_refresh_auto_action()
+	_refresh_auto_action(_action_kind())
 	data["auto_action_ms"] = auto_action_remaining_ms()
 	NetworkManager.publish_snapshot(data)
 
+func _save_offline_checkpoint() -> void:
+	if NetworkManager.match_started or visual_preview or not turn_manager.game_started or is_moving or player_manager.is_moving or player_hud.showing_dice or not (turn_manager.can_roll() or turn_manager.can_end_turn()) or property_manager.debt_player_id >= 0:
+		pause_menu.show_checkpoint_note("Chưa thể lưu. Tiếp tục chơi cho quân cờ và lựa chọn xử lý xong.")
+		return
+	var result: Error = OFFLINE_SAVE.save_match(OFFLINE_SAVE.capture(self))
+	if result == OK:
+		pause_menu.current_match_saved = true
+		pause_menu.update_checkpoint_button()
+		pause_menu.show_checkpoint_note("Đã lưu vòng %d, lượt %d. Bạn có thể rời trận." % [turn_manager.round_number, turn_manager.turn_number])
+	else:
+		pause_menu.show_checkpoint_note("Không ghi được bản lưu Offline (%d). Bản cũ vẫn được giữ nếu có." % result)
+
+
+func _save_online_checkpoint() -> void:
+	if not NetworkManager.is_host or NetworkManager.recovery_blocks_gameplay() or is_moving or player_manager.is_moving or NetworkManager.move_phase not in [0, 2]:
+		pause_menu.show_checkpoint_note("Chờ quân cờ và các lựa chọn xong rồi lưu ở lượt ổn định.")
+		return
+	turn_manager.update_clock()
+	var state := MatchSnapshot.capture(self)
+	var result: Error = NetworkManager.save_online_checkpoint(state, card_manager.chance_deck, card_manager.fortune_deck)
+	if result == OK:
+		pause_menu.show_checkpoint_note("Đã lưu đến lượt %d. Có thể rời trận hoặc tiếp tục chơi." % turn_manager.turn_number)
+		pause_menu.update_checkpoint_button()
+	elif result == ERR_INVALID_DATA:
+		pause_menu.show_checkpoint_note("Không đủ dữ liệu tách riêng người chơi để lưu. Hãy dùng mỗi người một máy.")
+	elif result == ERR_BUSY:
+		pause_menu.show_checkpoint_note("Chưa đến điểm lưu an toàn. Hãy hoàn tất lựa chọn rồi thử lại.")
+	else:
+		pause_menu.show_checkpoint_note("Không ghi được bản lưu (%d). Kiểm tra dung lượng và quyền ghi." % result)
+
+
+func _restore_online_checkpoint(data: Dictionary) -> void:
+	if not NetworkManager.is_host or not NetworkManager.match_started:
+		return
+	var state: Dictionary = data["snapshot"]
+	state["action_revision"] = NetworkManager.action_revision
+	MatchSnapshot.apply(self, state)
+	gameplay_feedback.sync_color_groups()
+	sync_color_groups_on_snapshot = false
+	card_manager.chance_deck.assign(data["chance_deck"])
+	card_manager.fortune_deck.assign(data["fortune_deck"])
+	NetworkManager.purchase_again = bool(data.get("purchase_again", false))
+	turn_manager.last_tick_ms = Time.get_ticks_msec()
+	turn_manager.game_started = true
+	auto_action_key = ""
+	auto_end_key = ""
+	auto_action_deadline = 0
+	auto_end_deadline = 0
+	_on_recovery_changed()
+	_send_match_snapshot()
+
+
 func _on_match_snapshot(data: Dictionary) -> void:
+	if bool(data.get("restored_connection", false)):
+		online_start_reward_seat = -1
+		online_start_visual_amount = 0
+		_clear_roll_destination()
+		if online_tween != null and online_tween.is_valid():
+			online_tween.kill()
+		_finish_dice_animation()
+		_reset_tile_press()
+		is_moving = false
+		player_manager.is_moving = false
+		card_ui_revision = -1
+		debt_ui_revision = -1
+		target_ui_revision = -1
+	if is_opening_draw():
+		opening_panel.hide()
 	MatchSnapshot.apply(self, data)
+	if sync_color_groups_on_snapshot or bool(data.get("restored_connection", false)):
+		gameplay_feedback.sync_color_groups()
+		sync_color_groups_on_snapshot = false
 	_sync_action_panels()
-	_refresh_auto_action()
+	if NetworkManager.local_can_move_action(3) and not property_panel.visible:
+		_open_online_purchase()
+	if NetworkManager.local_can_move_action(4) and not upgrade_panel.visible:
+		_open_online_upgrade()
+	_refresh_auto_action(_action_kind())
 	var action_ms: int = int(data.get("auto_action_ms", -1))
 	auto_action_deadline = Time.get_ticks_msec() + clampi(action_ms, 0, AUTO_ACTION_MS) if action_ms >= 0 and not auto_action_key.is_empty() else 0
 	_refresh_auto_end()
@@ -1817,20 +2109,21 @@ func _open_online_upgrade() -> void:
 		property_manager.get_rent(tile_id),
 		property_manager.get_rent_at_level(tile_id, level + 1),
 		property_manager.has_color_bonus(player.player_id, tile_id),
-		building_manager.get_build_error(player.player_id, tile_id)
+		building_manager.get_build_error(player.player_id, tile_id),
+		property_manager.get_rent_at_level(tile_id, 2)
 	)
 
-func _submit_online_upgrade(wants_upgrade: bool) -> void:
-	NetworkManager.submit_upgrade(wants_upgrade)
+func _submit_online_upgrade(count: int) -> void:
+	NetworkManager.submit_upgrade(count)
 
-func _host_upgrade(seat: int, wants_upgrade: bool) -> void:
+func _host_upgrade(seat: int, count: int) -> void:
 	if not NetworkManager.is_host or NetworkManager.move_phase != 4:
 		return
 	var player: PlayerData = player_manager.get_player(seat)
 	var tile_id: int = player.tile_position
-	if wants_upgrade:
-		if not building_manager.build(seat, tile_id):
-			print("[Upgrade] DENY: ", building_manager.get_build_error(seat, tile_id))
+	if count > 0:
+		if not building_manager.build(seat, tile_id, count):
+			print("[Upgrade] DENY: ", building_manager.get_build_error(seat, tile_id, count))
 			NetworkManager.reject_upgrade()
 			return
 		turn_manager.set_message("Đã nâng cấp thành %s" % building_manager.get_level_text(tile_id))
@@ -2003,9 +2296,10 @@ func _online_resolve_special(player: PlayerData) -> void:
 	var kind: String = str(tile.get("type", ""))
 	match kind:
 		"tax":
-			_online_bank_debt(player, special_tile_manager.get_tax(player.tile_position), str(tile.get("name", "Thuế")), "tax_paid")
+			var tax: Dictionary = special_tile_manager.assess_board_tax(player.tile_position, player)
+			_online_bank_debt(player, int(tax.get("amount", 0)), special_tile_manager.board_tax_reason(tax), "tax_paid")
 		"jail":
-			_online_bank_debt(player, special_tile_manager.get_jail_visit_fee(player.player_id), "Phí thăm tù", "visit_fees")
+			_online_finish("Thăm tù miễn phí")
 		"go_to_jail":
 			player_manager.send_player_to_jail(player.player_id)
 			NetworkManager.doubles_count = 0
@@ -2208,15 +2502,9 @@ var visual_preview: bool = false
 var visual_preview_seeded: bool = false
 
 func _debug_visual_preview(key: int) -> void:
-	if not OS.is_debug_build() or NetworkManager.match_started or NetworkManager.is_connected:
+	if not OS.is_debug_build() or NetworkManager.match_started or NetworkManager.is_connected or visual_preview:
 		return
-	if visual_preview:
-		building_panel.hide()
-		property_target_panel.hide()
-		property_target_panel.pending = false
-		visual_preview = false
-		return
-	if is_moving or not turn_manager.can_roll() or building_panel.visible or property_target_panel.visible or card_panel.visible or property_panel.visible or upgrade_panel.visible or jail_panel.visible:
+	if is_moving or not turn_manager.can_roll() or building_panel.visible or property_target_panel.visible or card_panel.visible or property_panel.visible or upgrade_panel.visible or jail_panel.visible or pause_menu.visible:
 		return
 	var player: PlayerData = player_manager.get_active_player()
 	if not visual_preview_seeded:
@@ -2229,23 +2517,84 @@ func _debug_visual_preview(key: int) -> void:
 				property_manager.update_ownership_marker(tile_id)
 				property_manager.ownership_changed.emit(tile_id)
 		visual_preview_seeded = true
-	var ids: Array[int] = property_manager.get_liquidatable_tiles(player.player_id)
-	if ids.is_empty(): return
 	visual_preview = true
+	turn_manager.game_started = false
 	if key == KEY_F6:
-		building_panel.show_debt(player, player.money + 500, "TEST UI", "Ngân hàng")
+		var ids: Array[int] = property_manager.get_liquidatable_tiles(player.player_id)
+		var total: int = 0
+		for tile_id in ids:
+			total += property_manager.get_liquidation_value(tile_id)
+		if total > 0:
+			var debt: int = player.money + maxi(1, floori(total / 2.0))
+			var paid: bool = await settle_debt(player, debt, "TEST - Thanh lý tài sản")
+			turn_manager.set_message("TEST: Đã trả nợ" if paid else "TEST: Phá sản")
+	elif key == KEY_F7:
+		while visual_preview:
+			await resolve_festival_square(player)
+			await get_tree().create_timer(1.5).timeout
+			if not player.can_afford(FESTIVAL_FEE) or property_effects.targets(player.player_id, "festival").is_empty():
+				break
 	else:
-		property_target_panel.open_targets("TEST UI - Chọn tài sản", ids, property_manager, player_manager, true)
+		var opponent: PlayerData = player_manager.get_player((player.player_id + 1) % player_manager.get_player_count())
+		for tile_id in [11, 13, 14]:
+			if property_manager.get_owner_id(tile_id) == -1:
+				property_manager.property_owners[tile_id] = opponent.player_id
+				opponent.add_property(tile_id)
+				building_manager.building_levels[tile_id] = 2
+				building_manager.update_building_model(tile_id)
+				property_manager.update_ownership_marker(tile_id)
+				property_manager.ownership_changed.emit(tile_id)
+		var actions: Dictionary = {KEY_F9: "storm", KEY_F10: "earthquake", KEY_F11: "protect_property", KEY_F12: "power_outage"}
+		var titles: Dictionary = {KEY_F9: "Mưa bão", KEY_F10: "Động đất", KEY_F11: "Bảo vệ tài sản", KEY_F12: "Mất điện"}
+		var action: String = str(actions[key])
+		var ids: Array[int] = property_effects.targets(player.player_id, action)
+		if not ids.is_empty():
+			property_target_panel.open_targets(str(titles[key]), ids, property_manager, player_manager)
+			var chosen: int = await property_target_panel.target_selected
+			turn_manager.set_message(property_effects.apply_card(player.player_id, action, chosen))
+			update_tile_info()
+		else:
+			turn_manager.set_message("TEST: Không có tài sản phù hợp")
+	# Keep the test isolated until ESC reloads the scene.
+
+func is_room_chat_open() -> bool:
+	return is_instance_valid(room_social) and room_social.visible
+
+func _toggle_room_chat() -> void:
+	if is_room_chat_open():
+		_close_room_chat()
+		return
+	if not NetworkManager.match_started or not NetworkManager.local_registered() or NetworkManager.recovery_blocks_gameplay() or is_opening_draw():
+		return
+	if not is_instance_valid(room_social):
+		room_social = RoomSocialPanel.new()
+		room_social.name = "RoomSocialPanel"
+		$UI.add_child(room_social)
+		room_social.closed.connect(_close_room_chat)
+	room_social.show()
+
+func _close_room_chat() -> void:
+	if is_instance_valid(room_social):
+		room_social.hide()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_F6, KEY_F7]:
+	if is_room_chat_open() and event.is_action_pressed("ui_cancel"):
+		_close_room_chat()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		if is_instance_valid(pause_menu) and (is_instance_valid(pause_menu.settings) or pause_menu.leave_dialog.visible):
+			pause_menu.back()
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_F6, KEY_F7, KEY_F9, KEY_F10, KEY_F11, KEY_F12]:
 		if OS.is_debug_build() and not NetworkManager.match_started and not NetworkManager.is_connected:
 			_debug_visual_preview(event.physical_keycode)
 			get_viewport().set_input_as_handled()
 			return
 	if visual_preview:
-		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
-			_debug_visual_preview(KEY_F6)
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+			get_tree().call_deferred("reload_current_scene")
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
@@ -2254,21 +2603,29 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _toggle_pause_menu() -> void:
+	if is_opening_draw(): return
 	if not is_instance_valid(pause_menu): return
 	if pause_menu.visible:
 		pause_menu.back()
 		return
 	if turn_manager.current_state == TurnManager.TurnState.GAME_OVER: return
-	pause_menu.confirm.hide()
 	$UI.move_child(pause_menu, $UI.get_child_count() - 1)
+	if not NetworkManager.match_started:
+		turn_manager.update_clock()
 	pause_menu.show()
 	get_tree().set_meta("local_menu_open", true)
 
 func _close_pause_menu() -> void:
 	if not is_instance_valid(pause_menu): return
 	if is_instance_valid(pause_menu.settings): pause_menu.settings.queue_free()
+	pause_menu.close_leave_confirmation(false)
+	var was_visible: bool = pause_menu.visible
 	pause_menu.hide()
 	get_tree().remove_meta("local_menu_open")
+	if was_visible and not NetworkManager.match_started:
+		turn_manager.last_tick_ms = Time.get_ticks_msec()
+		auto_action_deadline = 0
+		auto_end_deadline = 0
 
 func _reload_camera_settings() -> void:
 	if not is_inside_tree() or get_viewport() == null:
@@ -2318,6 +2675,65 @@ func _finish_dice_animation() -> void:
 	if dice_tween != null and dice_tween.is_valid():
 		dice_tween.kill()
 	_reveal_dice_result()
+
+
+func _show_roll_destination(from_tile: int, steps: int) -> void:
+	_clear_roll_destination()
+	if steps <= 0:
+		return
+	var tile_id := posmod(from_tile + steps, 40)
+	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
+	if tile.is_empty():
+		return
+	var title := str(tile.get("name", "Ô %d" % tile_id))
+	var message := "Đích đến: %s" % title
+	roll_destination_outline = board.add_tile_outline(tile_id, "RollDestination", UITheme.NIGHT_MINT, 0.11)
+	turn_manager.set_message(message)
+	if is_instance_valid(gameplay_feedback):
+		gameplay_feedback.notice(message, Color("#8EEED1"))
+
+
+func _mark_landed_tile(tile_id: int) -> void:
+	if tile_id < 0 or tile_id >= board.tile_positions.size():
+		return
+	if is_instance_valid(landed_tile_outline):
+		landed_tile_outline.hide()
+		landed_tile_outline.queue_free()
+	var marker: Node3D = board.add_tile_outline(tile_id, "LandedTile", UITheme.NIGHT_MINT, 0.07)
+	landed_tile_outline = marker
+	var lifetime := marker.create_tween()
+	lifetime.tween_interval(2.0)
+	lifetime.tween_callback(marker.queue_free)
+
+
+func _clear_roll_destination() -> void:
+	if is_instance_valid(roll_destination_outline):
+		roll_destination_outline.queue_free()
+	roll_destination_outline = null
+
+
+func _collect_pending_online_start_reward(seat: int) -> void:
+	if online_start_reward_seat != seat:
+		return
+	online_start_reward_seat = -1
+	if NetworkManager.is_host:
+		_collect_start_reward(seat)
+	elif is_instance_valid(gameplay_feedback):
+		# Clients present the approved amount at their local tile-zero step,
+		# but do not predict or mutate any authoritative money/stat values.
+		online_start_visual_amount = player_manager.go_salary
+		gameplay_feedback.start_reward_popup(seat, online_start_visual_amount)
+
+
+func _collect_start_reward(seat: int) -> void:
+	var player: PlayerData = player_manager.get_player(seat)
+	if player == null:
+		return
+	var before: int = player.money
+	player_manager.reward_pass_go(seat)
+	var gain: int = player.money - before
+	if gain > 0 and is_instance_valid(gameplay_feedback):
+		gameplay_feedback.start_reward_popup(seat, gain, player.money)
 
 
 # Cosmetic only: logical tile coordinates remain unchanged.

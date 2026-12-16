@@ -17,7 +17,7 @@ static func build_results(players: Node, properties: PropertyManager, buildings:
 			if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property":
 				residential += 1
 				var level: int = buildings.get_level(tile_id)
-				if level == 5:
+				if level == BuildingManager.HOTEL_LEVEL:
 					hotels += 1
 				else:
 					houses += level

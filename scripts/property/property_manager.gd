@@ -106,7 +106,7 @@ func get_price(tile_id: int) -> int:
 #
 	## Cong thuc du phong
 	#var multipliers: Array[int] = [
-		#1, 5, 15, 45, 80, 125
+		#1, 5, 15, 45, 125
 	#]
 #
 	#return base_rent * multipliers[
@@ -165,7 +165,7 @@ func _get_rent_at_level_base(
 	if tile_type in ["station", "utility"]:
 		return get_transport_utility_rent(tile_id, get_owner_id(tile_id))
 
-	level = clampi(level, 0, 5)
+	level = clampi(level, 0, BuildingManager.HOTEL_LEVEL)
 
 	var rent: int = base_rent
 
@@ -184,7 +184,7 @@ func _get_rent_at_level_base(
 
 	else:
 		var multipliers: Array[int] = [
-			1, 5, 15, 45, 80, 125
+			1, 5, 15, 45, 125
 		]
 
 		rent = base_rent * multipliers[level]
@@ -207,53 +207,29 @@ func has_owner(tile_id: int) -> bool:
 	return get_owner_id(tile_id) != -1
 
 
-func get_max_initial_level(player_id: int, tile_id: int) -> int:
-	var player: PlayerData = player_manager.get_player(player_id)
-	if player == null or str(BoardDataManager.get_tile(tile_id).get("type", "")) != "property":
-		return 0
-	return 2 if player.property_purchase_count == 0 else 3
+func get_purchase_price(tile_id: int, _level: int = 0) -> int:
+	return get_price(tile_id)
 
 
-func get_purchase_price(tile_id: int, level: int) -> int:
-	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
-	return get_price(tile_id) + level * int(tile.get("house_price", 0))
-
-
-func can_buy(player_id: int, tile_id: int, level: int = -1) -> bool:
-	if not is_purchasable(tile_id) or has_owner(tile_id) or debt_player_id != -1:
+func can_buy(player_id: int, tile_id: int, level: int = 0) -> bool:
+	if level != 0 or not is_purchasable(tile_id) or has_owner(tile_id) or debt_player_id != -1:
 		return false
 	var player: PlayerData = player_manager.get_player(player_id)
-	if player == null or player.is_bankrupt or player.tile_position != tile_id:
-		return false
-	var is_land: bool = str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property"
-	if level == -1:
-		level = 1 if is_land else 0
-	if is_land:
-		if level < 1 or level > get_max_initial_level(player_id, tile_id):
-			return false
-	elif level != 0:
-		return false
-	return player.can_afford(get_purchase_price(tile_id, level))
+	return player != null and not player.is_bankrupt and player.tile_position == tile_id and player.can_afford(get_price(tile_id))
 
 
-func buy_property(player_id: int, tile_id: int, level: int = -1) -> bool:
-	if level == -1:
-		level = 1 if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" else 0
+func buy_property(player_id: int, tile_id: int, level: int = 0) -> bool:
 	if not can_buy(player_id, tile_id, level):
 		return false
 	var player: PlayerData = player_manager.get_player(player_id)
-	var price: int = get_purchase_price(tile_id, level)
-	if not player.remove_money(price):
+	if not player.remove_money(get_price(tile_id)):
 		return false
 	property_owners[tile_id] = player_id
-	if level > 0:
+	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property":
 		player.property_purchase_count += 1
-		building_manager.building_levels[tile_id] = level
 	player.add_property(tile_id)
 	update_ownership_marker(tile_id)
 	ownership_changed.emit(tile_id)
-	if level > 0:
-		building_manager.building_changed.emit(tile_id)
 	return true
 
 
@@ -296,7 +272,7 @@ func update_ownership_marker(
 
 	# Special properties use their building model, not an ownership marker.
 	# Ownership signals and snapshots refresh the model separately.
-	if str(BoardDataManager.get_tile(tile_id).get("type", "")) in ["station", "utility"]:
+	if str(BoardDataManager.get_tile(tile_id).get("type", "")) in ["property", "station", "utility"]:
 		return
 
 	var owner_id: int = get_owner_id(tile_id)
@@ -314,10 +290,6 @@ func update_ownership_marker(
 		return
 
 	if tile_id >= board.tile_positions.size():
-		return
-
-	# Residential houses now identify their owner without covering the price.
-	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and building_manager.get_level(tile_id) in [1, 2, 3, 4, 5]:
 		return
 
 	var marker := MeshInstance3D.new()
@@ -370,10 +342,10 @@ func get_asset_value(tile_id: int) -> int:
 	if not is_purchasable(tile_id):
 		return 0
 	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
-	var level: int = clampi(building_manager.get_level(tile_id), 0, 5)
+	var level: int = clampi(building_manager.get_level(tile_id), 0, BuildingManager.HOTEL_LEVEL)
 	var value: int = get_price(tile_id)
-	value += mini(level, 4) * maxi(0, int(tile.get("house_price", 0)))
-	if level == 5:
+	value += mini(level, BuildingManager.MAX_HOUSES) * maxi(0, int(tile.get("house_price", 0)))
+	if level == BuildingManager.HOTEL_LEVEL:
 		value += maxi(0, int(tile.get("hotel_price", 0)))
 	return value
 
@@ -411,12 +383,12 @@ func liquidate_properties(player_id: int, tile_ids: Array[int]) -> int:
 		update_ownership_marker(tile_id)
 		ownership_changed.emit(tile_id)
 	player.record_stat("liquidated", seen.size())
-	player.add_money(total)
+	player.add_money(total, false)
 	return total
 
 
 func transfer_property(from_id: int, to_id: int, tile_id: int) -> bool:
-	if from_id == to_id or get_owner_id(tile_id) != from_id or not is_purchasable(tile_id) or building_manager.get_level(tile_id) >= 5 or debt_player_id != -1:
+	if from_id == to_id or get_owner_id(tile_id) != from_id or not is_purchasable(tile_id) or building_manager.get_level(tile_id) >= BuildingManager.HOTEL_LEVEL or debt_player_id != -1:
 		return false
 	var giver: PlayerData = player_manager.get_player(from_id)
 	var receiver: PlayerData = player_manager.get_player(to_id)

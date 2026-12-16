@@ -42,15 +42,15 @@ func targets(player_id: int, action: String) -> Array[int]:
 			result.append(tile_id)
 		elif action == "protect_property" and owner == player_id and not shields.has(tile_id):
 			result.append(tile_id)
-		elif action == "earthquake" and owner != player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and buildings.get_level(tile_id) < 5:
+		elif action == "earthquake" and owner != player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and buildings.get_level(tile_id) < BuildingManager.HOTEL_LEVEL:
 			result.append(tile_id)
-		elif action == "gift_property" and owner == player_id and buildings.get_level(tile_id) < 5 and not recipients(player_id).is_empty():
+		elif action == "gift_property" and owner == player_id and buildings.get_level(tile_id) < BuildingManager.HOTEL_LEVEL and not recipients(player_id).is_empty():
 			result.append(tile_id)
 		elif action == "festival" and owner == player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) != "station":
 			result.append(tile_id)
 		elif action == "emergency_repair" and owner == player_id and remaining(tile_id) > 0:
 			result.append(tile_id)
-		elif action == "building_grant" and owner == player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and buildings.get_level(tile_id) >= 1 and buildings.get_level(tile_id) <= 3:
+		elif action == "building_grant" and owner == player_id and str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property" and buildings.get_level(tile_id) >= 1 and buildings.get_level(tile_id) < BuildingManager.MAX_HOUSES:
 			result.append(tile_id)
 		elif action == "storm" and owner != player_id and storm_remaining(tile_id) == 0:
 			result.append(tile_id)
@@ -238,21 +238,26 @@ func _refresh(tile_id: int) -> void:
 		tint = Color("#FFE080")
 	elif flags.has("shield"):
 		tint = Color("#A3E7CD")
+	var ceramic := tile.has_node("CeramicSlab")
 	if price != null:
 		var price_key: String = "%d:%d:%s" % [owner, amount, signature]
 		if visual_prices.get(tile_id, "") != price_key:
 			visual_prices[tile_id] = price_key
 			price.text = "$%d" % amount
-			price.modulate = Color("#FFEA83") if flags.has("festival") and not flags.has("outage") else (Color("#263238") if tile.get_node_or_null("PropertySurface") == null else Color.WHITE)
-			price.outline_modulate = Color("#263238")
-			price.outline_size = 8 if tile.get_node_or_null("PropertySurface") != null or not flags.is_empty() else 0
+			if ceramic:
+				price.modulate = Color("#66330B") if flags.has("festival") and not flags.has("outage") else Color("#162433")
+				price.outline_size = 0
+			else:
+				price.modulate = Color("#FFEA83") if flags.has("festival") and not flags.has("outage") else (Color("#263238") if tile.get_node_or_null("PropertySurface") == null else Color.WHITE)
+				price.outline_modulate = Color("#263238")
+				price.outline_size = 8 if tile.get_node_or_null("PropertySurface") != null or not flags.is_empty() else 0
 	if marker_signatures.get(tile_id, "") == signature:
 		return
 	marker_signatures[tile_id] = signature
 	var surface := tile.get_node_or_null("PropertySurface") as MeshInstance3D
 	if surface == null:
 		surface = tile as MeshInstance3D
-	if surface != null and surface.material_override is StandardMaterial3D:
+	if not board.set_ceramic_tint(tile_id, tint) and surface != null and surface.material_override is StandardMaterial3D:
 		var mat := surface.material_override as StandardMaterial3D
 		if not original_colors.has(tile_id):
 			original_colors[tile_id] = mat.albedo_color
