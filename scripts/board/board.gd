@@ -82,7 +82,6 @@ func generate_board() -> void:
 		)
 		
 
-	print("Day 03 - Total tiles: ", tile_positions.size())
 
 
 func get_tile_position(tile_id: int) -> Vector3:
@@ -443,7 +442,6 @@ func create_tile_collision(
 	body.add_child(collision)
 	tile.add_child(body)
 	
-	print("[Collision] Created tile: ", tile_id)
 
 
 # Both zones use the same screen-aligned local coordinates as the corner art.
@@ -488,13 +486,31 @@ func create_center_border() -> void:
 	var half: float = INNER_SIZE / 2.0
 	var count: int = 30
 	var length: float = INNER_SIZE / float(count)
-	for i in range(count):
-		var along: float = -half + (float(i) + 0.5) * length
-		var color := Color("#8F6A4F") if i % 2 == 0 else Color("#967056")
-		for side in [-1.0, 1.0]:
-			Visuals.box(border, Vector3(length - 0.014, 0.18, 0.12), Vector3(along, 0.13, side * (half - 0.07)), color)
-			if i > 0 and i < count - 1:
-				Visuals.box(border, Vector3(0.12, 0.18, length - 0.014), Vector3(side * (half - 0.07), 0.13, along), color)
+	# Two batches retain the alternating tint and the original brightness controls.
+	for parity in 2:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("#8F6A4F") if parity == 0 else Color("#967056")
+		var brick := BoxMesh.new()
+		brick.size = Vector3(length - 0.014, 0.18, 0.12)
+		brick.material = mat
+		var poses: Array[Transform3D] = []
+		for i in range(parity, count, 2):
+			var along := -half + (float(i) + 0.5) * length
+			for side in [-1.0, 1.0]:
+				var edge: float = side * (half - 0.07)
+				poses.append(Transform3D(Basis.IDENTITY, Vector3(along, 0.13, edge)))
+				if i > 0 and i < count - 1:
+					poses.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(edge, 0.13, along)))
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = brick
+		batch.instance_count = poses.size()
+		for index in poses.size():
+			batch.set_instance_transform(index, poses[index])
+		var row := MultiMeshInstance3D.new()
+		row.multimesh = batch
+		border.add_child(row)
 
 
 func add_tile_outline(tile_id: int, node_name: String, color: Color, height: float = 0.035) -> Node3D:

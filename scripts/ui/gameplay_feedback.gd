@@ -3,14 +3,21 @@ extends CanvasLayer
 const UI = preload("res://scripts/ui/ui_theme.gd")
 
 var game: Node
+var fx := preload("res://scripts/pho_hoi/board_fx.gd").new()
 var balances: Dictionary = {}
 var bankrupt: Dictionary = {}
 var jailed: Dictionary = {}
-const EFFECT_SOUNDS = {"Lễ hội": "festival", "Cúp điện": "power_outage", "Mưa bão": "storm", "Bảo vệ": "shield"}
+const SITE_SOUNDS := {
+	"festival": "festival", "cancel_festival": "lanterns_out",
+	"power_outage": "power_outage", "emergency_repair": "grid_repair",
+	"storm": "river_storm", "earthquake": "quake", "protect_property": "shield",
+	"shield_block": "shield_block"
+}
+var warning_seat := -1
 var owners: Dictionary = {}
 var levels: Dictionary = {}
-var effects: Dictionary = {}
-var festival_values: Dictionary = {}
+var _seen_owners: Dictionary = {}
+var _seen_levels: Dictionary = {}
 var completed_color_groups: Dictionary = {}
 var color_group_tiles: Dictionary = {}
 var turn_key: String = ""
@@ -23,6 +30,8 @@ var elapsed: float = 0.0
 
 func setup(source: Node) -> void:
 	game = source
+	game.add_child(fx)
+	game.building_manager.site_animated.connect(fx.construction)
 	layer = 20
 	stack = VBoxContainer.new()
 	add_child(stack)
@@ -132,12 +141,22 @@ func match_banner(title: String, detail: String, tint: Color, priority: int) -> 
 	pulse.tween_property(banner, "modulate:a", 0.0, 0.22)
 	pulse.tween_callback(banner.queue_free)
 
+func payment(payer: int, recipient: int, amount: int) -> void:
+	var tokens: Array = game.player_manager.tokens
+	if payer == recipient or mini(payer, recipient) < 0 or maxi(payer, recipient) >= tokens.size() or amount <= 0:
+		return
+	var hand := Vector3.UP * 0.43
+	fx.coins(tokens[payer].global_position + hand, tokens[recipient].global_position + hand, amount)
+
 func money_popup(id: int, amount: int, anchor: Variant = null) -> void:
 	if id >= game.player_manager.tokens.size():
 		return
 	var token: Node3D = game.player_manager.tokens[id]
 	if not is_instance_valid(token):
 		return
+	if token.visible:
+		var actor = game.player_manager.tokens[id].actor
+		actor.react(actor.GAIN if amount > 0 else actor.LOSS)
 	var label := Label3D.new()
 	label.text = ("+" if amount > 0 else "-") + "$" + str(absi(amount))
 	label.modulate = Color("a5d6a7") if amount > 0 else Color("ff8a80")
@@ -148,7 +167,7 @@ func money_popup(id: int, amount: int, anchor: Variant = null) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	game.add_child(label)
-	label.global_position = (anchor if anchor is Vector3 else token.global_position) + Vector3.UP * 0.65
+	label.global_position = (anchor if anchor is Vector3 else token.global_position) + Vector3.UP * (0.85 if anchor is Vector3 else 1.24)
 	var tween := label.create_tween().set_parallel(true)
 	tween.tween_property(label, "position:y", label.position.y + 0.65, 1.1)
 	tween.tween_property(label, "modulate:a", 0.0, 0.45).set_delay(0.65)
@@ -201,6 +220,30 @@ func property_flash(tile: int, message: String, color: Color) -> void:
 	tween.tween_property(label, "modulate:a", 0.0, 0.35).set_delay(0.85)
 	tween.chain().tween_callback(root.queue_free)
 
+func site_event(tile_id: int, action: String) -> void:
+	if finished or tile_id < 0 or tile_id >= 40 or not SITE_SOUNDS.has(action):
+		return
+	game.property_effects.play_site_event(tile_id, action)
+	AudioManager.play_sfx(SITE_SOUNDS[action])
+	if action == "festival":
+		property_flash(tile_id, "LỄ HỘI x%s" % str(game.property_effects.festival_multiplier), Color("ffe082"))
+
+func _local_seat(id: int) -> bool:
+	if NetworkManager.match_started:
+		return id == int(NetworkManager.match_seats.get(multiplayer.get_unique_id(), -1))
+	return not game.player_manager.offline_bot_seats.has(id)
+
+func _debt_cue(initial: bool) -> void:
+	var seat: int = game.property_manager.debt_player_id
+	if seat >= 0 and (not _local_seat(seat) or game.player_manager.get_player(seat).money >= game.property_manager.debt_amount):
+		seat = -1
+	if seat == warning_seat:
+		return
+	warning_seat = seat
+	AudioManager.stop_cue("debt_warning")
+	if not initial and seat >= 0:
+		AudioManager.play_sfx("debt_warning")
+
 func observe(initial: bool) -> void:
 	var gained := false
 	var lost := false
@@ -215,56 +258,43 @@ func observe(initial: bool) -> void:
 			lost = lost or change < 0
 		if not initial and p.is_in_jail and not bool(jailed.get(id, false)):
 			special_sounds["jail"] = true
+			var token = game.player_manager.tokens[id]
+			token.actor.react(token.actor.JAILED)
+			fx.jail(token)
 		jailed[id] = p.is_in_jail
 		if not initial and p.is_bankrupt and not bool(bankrupt.get(id, false)):
 			special_sounds["bankruptcy"] = true
 			notice(p.player_name + " — PHÁ SẢN", Color("ff8a80"))
 		balances[id] = p.money
 		bankrupt[id] = p.is_bankrupt
-	for tile in range(40):
-		var owner: int = game.property_manager.get_owner_id(tile)
-		var level: int = game.building_manager.get_level(tile)
-		var old_owner: int = int(owners.get(tile, owner))
-		var old_level: int = int(levels.get(tile, level))
-		var name_text: String = str(BoardDataManager.get_tile(tile).get("name", ""))
-		if not initial:
-			if owner != old_owner and owner >= 0:
-				if old_owner < 0:
-					built = built or level > 0
-					property_flash(tile, "ĐÃ MUA", Color("ffe082"))
-				var p: PlayerData = game.player_manager.get_player(owner)
-				notice(p.player_name + (" nhận " if old_owner >= 0 else " sở hữu ") + name_text, Color("e8d39c"))
-			elif owner >= 0 and level > old_level:
-				built = true
-				property_flash(tile, "NÂNG CẤP", Color("a5d6a7"))
-				notice(name_text + " — " + game.building_manager.get_level_text(tile), Color("a5d6a7"))
-			elif old_owner >= 0 and owner < 0:
-				notice(name_text + " — trả về ngân hàng", Color("ffcc80"))
-		owners[tile] = owner
-		levels[tile] = level
-		var e: Node = game.property_effects
-		var flags: Array[String] = []
-		if e.festival_tile == tile:
-			flags.append("Lễ hội")
-		if e.outages.has(tile):
-			flags.append("Cúp điện")
-		if e.storms.has(tile):
-			flags.append("Mưa bão")
-		if e.shields.has(tile):
-			flags.append("Bảo vệ")
-		var current_festival: float = float(e.festival_multiplier) if e.festival_tile == tile else 0.0
-		var previous_festival: float = float(festival_values.get(tile, current_festival))
-		if not initial and current_festival > previous_festival:
-			property_flash(tile, "LỄ HỘI x%s" % str(current_festival), Color("ffe082"))
-			special_sounds["festival"] = true
-		festival_values[tile] = current_festival
-		var previous: Array = effects.get(tile, [])
-		if not initial:
-			for flag in flags:
-				if not previous.has(flag):
-					special_sounds[EFFECT_SOUNDS[flag]] = true
-		effects[tile] = flags
-	_refresh_color_bonus(initial)
+	var ownership_changed: bool = initial or _seen_owners != game.property_manager.property_owners
+	if ownership_changed or _seen_levels != game.building_manager.building_levels:
+		_seen_owners = game.property_manager.property_owners.duplicate()
+		_seen_levels = game.building_manager.building_levels.duplicate()
+		for tile in range(40):
+			var owner: int = game.property_manager.get_owner_id(tile)
+			var level: int = game.building_manager.get_level(tile)
+			var old_owner: int = int(owners.get(tile, owner))
+			var old_level: int = int(levels.get(tile, level))
+			var name_text: String = str(BoardDataManager.get_tile(tile).get("name", ""))
+			if not initial:
+				if owner != old_owner and owner >= 0:
+					if old_owner < 0:
+						built = built or level > 0
+						property_flash(tile, "ĐÃ MUA", Color("ffe082"))
+					var p: PlayerData = game.player_manager.get_player(owner)
+					notice(p.player_name + (" nhận " if old_owner >= 0 else " sở hữu ") + name_text, Color("e8d39c"))
+				elif owner >= 0 and level > old_level:
+					built = true
+					property_flash(tile, "NÂNG CẤP", Color("a5d6a7"))
+					notice(name_text + " — " + game.building_manager.get_level_text(tile), Color("a5d6a7"))
+				elif old_owner >= 0 and owner < 0:
+					notice(name_text + " — trả về ngân hàng", Color("ffcc80"))
+			owners[tile] = owner
+			levels[tile] = level
+	_debt_cue(initial)
+	if ownership_changed:
+		_refresh_color_bonus(initial)
 	for sound_key in special_sounds:
 		AudioManager.play_sfx(str(sound_key))
 	if gained:
@@ -289,12 +319,21 @@ func victory(rows: Array[Dictionary]) -> void:
 	observe(false)
 	finished = true
 	AudioManager.duck_music()
+	AudioManager.stop_cue("debt_warning")
+	var won_here := false
 	var names: PackedStringArray = []
 	for row in rows:
 		if int(row.get("rank", 0)) == 1 and not bool(row.get("bankrupt", false)):
 			names.append(str(row.get("name", "")))
+			var seat := int(row.get("id", -1))
+			if seat >= 0 and seat < game.player_manager.tokens.size():
+				won_here = won_here or _local_seat(seat)
+				game.player_manager.tokens[seat].actor.gesture(true, 6.0)
 	if not names.is_empty():
-		AudioManager.play_sfx("victory")
+		var fireworks := preload("res://scripts/pho_hoi/fireworks.gd").new()
+		fireworks.name = "VictoryFireworks"
+		add_child(fireworks)
+		AudioManager.play_sfx("victory" if won_here else "match_loss")
 		notice("CHIẾN THẮNG — " + ", ".join(names), Color("ffe082"))
 
 func _refresh_color_bonus(initial: bool) -> void:
@@ -304,7 +343,7 @@ func _refresh_color_bonus(initial: bool) -> void:
 		var owner: int = game.property_manager.get_owner_id(first)
 		var complete: bool = owner >= 0 and game.property_manager.has_color_bonus(owner, first)
 		var previous: int = completed_color_groups.get(key, -1)
-		if previous == (owner if complete else -1):
+		if not initial and previous == (owner if complete else -1):
 			continue
 		if complete:
 			completed_color_groups[key] = owner
@@ -313,7 +352,16 @@ func _refresh_color_bonus(initial: bool) -> void:
 		# The number printed on every related tile is the actual computed rent.
 		for tile in tiles:
 			game.property_effects._refresh(tile)
+			var slab := game.board.get_node("Tile_%02d" % tile) as Node3D
+			var rim := slab.get_node_or_null("DistrictRim")
+			if rim != null:
+				slab.remove_child(rim)
+				rim.queue_free()
+			if complete:
+				var tint: Color = game.board.GROUP_INLAYS.get(key, Color("#D49742"))
+				game.board.add_tile_outline(tile, "DistrictRim", tint.lerp(Color.WHITE, 0.12), 0.016)
 		if not initial and complete:
+			AudioManager.play_sfx("district")
 			for tile in tiles:
 				_play_group_glow(tile)
 			var player: PlayerData = game.player_manager.get_player(owner)
@@ -323,7 +371,9 @@ func _refresh_color_bonus(initial: bool) -> void:
 func sync_color_groups() -> void:
 	# Seed the presentation state on loads or reconnect, without replaying a celebration.
 	completed_color_groups.clear()
-	_refresh_color_bonus(true)
+	fx.clear()
+	game.property_effects.clear_bursts()
+	observe(true)
 
 func _play_group_glow(tile_id: int) -> void:
 	var tile := game.board.get_node_or_null("Tile_%02d" % tile_id) as MeshInstance3D

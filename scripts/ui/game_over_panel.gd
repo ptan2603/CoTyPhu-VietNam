@@ -12,6 +12,7 @@ var replay_button: Button
 var lobby_button: Button
 var leave_button: Button
 var results: Array[Dictionary] = []
+var ranking_box: VBoxContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -96,26 +97,82 @@ func add_line(parent: VBoxContainer, value: String, font_size: int = 16, tint: C
 	label.add_theme_color_override("font_color", tint)
 	parent.add_child(label)
 
+# Share one small viewport across all tied winners, inside the scrolling area.
+func _podium(champions: Array[Dictionary]) -> void:
+	if champions.is_empty():
+		Branding.add_logo(content, 84)
+		return
+	var view := TextureRect.new()
+	view.name = "Winners"
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.custom_minimum_size.y = 116
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	content.add_child(view)
+	var world := SubViewport.new()
+	world.size = Vector2i(204 * champions.size(), 232)
+	world.own_world_3d = true
+	world.transparent_bg = true
+	world.gui_disable_input = true
+	world.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	view.add_child(world)
+	view.texture = world.get_texture()
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 3.45
+	cam.position = Vector3(0, 3.2, 9)
+	cam.look_at(Vector3(0, 1.46, 0))
+	cam.current = true
+	var env := Environment.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#E5F2FF")
+	env.ambient_light_energy = 0.72
+	cam.environment = env
+	for pos in [Vector3(-3, 5, 4), Vector3(3, 4, -3)]:
+		var light := DirectionalLight3D.new()
+		world.add_child(light)
+		light.position = pos
+		light.look_at(Vector3.ZERO)
+		light.light_energy = 0.94
+		light.light_color = Color("#FFE7CB")
+	var players := get_node_or_null("../../PlayerManager")
+	for i in champions.size():
+		var row := champions[i]
+		var seat := int(row.get("id", 0))
+		var player: PlayerData = players.get_player(seat) if players != null else null
+		var tint: Color = player.player_color if player != null else NetworkManager.TOKEN_COLORS[clampi(seat, 0, 5)]
+		var actor := preload("res://scripts/pho_hoi/actor.gd").new()
+		actor.name = "Winner%d" % i
+		world.add_child(actor)
+		actor.position.x = (i - (champions.size() - 1) * 0.5) * 2.72
+		actor.setup(clampi(int(row.get("character_id", seat)), 0, 7), tint, false)
+		actor.gesture(true, 5.0)
+
 func show_results(rows: Array[Dictionary], reason: String, rounds: int, elapsed: float, mode: String) -> void:
 	results = rows.duplicate(true)
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
 	var winners: PackedStringArray = []
+	var champions: Array[Dictionary] = []
 	for row in results:
 		if int(row["rank"]) == 1 and not bool(row["bankrupt"]):
 			winners.append(str(row["name"]))
-	Branding.add_logo(content, 84)
+			champions.append(row)
+	_podium(champions)
 	add_line(content, "TRẬN ĐẤU KẾT THÚC", 26, Color("#FFCA28"))
 	add_line(content, "Chiến thắng: " + ", ".join(winners) if not winners.is_empty() else "Không có người chiến thắng", 22, Color("#81C784"))
 	var seconds := maxi(0, int(elapsed))
 	var duration := "%02d:%02d:%02d" % [int(seconds / 3600.0), int(seconds / 60.0) % 60, seconds % 60]
 	add_line(content, "%s | Vòng %d | %s" % [mode, rounds, duration])
 	add_line(content, "Lý do: " + ("Độc quyền 4 bến xe" if reason == "station_monopoly" else ("Hết thời gian" if reason == "time_limit" else "Điều kiện sinh tồn")))
-	add_line(content, "BẢNG XẾP HẠNG — Chọn người chơi để xem thống kê", 20)
+	ranking_box = VBoxContainer.new()
+	content.add_child(ranking_box)
+	add_line(ranking_box, "BẢNG XẾP HẠNG — Chọn người chơi để xem thống kê", 20)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 20)
-	content.add_child(columns)
+	ranking_box.add_child(columns)
 	var ranking := VBoxContainer.new()
 	ranking.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(ranking)
@@ -126,7 +183,7 @@ func show_results(rows: Array[Dictionary], reason: String, rounds: int, elapsed:
 		var rank := int(row["rank"])
 		var player_id := int(row.get("id", -1))
 		if player_id >= 0 and player_id < 6:
-			button.icon = load("res://assets/images/avatars/player_%d.png" % (player_id + 1)) as Texture2D
+			button.icon = preload("res://scripts/pho_hoi/catalog.gd").FACES[clampi(int(row.get("character_id", player_id)), 0, 7)]
 		button.add_theme_constant_override("icon_max_width", 40)
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.tooltip_text = str(row["name"])
@@ -154,9 +211,50 @@ func _show_details(index: int) -> void:
 	for pair in [["Tiền mặt", "cash"], ["Giá trị tài sản", "asset_value"], ["Tổng tài sản", "total"], ["Số tài sản", "property_count"], ["Bất động sản", "residential_count"], ["Nhà", "houses"], ["Khách sạn", "hotels"]]:
 		add_line(details, "%s: %d" % [pair[0], int(row.get(pair[1], 0))])
 	var stats: Dictionary = row.get("stats", {})
-	for pair in [["Tổng tiền nhận", "money_earned"], ["Tổng tiền chi", "money_spent"], ["Tiền thuê nhận", "rent_received"], ["Tiền thuê trả", "rent_paid"], ["Thuế", "tax_paid"], ["Phí ra tù", "jail_fees"], ["Phí thăm tù", "visit_fees"], ["Số lần vào tù", "jail_entries"], ["Thẻ Cơ Hội", "chance_cards"], ["Thẻ Khí Vận", "fortune_cards"], ["Lễ hội", "festivals"], ["Thanh lý", "liquidated"], ["Tung xúc xắc", "dice_rolls"], ["Tung đôi", "doubles"], ["Vòng phá sản", "bankruptcy_round"], ["Lượt phá sản", "bankruptcy_turn"]]:
+	for pair in [["Tổng tiền nhận", "money_earned"], ["Tổng tiền chi", "money_spent"], ["Tiền thuê nhận", "rent_received"], ["Tiền thuê trả", "rent_paid"], ["Thuế", "tax_paid"], ["Phí ra tù", "jail_fees"], ["Phí thăm tù", "visit_fees"], ["Số lần vào tù", "jail_entries"], ["Thẻ Cơ Hội", "chance_cards"], ["Thẻ Khí Vận", "fortune_cards"], ["Lễ hội", "festivals"], ["Thanh lý", "liquidated"], ["Tung xúc xắc", "dice_rolls"], ["Tung đôi", "doubles"], ["Cấp đã xây", "built"], ["Khách sạn đã xây", "hotels_built"], ["Vòng phá sản", "bankruptcy_round"], ["Lượt phá sản", "bankruptcy_turn"]]:
 		add_line(details, "%s: %d" % [pair[0], int(stats.get(pair[1], 0))])
 
 func _replay() -> void:
 	replay_button.disabled = true
 	replay_requested.emit()
+
+func show_journal(journal: RefCounted) -> void:
+	if journal.result < 0:
+		add_line(content, "Chưa ghi được thống kê. Hãy kiểm tra dung lượng và tệp lịch sử.", 18, Color("#ff9687"))
+	if journal.entry.is_empty():
+		return
+	var nav := HBoxContainer.new()
+	nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_child(nav)
+	content.move_child(nav,ranking_box.get_index())
+	var plot := VBoxContainer.new()
+	content.add_child(plot)
+	add_line(plot,"TỔNG TÀI SẢN QUA TỪNG VÒNG",20,Color("#FFD383"))
+	preload("res://scripts/ui/wealth_chart.gd").add_to(plot,journal.entry)
+	var pages: Array[Control] = [ranking_box,plot]
+	var names := ["Kết quả trận","Biểu đồ tài sản"]
+	if not journal.standings.is_empty():
+		var room := VBoxContainer.new()
+		content.add_child(room)
+		names.append("Xếp hạng nhóm")
+		pages.append(room)
+		add_line(room,"NHÓM VỪA CHƠI   •   THEO LỊCH SỬ ONLINE CỦA HOST",20, Color("#FFD383"))
+		for item in journal.standings:
+			add_line(room,"#%d   %s     •     Thắng %d/%d     •     %.1f%%" % [item.place,item.name,item.wins,item.played,item.rate],20)
+	for i in pages.size():
+		var tab := Button.new()
+		tab.text = names[i]
+		nav.add_child(tab)
+		tab.pressed.connect(_journal_tab.bind(i,pages,nav))
+	_journal_tab(0,pages,nav)
+
+func _journal_tab(index: int, pages: Array[Control], nav: HBoxContainer) -> void:
+	for i in pages.size():
+		pages[i].visible = index == i
+		var tab := nav.get_child(i) as Button
+		for state in ["normal","hover","pressed"]:
+			tab.remove_theme_stylebox_override(state)
+		for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+			tab.remove_theme_color_override(key)
+		if index == i:
+			preload("res://scripts/ui/ui_theme.gd").night_action(tab)

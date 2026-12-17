@@ -1,9 +1,9 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.2
+﻿CỜ TỶ PHÚ VIỆT NAM — v2.5.0
 
 Dự án game cá nhân Cờ Tỷ Phú Việt Nam.
 Công nghệ: Godot Engine, GDScript, WebSocket.
 Hỗ trợ phát triển và hình ảnh: ChatGPT / OpenAI (theo ghi chú tài nguyên dự án).
-Âm thanh: Pixabay (theo assets/audio/licenses.txt).
+Âm thanh nền và hiệu ứng cũ theo ghi chú Pixabay của dự án. Chín hiệu ứng mới được tổng hợp riêng cho v2.2.0.
 Kết nối Internet tùy chọn: Cloudflare Tunnel.
 
 Ghi chú: thông tin tác giả từng âm thanh và giấy phép cụ thể cần được chủ dự án xác minh trước khi phân phối công khai. Godot Engine và các thành phần bên thứ ba có thông báo giấy phép riêng. Credits không thay thế các thông báo giấy phép bắt buộc.

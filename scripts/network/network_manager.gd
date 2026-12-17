@@ -1,6 +1,7 @@
 
 extends Node
 
+const Characters = preload("res://scripts/pho_hoi/identity.gd")
 const TunnelManager = preload("res://scripts/network/cloudflare_manager.gd")
 const OnlineCheckpoint = preload("res://scripts/network/online_checkpoint.gd")
 var tunnel = TunnelManager.new()
@@ -32,6 +33,7 @@ signal host_roll_requested(seat: int)
 signal host_round_boundary
 
 signal snapshot_received(data: Dictionary)
+signal clock_received(data: Dictionary)
 signal host_purchase_requested(seat: int, level: int)
 signal purchase_retry
 signal host_upgrade_requested(seat: int, count: int)
@@ -45,6 +47,9 @@ signal special_requested(seat: int, choice: int)
 var bankrupt_seats: Array[int] = []
 var purchase_again: bool = false
 var snapshot_revision: int = 0
+var _full_revision: int = -1
+var _full_state: Dictionary = {}
+const MAX_CLOCK_UPDATES := 4
 var action_revision: int = 0
 var move_phase: int = 0 # 0 roll, 1 moving, 2 end, 3 purchase, 4 upgrade, 5 debt hold
 var doubles_count: int = 0
@@ -62,6 +67,7 @@ var match_started: bool = false
 var match_seats: Dictionary = {}
 var match_names: Array[String] = []
 var match_colors: Array[int] = []
+var match_characters: Array[int] = []
 var match_mode: int = 0
 var match_minutes: int = 60
 var match_starting_money: int = 1500
@@ -209,6 +215,7 @@ func host_online(player_name: String, checkpoint: Dictionary = {}) -> Error:
 		"name": local_player_name,
 		"is_host": true,
 		"ready": true,
+		"character_id": 0 if saved_match.is_empty() else int(saved_match["roster"][0].get("character_id", 0)),
 		"color_index": 0 if saved_match.is_empty() else int(saved_match["roster"][0].get("color_index", 0))
 	}
 
@@ -224,7 +231,7 @@ func host_online(player_name: String, checkpoint: Dictionary = {}) -> Error:
 		_set_online_failure(reason)
 		return tunnel_error
 
-	print("[Network] Online server started: ", port)
+	print_verbose("[Network] Online server started: ", port)
 	return OK
 
 
@@ -343,6 +350,8 @@ func disconnect_game() -> Error:
 	pending_target.clear()
 	bankrupt_seats.clear()
 	snapshot_revision = 0
+	_full_revision = -1
+	_full_state.clear()
 	purchase_again = false
 	action_revision = 0
 	move_phase = 0
@@ -357,6 +366,7 @@ func disconnect_game() -> Error:
 	match_seats.clear()
 	match_names.clear()
 	match_colors.clear()
+	match_characters.clear()
 	match_mode = 0
 	match_minutes = 60
 	match_starting_money = DEFAULT_STARTING_MONEY
@@ -388,11 +398,11 @@ func set_status(message: String) -> void:
 
 func _on_peer_authenticating(id: int) -> void:
 	if not is_host and id == 1:
-		var request := "ctp-v12:resume:" + reconnect_receipt
+		var request := "ctp-v240:resume:" + reconnect_receipt
 		if not recovering_client:
 			if persistent_profile.is_empty():
 				persistent_profile = OnlineCheckpoint.get_profile()
-			request = "ctp-v123:join:" + persistent_profile
+			request = "ctp-v240:join:" + persistent_profile
 		(multiplayer as SceneMultiplayer).send_auth(id, request.to_utf8_buffer())
 
 
@@ -412,14 +422,14 @@ func _authenticate_peer(id: int, packet: PackedByteArray) -> void:
 		return
 	if match_started:
 		var previous := -1
-		if request.begins_with("ctp-v12:resume:"):
-			previous = _find_recovery_claim(request.substr("ctp-v12:resume:".length()))
+		if request.begins_with("ctp-v240:resume:"):
+			previous = _find_recovery_claim(request.substr("ctp-v240:resume:".length()))
 		if previous < 0:
 			scene_net.disconnect_peer.call_deferred(id)
 			return
 		pending_claims[id] = previous
 	else:
-		var prefix := "ctp-v123:join:"
+		var prefix := "ctp-v240:join:"
 		var profile := request.substr(prefix.length()) if request.begins_with(prefix) else ""
 		if not OnlineCheckpoint.valid_digest(profile) or players.size() >= MAX_PLAYERS:
 			_deny_room_join(id)
@@ -474,7 +484,7 @@ func save_online_checkpoint(snapshot: Dictionary, chance_deck: Array, fortune_de
 		var id := seat_peer_id(seat)
 		if id < 0 or not players.has(id) or seat >= match_names.size():
 			return ERR_INVALID_DATA
-		var info := {"name": match_names[seat], "color_index": match_color_index(seat)}
+		var info := {"name": match_names[seat], "color_index": match_color_index(seat), "character_id": match_character(seat)}
 		if seat != 0:
 			var digest := str(player_profiles.get(id, ""))
 			if digest.is_empty() or hashes.has(digest):
@@ -575,15 +585,38 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if not is_host:
 		return
 	peer_watch.erase(peer_id)
-	if match_started and match_seats.has(peer_id):
+	if match_started and match_seats.has(peer_id) and move_phase != 6:
 		_hold_lost_peer(peer_id)
 		return
+	# Keep the finished seat map for the result and journal. Only remove
+	# the departing peer from the live lobby roster.
+	_remove_room_peer(peer_id)
+
+
+func _remove_room_peer(peer_id: int) -> void:
+	if not players.has(peer_id):
+		return
+	latency_ms.erase(peer_id)
+	latency_pending.erase(peer_id)
+	latency_last_seen.erase(peer_id)
+	peer_watch.erase(peer_id)
 	players.erase(peer_id)
 	_social_sender_cooldowns.erase(peer_id)
 	server_receipts.erase(peer_id)
 	player_profiles.erase(peer_id)
 	restore_seats.erase(peer_id)
-	sync_players()
+	# Wait until the poll has drained simultaneous WebSocket close events.
+	if not _roster_queued:
+		_roster_queued = true
+		_flush_roster.call_deferred()
+
+
+var _roster_queued := false
+
+func _flush_roster() -> void:
+	_roster_queued = false
+	if is_host and is_connected and not returning and peer != null:
+		sync_players()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -702,6 +735,7 @@ func register_player(player_name: String) -> void:
 		(multiplayer as SceneMultiplayer).disconnect_peer(sender_id)
 		return
 	var color_index := first_free_color()
+	var character := first_free_character()
 	var digest := str(pending_profiles[sender_id])
 	pending_profiles.erase(sender_id)
 	if not saved_match.is_empty():
@@ -711,6 +745,7 @@ func register_player(player_name: String) -> void:
 			return
 		restore_seats[sender_id] = seat
 		player_name = str(saved_match["roster"][seat]["name"])
+		character = int(saved_match["roster"][seat].get("character_id", seat))
 		color_index = int(saved_match["roster"][seat].get("color_index", seat))
 	if color_index < 0:
 		(multiplayer as SceneMultiplayer).disconnect_peer(sender_id)
@@ -728,10 +763,11 @@ func register_player(player_name: String) -> void:
 		"name": clean_name(player_name),
 		"is_host": false,
 		"ready": false,
+		"character_id": character,
 		"color_index": color_index
 	}
 
-	print(
+	print_verbose(
 		"[Network] Player registered: ",
 		sender_id
 	)
@@ -903,7 +939,7 @@ func _run_authority_test(sender_id: int) -> void:
 	# Simulated active seat is 0, not an actual match.
 	var allowed: bool = can_act(sender_id, 0, seats)
 	var message: String = "[Authority] Peer %d | Seat %d | %s" % [sender_id, int(seats[sender_id]), "ACCEPT" if allowed else "DENY"]
-	print(message)
+	print_verbose(message)
 	if sender_id == 1:
 		set_status(message)
 	else:
@@ -913,7 +949,7 @@ func _run_authority_test(sender_id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func receive_authority_test(message: String) -> void:
 	set_status(message)
-	print(message)
+	print_verbose(message)
 
 
 func local_registered() -> bool:
@@ -933,6 +969,48 @@ func request_player_ready(value: bool) -> void:
 	if sender == 1 or not players.has(sender):
 		return
 	players[sender]["ready"] = value
+	sync_players()
+
+func match_character(seat: int) -> int:
+	return match_characters[seat] if seat >= 0 and seat < match_characters.size() else clampi(seat, 0, Characters.NAMES.size() - 1)
+
+func character_taken(index: int, except_peer: int = -1) -> bool:
+	for id in players:
+		if int(id) != except_peer and int(players[id].get("character_id", -1)) == index:
+			return true
+	return false
+
+func first_free_character() -> int:
+	for index in Characters.NAMES.size():
+		if not character_taken(index):
+			return index
+	return -1
+
+func select_character(index: int) -> void:
+	if not local_registered() or match_started or lobby_config_locked:
+		return
+	if is_host:
+		_apply_character(1, index)
+	else:
+		request_character.rpc_id(1, index)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_character(index: int) -> void:
+	if is_host and multiplayer.is_server():
+		_apply_character(multiplayer.get_remote_sender_id(), index)
+
+func _apply_character(sender: int, index: int) -> void:
+	if not is_host or match_started or not players.has(sender) or not saved_match.is_empty() or lobby_config_locked:
+		return
+	if index < 0 or index >= Characters.NAMES.size() or character_taken(index, sender):
+		if sender != 1:
+			receive_players.rpc_id(sender, players)
+		return
+	if players[sender].get("character_id") == index:
+		return
+	players[sender]["character_id"] = index
+	if sender != 1:
+		players[sender]["ready"] = false
 	sync_players()
 
 func match_color_index(seat: int) -> int:
@@ -1036,16 +1114,21 @@ func begin_match(seats: Dictionary, roster: Dictionary, mode: int, minutes: int,
 	match_names.clear()
 	match_names.resize(seats.size())
 	match_colors.clear()
+	match_characters.clear()
 	match_colors.resize(seats.size())
 	match_colors.fill(-1)
+	var requested: Array = []
+	requested.resize(seats.size())
 	var occupied: Array[int] = []
 	for id in seats:
 		var seat := int(seats[id])
 		match_names[seat] = str(roster[id]["name"])
+		requested[seat] = roster[id].get("character_id", seat)
 		var index := int(roster[id].get("color_index", -1))
 		if index >= 0 and index < TOKEN_COLORS.size() and not occupied.has(index):
 			match_colors[seat] = index
 			occupied.append(index)
+	match_characters = Characters.assign_seats(requested, seats.size())
 	# Compatibility fallback for roster data without color choices.
 	for seat in range(match_colors.size()):
 		if match_colors[seat] >= 0:
@@ -1099,8 +1182,12 @@ func leave_match() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func request_permanent_leave() -> void:
-	if is_host and match_started and match_seats.has(multiplayer.get_remote_sender_id()):
-		_abort_match.call_deferred("Người chơi đã rời trận đấu.")
+	var sender := multiplayer.get_remote_sender_id()
+	if is_host and match_started and match_seats.has(sender):
+		if move_phase == 6:
+			_remove_room_peer(sender)
+		else:
+			_abort_match.call_deferred("Người chơi đã rời trận đấu.")
 
 
 # Day 17.1: scene barrier and turn-only test, no dice or economy.
@@ -1121,7 +1208,7 @@ func _mark_main_loaded(sender: int) -> void:
 	if not match_started or turn_test_ready or opening_pending or not match_seats.has(sender) or not players.has(sender):
 		return
 	loaded_peers[sender] = true
-	print("[SceneReady] ", loaded_peers.size(), "/", match_seats.size())
+	print_verbose("[SceneReady] ", loaded_peers.size(), "/", match_seats.size())
 	if loaded_peers.size() == match_seats.size():
 		if restoring_board and not saved_match.is_empty():
 			prepare_saved_snapshot.rpc()
@@ -1180,7 +1267,7 @@ func receive_test_turn(active_seat: int, turn: int, round_number: int) -> void:
 	test_active_seat = active_seat
 	test_turn = turn
 	test_round = round_number
-	print("[NetworkTurn] Seat ", active_seat, " | Turn ", turn, " | Round ", round_number)
+	print_verbose("[NetworkTurn] Seat ", active_seat, " | Turn ", turn, " | Round ", round_number)
 	network_turn_changed.emit(active_seat, turn, round_number)
 
 
@@ -1202,7 +1289,7 @@ func request_move_action(phase: int, revision: int) -> void:
 
 func _handle_move_action(sender: int, phase: int, revision: int) -> void:
 	if not match_started or not turn_test_ready or revision != action_revision or phase != move_phase or phase not in [0, 2] or bankrupt_seats.has(test_active_seat) or not can_act(sender, test_active_seat, match_seats):
-		print("[Move] DENY peer ", sender)
+		print_verbose("[Move] DENY peer ", sender)
 		return
 	if phase == 0:
 		move_phase = 1
@@ -1228,10 +1315,28 @@ func receive_movement_end(seat: int, position: int, cash: int, stats: Dictionary
 	movement_finished.emit(seat, position, cash, stats, again, purchase, upgrade, rent_blocked, rent_message)
 
 
-func publish_snapshot(data: Dictionary) -> void:
+func publish_snapshot(data: Dictionary, periodic: bool = false) -> void:
 	if not is_host or not match_started or not turn_test_ready or move_phase == 1:
 		return
+	# Same ordered, reliable RPC for full updates and clock-only messages.
+	# Capture makes independent copies of the game state. Never omit an event,
+	# a recovery, or a change to anything except the three running timers.
+	var stable := data.duplicate()
+	for key in ["elapsed_seconds", "auto_action_ms", "auto_end_ms"]:
+		stable.erase(key)
 	snapshot_revision += 1
+	if periodic and _full_revision >= 0 and snapshot_revision - _full_revision <= MAX_CLOCK_UPDATES \
+			and not recovery_blocks_gameplay() and move_phase != 6 \
+			and not data.has("payment_fx") and not data.has("site_fx") and stable == _full_state:
+		receive_snapshot.rpc({
+			"schema_version": 2, "revision": snapshot_revision, "clock_base": _full_revision,
+			"action_revision": action_revision, "move_phase": move_phase,
+			"elapsed_seconds": data["elapsed_seconds"], "auto_action_ms": data["auto_action_ms"],
+			"auto_end_ms": data["auto_end_ms"]
+		})
+		return
+	_full_state = stable if move_phase != 6 else {}
+	_full_revision = snapshot_revision
 	data["revision"] = snapshot_revision
 	receive_snapshot.rpc(data)
 
@@ -1243,7 +1348,16 @@ func receive_snapshot(data: Dictionary) -> void:
 		return
 	if recovering_client and not match_seats.has(multiplayer.get_unique_id()):
 		return
+	if data.has("clock_base"):
+		if recovering_client or restoring_board or _full_revision < 0 or int(data["clock_base"]) != _full_revision:
+			return
+		if int(data["action_revision"]) != action_revision or int(data["move_phase"]) != move_phase:
+			return
+		snapshot_revision = int(data["revision"])
+		clock_received.emit(data)
+		return
 	snapshot_revision = int(data["revision"])
+	_full_revision = snapshot_revision
 	turn_test_ready = true
 	opening_pending = false
 	var restored := recovering_client
@@ -1275,7 +1389,7 @@ func request_purchase(level: int, revision: int) -> void:
 
 func _handle_purchase(sender: int, level: int, revision: int) -> void:
 	if not match_started or not turn_test_ready or move_phase != 3 or revision != action_revision or not can_act(sender, test_active_seat, match_seats):
-		print("[Purchase] DENY peer ", sender)
+		print_verbose("[Purchase] DENY peer ", sender)
 		return
 	host_purchase_requested.emit(test_active_seat, level)
 
@@ -1317,7 +1431,7 @@ func request_upgrade(count: int, revision: int) -> void:
 
 func _handle_upgrade(sender: int, count: int, revision: int) -> void:
 	if not is_host or not match_started or not turn_test_ready or move_phase != 4 or count < 0 or count > 2 or revision != action_revision or not can_act(sender, test_active_seat, match_seats):
-		print("[Upgrade] DENY peer ", sender)
+		print_verbose("[Upgrade] DENY peer ", sender)
 		return
 	host_upgrade_requested.emit(test_active_seat, count)
 
@@ -1375,7 +1489,7 @@ func request_sale(ids: Array, revision: int) -> void:
 
 func _handle_sale(sender: int, ids: Array, revision: int) -> void:
 	if not is_host or not match_started or not turn_test_ready or move_phase != 5 or revision != action_revision or not can_act(sender, test_active_seat, match_seats):
-		print("[Debt] DENY peer ", sender)
+		print_verbose("[Debt] DENY peer ", sender)
 		return
 	var clean: Array[int] = []
 	if ids.size() <= 40:
@@ -1404,7 +1518,7 @@ func request_special(choice: int, revision: int) -> void:
 
 func _handle_special(sender: int, choice: int, revision: int) -> void:
 	if not is_host or not match_started or not turn_test_ready or choice not in [0, 1, 2] or revision != action_revision or move_phase != (7 if choice == 2 else 0) or not can_act(sender, test_active_seat, match_seats) or bankrupt_seats.has(test_active_seat):
-		print("[Special] DENY peer ", sender)
+		print_verbose("[Special] DENY peer ", sender)
 		return
 	special_requested.emit(test_active_seat, choice)
 
@@ -1423,7 +1537,7 @@ func request_target(choice: int, revision: int) -> void:
 
 func _handle_target(sender: int, choice: int, revision: int) -> void:
 	if not is_host or not match_started or not turn_test_ready or move_phase != 9 or revision != action_revision or not can_act(sender, test_active_seat, match_seats) or bankrupt_seats.has(test_active_seat):
-		print("[Target] DENY peer ", sender)
+		print_verbose("[Target] DENY peer ", sender)
 		return
 	action_revision += 1
 	target_requested.emit(test_active_seat, choice)
@@ -1431,6 +1545,8 @@ func _handle_target(sender: int, choice: int, revision: int) -> void:
 
 # Day 20.2: keep the transport and roster, reset only match state.
 func _reset_match_runtime(revision_base: int) -> void:
+	_full_revision = -1
+	_full_state.clear()
 	loaded_peers.clear()
 	pending_debt.clear()
 	pending_card.clear()
@@ -1453,7 +1569,7 @@ func can_finish_transition() -> bool:
 	return is_host and is_connected and match_started and turn_test_ready and move_phase == 6 and not returning and not recovery_waiting
 
 func replay_online() -> void:
-	if not can_finish_transition():
+	if not can_finish_transition() or players.size() != match_seats.size():
 		return
 	if not ResourceLoader.exists(main_scene_path, "PackedScene"):
 		push_error("Replay: Main scene missing")
@@ -1476,7 +1592,7 @@ func transition_finished_match(replay: bool, revision_base: int) -> void:
 	_reset_match_runtime(revision_base)
 	if replay:
 		set_status("Đang tải trận mới...")
-		print("[Replay] Reloading match | Revision ", action_revision)
+		print_verbose("[Replay] Reloading match | Revision ", action_revision)
 		_enter_match.call_deferred()
 		return
 	match_started = false
@@ -1484,6 +1600,7 @@ func transition_finished_match(replay: bool, revision_base: int) -> void:
 	match_seats.clear()
 	match_names.clear()
 	match_colors.clear()
+	match_characters.clear()
 	for id in players:
 		players[id]["ready"] = int(id) == 1
 	set_status("Đã về phòng chờ - Kết nối được giữ nguyên")
@@ -1501,7 +1618,7 @@ func _enter_connected_lobby() -> void:
 		peer.refuse_new_connections = false
 		receive_config.rpc(match_mode, match_minutes, match_starting_money, false)
 		sync_players()
-	print("[Lobby] Returned without disconnect")
+	print_verbose("[Lobby] Returned without disconnect")
 
 
 # Day 26.2: host measures application RTT without changing gameplay state.
@@ -1535,18 +1652,13 @@ func _process(_delta: float) -> void:
 			if not peer_watch.has(id):
 				peer_watch[id] = tick
 			if tick - int(peer_watch[id]) >= CONNECTION_TIMEOUT_MS:
-				if match_started:
+				if match_started and move_phase != 6:
 					_hold_lost_peer(int(id))
-					(multiplayer as SceneMultiplayer).disconnect_peer.call_deferred(int(id))
-					return
-				players.erase(id)
-				_social_sender_cooldowns.erase(id)
-				server_receipts.erase(id)
-				player_profiles.erase(id)
-				restore_seats.erase(id)
-				peer_watch.erase(id)
-				peer.disconnect_peer(int(id))
-				sync_players()
+				else:
+					_remove_room_peer(int(id))
+				if multiplayer.get_peers().has(int(id)):
+					(multiplayer as SceneMultiplayer).disconnect_peer(int(id))
+				return
 	if not is_host or not is_connected or peer == null:
 		return
 	var now := Time.get_ticks_msec()
@@ -1589,7 +1701,6 @@ func latency_reply(nonce: int) -> void:
 		return
 	latency_ms[sender] = rtt
 	latency_last_seen[sender] = now
-	print("[RTT] ", players[sender].get("name", "Player"), ": ", rtt, " ms")
 	_publish_latency()
 
 

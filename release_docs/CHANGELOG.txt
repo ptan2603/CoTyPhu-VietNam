@@ -1,3 +1,19 @@
+﻿v2.5.0   •   Phố Hội   •   Sảnh bạn bè
+- Xem trước 8 nhân vật 3D, xoay mẫu, vẫy tay, ăn mừng và chọn trước khi vào phòng.
+- Tách khu vực tạo phòng và tham gia. Khi đã kết nối, sảnh hiển thị từng người, trạng thái sẵn sàng, màu và độ trễ.
+- Xem nhân vật của bạn bè ngay tại sảnh. Chỉ dùng một mô hình xem trước và tạm dừng khi mở chat hoặc bảng chọn.
+- Giữ nguyên mô hình, giao thức v2.4.0, luật chơi, dữ liệu lưu và lịch sử.
+
+v2.4.0   •   Phố Hội   •   NSCT
+- Gom 116 viên gạch viền thành hai nhóm, chia thời điểm cập nhật thời tiết trên các ô.
+- Tái sử dụng danh sách ô cùng màu. Chỉ tính lại phần hiển thị giá và quyền sở hữu khi dữ liệu liên quan thay đổi.
+- Khi bàn cờ đứng yên, máy chủ có thể gửi tối đa bốn lần cập nhật đồng hồ giữa hai lần đồng bộ đầy đủ. Đổi trạng thái, sự kiện và kết nối lại vẫn dùng dữ liệu đầy đủ.
+- Dừng gửi lại kết quả mỗi giây. Nếu một khách rời sau khi kết thúc, cả nhóm còn lại vẫn xem được kết quả và có thể về phòng chờ. Chơi lại ngay cần đủ nhóm cũ.
+- Chỉ cho phép phím thử nghiệm trong Editor. Giảm nhật ký thường ngày, giữ thông báo lỗi. Thêm công cụ đóng gói Windows và kiểm tra SHA-256.
+- Giữ luật chơi, mô hình, dữ liệu lưu và lịch sử. Cần cập nhật cả phòng lên v2.4.0.
+
+Các ghi chú cũ được giữ lại bên dưới, một số thông tin đã thay đổi ở các bản sau.
+
 v1.0.3 - Visual quality, festival x3 to x6, larger target and sale UI
 
 v1.0.2 - Board and UI scaling

@@ -153,9 +153,7 @@ func _label(value: String, font_size: int, color: Color) -> Label:
 func _stage_name(level: int) -> String:
 	if level < 0:
 		return "Chưa mua"
-	if level == 0:
-		return "Đất nền"
-	return "Khách sạn" if level >= BuildingManager.HOTEL_LEVEL else "Căn %d" % level
+	return UpgradeArt.Catalog.STAGES[clampi(level, 0, BuildingManager.HOTEL_LEVEL)]
 
 
 func _refresh_progression() -> void:
@@ -183,7 +181,7 @@ func _refresh_progression() -> void:
 		level_headline.text = "%s → %s" % [_stage_name(level), _stage_name(level + 1)]
 		inspect_cost.text = ("Giá mua đất: $%d" if level < 0 else "Giá nâng cấp: $%d") % price
 		if double_cost > 0:
-			inspect_cost.text += "   •   Xây 2 nhà: $%d" % double_cost
+			inspect_cost.text += "   •   Lên nhà phố: $%d" % double_cost
 		inspect_cost.show()
 		_add_stage(level, "Hiện tại")
 		_add_stage(level + 1, "Kế tiếp")

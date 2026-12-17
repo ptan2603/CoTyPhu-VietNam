@@ -21,7 +21,7 @@ static func build_results(players: Node, properties: PropertyManager, buildings:
 					hotels += 1
 				else:
 					houses += level
-		rows.append({"id": player.player_id, "name": player.player_name,
+		rows.append({"id": player.player_id, "character_id": player.character_id, "name": player.player_name,
 			"cash": player.money, "asset_value": value, "total": player.money + value,
 			"property_count": count, "residential_count": residential, "houses": houses,
 			"hotels": hotels, "bankrupt": player.is_bankrupt, "stats": player.stats.duplicate(true)})

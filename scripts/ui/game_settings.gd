@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PATH = "user://settings.cfg"
-const DEFAULTS = {"master": 100, "music": 80, "sfx": 80, "resolution": 3, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false, "sharp_render": true, "map_brightness": 100, "render_quality": 100, "msaa": 1}
+const DEFAULTS = {"master": 100, "music": 80, "sfx": 80, "events": 80, "night_fx": true, "resolution": 3, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false, "sharp_render": true, "map_brightness": 100, "render_quality": 100, "msaa": 1}
 const FPS_LIMITS = [0, 30, 60, 120]
 const SIZES = [Vector2i(1024, 600), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 
@@ -13,7 +13,9 @@ static func load_values() -> Dictionary:
 			var value: Variant = config.get_value("settings", key, DEFAULTS[key])
 			if typeof(value) == typeof(DEFAULTS[key]):
 				values[key] = value
-	for key in ["master", "music", "sfx"]:
+		if not config.has_section_key("settings", "events"):
+			values["events"] = values["sfx"]
+	for key in ["master", "music", "sfx", "events"]:
 		values[key] = clampi(int(values[key]), 0, 100)
 	values["resolution"] = clampi(int(values["resolution"]), 0, SIZES.size() - 1)
 	values["rotation"] = clampi(int(values["rotation"]), 20, 180)
@@ -27,17 +29,17 @@ static func load_values() -> Dictionary:
 static func save_values(values: Dictionary) -> Error:
 	var config := ConfigFile.new()
 	for key in DEFAULTS:
-		config.set_value("settings", key, values[key])
+		config.set_value("settings", key, values.get(key, DEFAULTS[key]))
 	return config.save(PATH)
 
 static func apply_audio(values: Dictionary) -> void:
-	for bus in ["Music", "SFX"]:
+	for bus in ["Music", "SFX", "Events"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
-	for key in ["master", "music", "sfx"]:
-		var bus: int = AudioServer.get_bus_index({"master": "Master", "music": "Music", "sfx": "SFX"}[key])
-		var volume: float = float(values[key]) / 100.0
+	for key in ["master", "music", "sfx", "events"]:
+		var bus: int = AudioServer.get_bus_index({"master": "Master", "music": "Music", "sfx": "SFX", "events": "Events"}[key])
+		var volume: float = float(values.get(key, values["sfx"])) / 100.0
 		AudioServer.set_bus_mute(bus, volume <= 0.0)
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.0001)))
 
@@ -70,6 +72,7 @@ static func update_render_quality() -> void:
 	window.scaling_3d_scale = scale_value
 
 static func apply_graphics(values: Dictionary) -> void:
+	Engine.set_meta("ctp_night_fx", bool(values.get("night_fx", true)))
 	Engine.set_meta("ctp_map_brightness", int(values.get("map_brightness", 100)))
 	Engine.set_meta("ctp_render_quality", int(values.get("render_quality", 100)))
 	Engine.set_meta("ctp_sharp_render", bool(values.get("sharp_render", true)))
@@ -79,3 +82,4 @@ static func apply_graphics(values: Dictionary) -> void:
 	tree.root.msaa_3d = int(values.get("msaa", 1)) as Viewport.MSAA
 	update_render_quality()
 	tree.call_group("ctp_map_graphics", "apply_map_brightness")
+	tree.call_group("ctp_ambient", "apply_detail")

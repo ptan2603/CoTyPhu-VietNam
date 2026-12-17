@@ -1,12 +1,39 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.2
+﻿CỜ TỶ PHÚ VIỆT NAM  •  NSCT  •  v2.5.0
 
-Giải nén toàn bộ ZIP vào một thư mục. Chạy CoTyPhu.exe; giữ CoTyPhu.pck cùng thư mục. Không cần Godot.
+BẢN WINDOWS ĐÃ XUẤT
+Giải nén trọn thư mục, giữ CoTyPhu.pck cùng cấp với CoTyPhu.exe và chạy CoTyPhu.exe.
+Máy tạo phòng cần có tools/cloudflare/cloudflared.exe bên cạnh game theo đúng cấu trúc thư mục.
 
-Host: tạo phòng port 8081. Trong PowerShell tại thư mục cloudflared, chạy:
-.\cloudflared.exe tunnel --url http://127.0.0.1:8081
-Giữ cửa sổ mở. Đổi https:// của URL tunnel thành wss:// và gửi riêng cho bạn bè. Client nhập URL đó, Join, Ready. Không thêm port 8081 vào URL WSS. Tunnel có thể đổi địa chỉ khi khởi động lại. Không có mật khẩu phòng hoặc khôi phục trận đang chơi.
+CHƠI OFFLINE
+Chọn số ghế và số máy. Bấm Chọn nhân vật. Dùng Ghế trước và Ghế sau để đổi người.
+Kéo trên nhân vật để xoay, nhấn để chào. Xác nhận cả nhóm rồi bấm Bắt đầu.
+Máy tự nhận các mẫu còn trống. Mỗi nhân vật chỉ xuất hiện một lần.
 
-Xem LUAT_CHOI.txt và CREDITS.txt.
+SẢNH PHỐ HỘI
+• Ở Multiplayer Online, bấm chân dung bất kỳ để xem thử và chọn trước một trong 8 nhân vật. Nếu không chọn, phòng tự xếp nhân vật còn trống.
+• Kéo ngang để xoay mô hình. Nhấn vào nhân vật để vẫy tay. Dùng Ăn mừng để xem hoạt ảnh và Đặt lại để quay về góc nhìn ban đầu. Chỉ bạn thấy các thao tác xem thử.
+• Khi vào phòng mới, nếu nhân vật bạn chọn trước đã có người dùng, bạn sẽ giữ nhân vật còn trống do chủ phòng cấp. Bấm Đổi trong mục Nhân vật của bạn để chọn lại.
+• Bấm tên một người trong danh sách để xem mẫu 3D và màu của họ. Bấm Về nhân vật của tôi hoặc Esc để trở lại. Khi người đang xem rời phòng, khung xem tự quay về nhân vật của bạn.
+• Chủ phòng sao chép liên kết mời, đặt chế độ và vốn. Khách bấm Sẵn sàng sau khi chọn xong. Đổi màu hay nhân vật sẽ hủy trạng thái sẵn sàng của khách đó.
+• Khi mở lại trận đã lưu, nhân vật và màu theo bản lưu. Bạn vẫn có thể xem từng người trong danh sách.
 
-DAY 30.1 — NSCT
-Hết 10 giây tự tung xúc xắc, xác nhận thẻ, bỏ qua mua hoặc nâng cấp. Trong tù ưu tiên thẻ miễn tù, nếu không có thì tung một lần mỗi lượt, tối đa 3 lượt. Chọn mục tiêu thẻ vẫn thủ công.
+CHƠI ONLINE
+Cả nhóm dùng v2.5.0. Chủ phòng bấm Tạo phòng Online rồi sao chép địa chỉ mời.
+Gửi riêng địa chỉ wss:// cho người chơi. Game tự gọi Cloudflare khi tạo phòng trên Windows.
+Khách dán địa chỉ, tham gia phòng, chọn màu và nhân vật rồi bấm Sẵn sàng.
+Khách đổi màu hoặc nhân vật cần bấm Sẵn sàng lại. Chủ phòng bắt đầu khi cả nhóm sẵn sàng.
+Giữ game của chủ phòng chạy trong trận. Để mở lại bản lưu, dùng đúng máy của nhóm cũ.
+Nhân vật và màu được khóa trong phòng khôi phục. Bản lưu cũ dùng nhân vật mặc định theo ghế.
+
+CÀI ĐẶT PHỐ HỘI
+Trong Màn hình & Map, tắt Hiệu ứng động Phố Hội để giảm chuyển động của hoa đăng và hiệu ứng thẻ. Biểu tượng, màu ô, tiền thuê và viền nhóm màu vẫn hiển thị.
+Trong Âm thanh, bạn có thể nghe thử và chỉnh riêng âm lượng thao tác, sự kiện và nhạc nền. Chọn Lưu và áp dụng để giữ thay đổi.
+
+THỐNG KÊ & XẾP HẠNG
+Chọn Online, Offline hoặc Đấu máy ở góc phải. Trong Xếp hạng, nhấn tên để mở thống kê. Trong Lịch sử, chọn trận, chọn tên bên dưới biểu đồ và rê chuột qua từng vòng.
+Mục Hồ sơ & dữ liệu cho phép sửa tên Offline, xem 30 ván Offline gần nhất và xuất hoặc nhập lịch sử chi tiết. Tệp JSON chứa kết quả cả ba chế độ cùng tên và mã thống kê. Chỉ chia sẻ với nhóm bạn tin cậy.
+
+Xem LUAT_CHOI.txt và CREDITS.txt để biết thêm chi tiết.
+
+SAU TRẬN ONLINE
+Khi đã hiện kết quả, khách có thể rời riêng. Nếu đội hình thay đổi, chủ phòng chọn Về phòng chờ để sắp xếp trận mới. Khi còn đủ người, chủ phòng có thể chọn Chơi lại ngay. Nếu chủ phòng đóng game, phòng cũng đóng.

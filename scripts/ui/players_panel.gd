@@ -126,6 +126,7 @@ func create_player_card(data: PlayerData) -> void:
 	token.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	token.add_theme_stylebox_override("panel", UI.night_panel(data.player_color, 6, Color.TRANSPARENT, 0))
 	header.add_child(token)
+	header.add_child(preload("res://scripts/pho_hoi/catalog.gd").portrait(data.character_id, 28))
 	var player_name := _text(header, data.player_name, 21)
 	player_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

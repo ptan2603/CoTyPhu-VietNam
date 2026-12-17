@@ -63,8 +63,8 @@ func load_board_data() -> void:
 
 	tiles = raw_tiles
 
-	print("Board data loaded successfully")
-	print("Total tiles: ", tiles.size())
+	print_verbose("Board data loaded successfully")
+	print_verbose("Total tiles: ", tiles.size())
 
 
 func get_tile(tile_id: int) -> Dictionary:

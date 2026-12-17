@@ -56,8 +56,13 @@ func _ready() -> void:
 	_section(map, "ĐỒ HỌA BÀN CỜ")
 	slider(audio, "master", "Âm lượng tổng (%)", 0, 100, 1)
 	slider(audio, "music", "Nhạc nền (%)", 0, 100, 1)
-	slider(audio, "sfx", "Hiệu ứng (%)", 0, 100, 1)
-	button(audio, "NGHE THỬ HIỆU ỨNG", func(): AudioManager.play_sfx("money_gain"))
+	slider(audio, "sfx", "Thao tác và di chuyển (%)", 0, 100, 1)
+	slider(audio, "events", "Sự kiện và kết quả (%)", 0, 100, 1)
+	var listen := HBoxContainer.new()
+	listen.add_theme_constant_override("separation", 12)
+	audio.add_child(listen)
+	button(listen, "THỬ THAO TÁC", func(): AudioManager.play_sfx("dice_land")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(listen, "THỬ SỰ KIỆN", func(): AudioManager.play_sfx("district")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label(display, "Độ phân giải cửa sổ")
 	var resolution := OptionButton.new()
 	for size_value in Settings.SIZES:
@@ -98,7 +103,12 @@ func _ready() -> void:
 	fields["msaa"] = msaa
 	msaa.item_selected.connect(func(_index: int): preview_graphics())
 	sharp_render.toggled.connect(func(_enabled: bool): preview_graphics())
-	label(map, "Camera bàn cờ: cố định")
+	var night_fx := CheckButton.new()
+	night_fx.text = "Hiệu ứng động Phố Hội"
+	night_fx.tooltip_text = "Tắt đèn hoa đăng chuyển động và hoạt ảnh sự kiện. Vẫn hiện biểu tượng, viền và tiền thuê."
+	map.add_child(night_fx)
+	fields["night_fx"] = night_fx
+	night_fx.toggled.connect(func(_enabled: bool): preview_graphics())
 	var footer := BoxContainer.new()
 	root.add_child(footer)
 	footer.add_theme_constant_override("separation", 12)
@@ -178,7 +188,7 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 	readout.text = str(item.value)
 	item.value_changed.connect(func(v: float):
 		readout.text = str(int(v))
-		if not populating and key in ["master", "music", "sfx"]:
+		if not populating and key in ["master", "music", "sfx", "events"]:
 			preview_audio()
 		elif not populating and key in ["map_brightness", "render_quality"]:
 			preview_graphics()
@@ -209,7 +219,7 @@ func populate(source: Dictionary) -> void:
 	populating = false
 
 func preview_audio() -> void:
-	for key in ["master", "music", "sfx"]:
+	for key in ["master", "music", "sfx", "events"]:
 		var field: HSlider = fields[key]
 		values[key] = int(field.value)
 	Settings.apply_audio(values)
@@ -232,6 +242,7 @@ func preview_graphics() -> void:
 		return
 	for key in ["map_brightness", "render_quality"]:
 		values[key] = int(fields[key].value)
+	values["night_fx"] = fields["night_fx"].button_pressed
 	values["msaa"] = fields["msaa"].selected
 	values["sharp_render"] = fields["sharp_render"].button_pressed
 	Settings.apply_graphics(values)

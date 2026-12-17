@@ -1,0 +1,38 @@
+﻿CỜ TỶ PHÚ VIỆT NAM   •   PHỐ HỘI   •   v2.5.0   •   NSCT
+
+CẬP NHẬT TỪ v2.4.0
+1. Đóng Godot, sao lưu dự án v2.4.0. Nếu muốn thử lại bản lưu cũ, sao lưu cả dữ liệu bằng Project → Open User Data Folder trước khi thử.
+2. Giải nén CoTyPhu_v2.5.0_patch.zip vào thư mục chứa project.godot. Cho phép ghi đè, giữ nguyên assets, data, scenes và tools.
+3. Mở dự án bằng bản Godot 4.7 đang dùng. Chờ nhập tài nguyên, nhấn F5, kiểm tra menu v2.5.0. Bản vá không yêu cầu xóa lịch sử hay tạo lại hồ sơ.
+4. Xuất lại game cho cả chủ phòng và khách. Giao thức phòng giữ nguyên từ v2.4.0. Mỗi máy cần bản v2.5.0 để thấy sảnh mới.
+
+SẢNH PHỐ HỘI
+• Ở Multiplayer Online, bấm chân dung bất kỳ để xem thử và chọn trước một trong 8 nhân vật. Nếu không chọn, phòng tự xếp nhân vật còn trống.
+• Kéo ngang để xoay mô hình. Nhấn vào nhân vật để vẫy tay. Dùng Ăn mừng để xem hoạt ảnh và Đặt lại để quay về góc nhìn ban đầu. Chỉ bạn thấy các thao tác xem thử.
+• Khi vào phòng mới, nếu nhân vật bạn chọn trước đã có người dùng, bạn sẽ giữ nhân vật còn trống do chủ phòng cấp. Bấm Đổi trong mục Nhân vật của bạn để chọn lại.
+• Bấm tên một người trong danh sách để xem mẫu 3D và màu của họ. Bấm Về nhân vật của tôi hoặc Esc để trở lại. Khi người đang xem rời phòng, khung xem tự quay về nhân vật của bạn.
+• Chủ phòng sao chép liên kết mời, đặt chế độ và vốn. Khách bấm Sẵn sàng sau khi chọn xong. Đổi màu hay nhân vật sẽ hủy trạng thái sẵn sàng của khách đó.
+• Khi mở lại trận đã lưu, nhân vật và màu theo bản lưu. Bạn vẫn có thể xem từng người trong danh sách.
+
+XUẤT WINDOWS 64 BIT
+• Cài Export Templates đúng phiên bản Godot. Tạo thư mục trống build/windows_v2.5.0 rồi chọn Project → Export → Windows Desktop. Bỏ chọn Export With Debug và xuất build/windows_v2.5.0/CoTyPhu.exe.
+• Giữ CoTyPhu.exe và CoTyPhu.pck cùng thư mục. Kiểm tra tệp gốc tools/cloudflare/cloudflared.exe trong dự án nếu cần tạo phòng qua Internet. Bản vá không chứa tệp này.
+• Để đóng gói sau khi xuất, mở PowerShell tại thư mục có project.godot. Thay đường dẫn .exe sau bằng đường dẫn Godot Editor của bạn rồi chạy
+  & "D:\Godot\Godot_console.exe" --headless --path . --script res://release_docs/dong_goi.gd
+• Công cụ tạo build/CoTyPhu_v2.5.0_Windows.zip từ bản xuất vừa rồi, thêm công cụ Cloudflare và tài liệu. Công cụ kiểm tra nội dung từng tệp bằng SHA-256, in mã của cả ZIP và dừng nếu ZIP cũ còn tồn tại. Chỉ chạy trong thư mục xuất sạch, chứa đúng bản mới và các DLL của Godot.
+• Nếu đóng gói thủ công, chép tools/cloudflare/cloudflared.exe vào đúng đường dẫn tương đối bên cạnh game. Thêm HUONG_DAN.txt, LUAT_CHOI.txt, CREDITS.txt, CHANGELOG.txt rồi nén toàn bộ thư mục xuất. Giải nén sang thư mục mới để chạy thử.
+• Gửi bản Windows đã xuất cho người chơi. ZIP bản vá chỉ dành cho người quản lý mã nguồn.
+
+KIỂM TRA TRƯỚC KHI PHÁT HÀNH NỘI BỘ
+□ Thử chọn cùng một nhân vật trên hai máy. Khi vào phòng, mỗi máy phải nhận một mẫu riêng. Kiểm tra cả màu và tên sau khi đổi, rời phòng và trở lại.
+□ Mở Chat phòng rồi đóng, xoay nhân vật và thử đổi mẫu. So sánh nhân vật trong sảnh với nhân vật khi bắt đầu chơi.
+□ Cài đặt → Màn hình & Map → Hiển thị FPS trong trận. Thử cửa sổ 1024 × 600 và 1920 × 1080, mở menu, chọn nhân vật, thống kê, thanh lý và kết quả. Các nút phải bấm được.
+□ Chơi 2 người và 6 người, có cả máy. So sánh FPS cùng độ phân giải, độ rõ và giới hạn FPS trên cùng máy. Mục tiêu 60 FPS thông thường và ít nhất 45 FPS khi nhiều hiệu ứng.
+□ Mua đủ nhóm màu rồi bán một ô. Kiểm tra giá thuê, viền nhóm, nâng cấp, lễ hội, bão, mất điện, bảo vệ. Tắt rồi bật hiệu ứng, kiểm tra giá và trạng thái không đổi.
+□ Dùng hai máy Windows trở lên. Chủ phòng tạo phòng, khách vào qua đường dẫn mời, đổi nhân vật và sẵn sàng. Đóng kết nối mạng của một khách trong 5–10 giây giữa lượt, giữ game mở và kết nối lại. Kiểm tra đúng ghế, tiền, đồng hồ, nhân vật và nhà.
+□ Lưu, mở lại trên đúng nhóm máy. Kiểm tra lịch sử chỉ ghi một lần. Nếu vẫn đủ người, thử Chơi lại. Thử cho một khách rời bảng kết quả, chủ phòng phải đưa được những người còn lại về sảnh.
+□ Chạy liên tục 2–3 giờ. Ghi FPS, độ trễ trong game, bộ nhớ trong Task Manager, số người, vòng và thao tác khi gặp lỗi. Kiểm tra tiến trình tunnel của phòng đóng sau khi thoát.
+□ Chỉ sau khi thử trên máy thật, đưa mã nguồn đã kiểm tra lên kho riêng nếu cần. Kiểm tra git status, loại bản xuất, log, thông tin kết nối và dữ liệu cá nhân. Gắn thẻ v2.5.0 vào commit đã kiểm tra, đính kèm gói Windows cùng mã SHA-256 trong GitHub Releases nội bộ. Xem lại ghi chú về tài nguyên trong CREDITS.txt trước khi chia sẻ rộng hơn.
+
+QUAY LẠI BẢN CŨ
+Đóng game và Godot. Khôi phục thư mục v2.4.0 đã sao lưu và dùng lại cùng phiên bản cho cả nhóm. Giữ bản sao dữ liệu hiện tại trước khi phục hồi dữ liệu cũ.

@@ -1,29 +1,67 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v1.0.2
+﻿CỜ TỶ PHÚ VIỆT NAM  •  NSCT  •  v2.5.0
 
 1. BẮT ĐẦU
-Chọn Offline hoặc Multiplayer Online, từ 2 đến 6 người. Mỗi người bắt đầu với $1.500. Chọn sinh tồn hoặc giới hạn thời gian.
+Chọn Offline hoặc Online, sinh tồn hoặc giới hạn thời gian. Vốn mặc định $1.500 mỗi người, có thể chỉnh trước khi chơi.
+• Nhân vật — Chọn mẫu riêng cho từng ghế người chơi. Máy nhận mẫu còn trống. Màu trên phụ kiện và đế giúp bạn nhận ra nhân vật của mình.
+• Mục tiêu — Mua tài sản, thu tiền thuê và quản lý tiền mặt.
+• Điều khiển — ESC mở menu. Trận online vẫn tiếp tục.
 
 2. LƯỢT CHƠI
-Tung hai xúc xắc, di chuyển và xử lý ô đến. Mua đất chưa có chủ nếu đủ tiền; trả tiền thuê khi đến đất đối thủ. Xây thêm nhà hoặc khách sạn theo lựa chọn hợp lệ. Lượt tự kết thúc sau 5 giây khi đã xử lý xong và không còn lượt tung thêm.
+Tung hai xúc xắc và tiến theo tổng điểm.
+• Tự động — Hết 10 giây tự tung. Hết 10 giây ở bảng mua hoặc nâng cấp sẽ bỏ qua.
+• Đổ đôi — Được tung thêm nếu đủ điều kiện. Ba lần đôi liên tiếp vào tù.
+• Kết thúc — Sau khi xử lý xong, tự chuyển lượt sau 5 giây nếu không được tung thêm.
 
-3. TÀI SẢN
-Sở hữu trọn nhóm đất: tiền thuê x2. Lễ hội: tiền thuê x3; tổ chức lễ hội tại ô lễ hội tốn $50. Bến xe: tiền thuê $25/$50/$100/$200 theo số bến sở hữu. Sở hữu đủ 4 bến xe thắng ngay. Công ty điện hoặc nước: $100; sở hữu cả hai: $500. Thanh lý tài sản nhận 70% giá trị tài sản. Không đủ trả nợ sau thanh lý có thể dẫn đến phá sản.
+3. ĐẤT & XÂY DỰNG
+Mua đất chưa có chủ khi đủ tiền. Nâng cấp khi đến đất của mình.
+• Công trình — Đất trống → Nhà nhỏ → Nhà phố → Biệt thự → Khách sạn. Lần đầu xây có thể lên thẳng Nhà phố. Mỗi ô hiện một mô hình theo cấp.
+• Tiền thuê — Phụ thuộc cấp công trình, nhóm màu và hiệu ứng. Trọn nhóm nhân đôi tiền thuê.
+• Bỏ qua — Không tự chi tiền khi hết 10 giây.
 
-4. NHÀ TÙ VÀ THẺ BÀI
-Có thể trả phí ra tù $50 (có thể thay đổi do hiệu ứng), dùng thẻ ra tù hoặc tung xúc xắc. Tung đôi được ra tù; lần thử thứ ba không tung đôi vẫn được ra tù miễn phí. Thẻ Cơ Hội và Khí Vận có thể thay đổi tiền, vị trí hoặc hiệu ứng tài sản. Đọc nội dung thẻ trước khi xác nhận.
+4. BẾN XE & ĐIỆN NƯỚC
+Bến xe và công ty không xây nhà.
+• 1 / 2 / 3 / 4 bến — $25 / $50 / $100 / $200 tiền thuê.
+• Điện và nước — Một công ty $100. Cả hai $500.
 
-5. CHIẾN THẮNG
-Sinh tồn: người còn lại cuối cùng thắng. Giới hạn thời gian: kết thúc vòng hiện tại khi hết giờ, xếp hạng theo tài sản và tiền theo luật game. Sở hữu đủ 4 bến xe là điều kiện thắng ngay.
+5. CƠ HỘI & KHÍ VẬN
+Đọc thẻ. Hết giờ tự xác nhận.
+• Các loại thẻ — Tiền thưởng, phí, di chuyển, miễn tù, sửa chữa và hiệu ứng tài sản.
+• Chọn mục tiêu — Nếu thẻ cần chọn tài sản hoặc người chơi, bạn phải tự chọn. Không có giới hạn thời gian.
 
-6. MULTIPLAYER WINDOWS
-Host tạo phòng port 8081. Client nhập địa chỉ do Host cung cấp, chọn Join và Ready. Host bắt đầu khi đủ điều kiện. Nếu chơi qua Internet bằng Cloudflare Quick Tunnel, Host chạy cloudflared tunnel --url http://127.0.0.1:8081 và gửi địa chỉ wss:// tương ứng cho bạn bè. Tất cả dùng cùng phiên bản. Không chia sẻ địa chỉ công khai. Nếu mất kết nối trong trận, có thể phải tạo trận mới; chưa hỗ trợ khôi phục trận.
+6. HIỆU ỨNG
+Hiệu ứng có thể thay đổi tiền thuê hoặc tài sản.
+• Lễ hội — Một lễ hội toàn bàn. Phí tổ chức tại ô lễ hội $50. Tổ chức lại cùng ô tăng theo các mức x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6. Đạt x6 vẫn được chọn. Không chọn bến xe. Kết hợp trọn nhóm có thể nhân 12.
+• Mưa bão / mất điện — Mưa bão giảm 50% tiền thuê trong 2 vòng. Mất điện đưa tiền thuê về 0 trong 3 vòng.
+• Bảo vệ / động đất — Bảo vệ chặn một hiệu ứng gây hại. Động đất giảm cấp công trình theo điều kiện thẻ.
+• Phiếu thuê / lạm phát — Phiếu giảm một lần tiền thuê. Lạm phát tăng gấp đôi khoản phí bắt buộc phù hợp.
 
-7. CÀI ĐẶT
-ESC mở menu trong trận. Có thể điều chỉnh âm lượng, độ phân giải, VSync, giới hạn FPS và hiển thị FPS. Mở menu không tạm dừng trận online.
+7. NHÀ TÙ
+Trả phí cơ bản $50, dùng thẻ hoặc tung xúc xắc.
+• Hết 10 giây — Ưu tiên dùng thẻ miễn tù. Nếu không có thẻ, tự tung một lần.
+• Tung đôi — Ra tù và di chuyển. Không được tung thêm vì đôi ra tù.
+• Lần thứ ba — Không tung đôi vẫn ra tù miễn phí. Hai lần thất bại đầu kết thúc lượt.
 
-DAY 30.1 — NSCT
-Hết 10 giây tự tung xúc xắc, xác nhận thẻ, bỏ qua mua hoặc nâng cấp. Trong tù ưu tiên thẻ miễn tù, nếu không có thì tung một lần mỗi lượt, tối đa 3 lượt. Chọn mục tiêu thẻ vẫn thủ công.
+8. THUẾ
+Không còn khoản thu nhập hay tài sản tương ứng thì không đóng loại thuế đó.
+• Thuế thu nhập — Tính tiền qua ô Bắt đầu, tiền thuê nhận và thưởng kể từ lần tính trước. Không tính vốn đầu trận hay tiền thanh lý.
+• Thuế đặc biệt — Tính giá trị đất, công trình, bến xe và công ty đang sở hữu.
 
-Hotfix v1.0.1: Le hoi x3, to chuc lai cung o x4 toi da; khong chon ben xe. Doi o thi ve x3. Quan co pha san an khoi ban.
+9. THANH LÝ & PHÁ SẢN
+Khi thiếu tiền trả nợ, chọn tài sản thanh lý.
+• Giá trị — Giá đất cộng giá trị công trình. Thanh lý nhận 70%.
+• Phá sản — Nếu vẫn không đủ trả nợ, người chơi phá sản và không còn lượt chơi.
 
-Hotfix v1.0.3: Le hoi x3, x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6. Dat x6 van chon lai duoc; doi o ve x3.
+10. CHIẾN THẮNG
+Người sống sót cuối cùng thắng hoặc xếp hạng khi hết thời gian.
+• Giới hạn thời gian — Hoàn thành vòng hiện tại. Tổng tài sản gồm tiền và giá trị tài sản. Hòa xét tiền mặt rồi số tài sản.
+• Độc quyền bến xe — Đủ 4 bến thắng ngay. Các người chơi khác đồng hạng.
+
+11. MULTIPLAYER
+Cả phòng dùng v2.5.0. Chủ phòng gửi liên kết mời, khách vào chọn nhân vật rồi bấm Sẵn sàng.
+• Sảnh — Chọn trước nhân vật nếu muốn. Bấm tên một người để xem họ. Việc xem thử không đổi nhân vật hay trạng thái sẵn sàng.
+• Internet — Chọn Tạo phòng Online rồi sao chép địa chỉ mời. Khi đổi nhân vật, khách cần bấm Sẵn sàng lại.
+• Thời gian — Host quyết định hành động tự động. Client chỉ hiển thị và gửi thao tác.
+• Mất mạng — Khi mất kết nối, giữ game mở để thử kết nối lại. Muốn mở trận đã lưu, hãy dùng đúng máy đã tham gia.
+
+SAU TRẬN ONLINE
+Khi đã hiện kết quả, khách có thể rời riêng. Nếu đội hình thay đổi, chủ phòng chọn Về phòng chờ để sắp xếp trận mới. Khi còn đủ người, chủ phòng có thể chọn Chơi lại ngay. Nếu chủ phòng đóng game, phòng cũng đóng.

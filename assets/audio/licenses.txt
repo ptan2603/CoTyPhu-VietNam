@@ -1,1 +1,4 @@
 nguồn âm thanh được lấy từ trang web https://pixabay.com/sound-effects/?utm_source=chatgpt.com
+
+v2.2.0 • Các tệp sau được tổng hợp bằng sóng âm và nhiễu lọc riêng cho trò chơi, không dùng mẫu âm thanh bên ngoài.
+debt_warning.wav, dice_land.wav, district.wav, grid_repair.wav, lanterns_out.wav, match_loss.wav, quake.wav, river_storm.wav, shield_block.wav

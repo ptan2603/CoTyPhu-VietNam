@@ -119,6 +119,7 @@ static func _valid(data: Dictionary) -> bool:
 		return false
 	var profiles: Dictionary = {}
 	var colors: Dictionary = {}
+	var characters: Dictionary = {}
 	for seat in range(roster.size()):
 		var member: Variant = roster[seat]
 		var row: Variant = snap["players"][seat]
@@ -128,6 +129,10 @@ static func _valid(data: Dictionary) -> bool:
 		if not _int_between(color, 0, 5) or colors.has(color):
 			return false
 		colors[color] = true
+		var character: Variant = member.get("character_id", seat)
+		if not _int_between(character, 0, 7) or characters.has(character):
+			return false
+		characters[character] = true
 		if not row is Dictionary or row.get("player_id") != seat or row.get("player_name") != member["name"] or not _int_between(row.get("tile_position"), 0, 39):
 			return false
 		for key in ["money", "jail_turns", "jail_free_cards", "property_purchase_count"]:

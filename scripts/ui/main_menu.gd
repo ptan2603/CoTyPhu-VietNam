@@ -23,6 +23,10 @@ var status: Label
 var info_panel: Control
 var records_panel: Control
 var menu_scroll: ScrollContainer
+var selections: Array[int] = []
+const CastCatalog = preload("res://scripts/pho_hoi/catalog.gd")
+var character_button: Button
+var picker: CanvasLayer
 
 func _ready() -> void:
 	AudioManager.play_music("menu")
@@ -56,7 +60,7 @@ func _ready() -> void:
 	if not can_resume:
 		UI.night_action(offline)
 	add_button(actions, "MULTIPLAYER ONLINE", open_lobby)
-	add_button(actions, "HỒ SƠ & LỊCH SỬ", open_records)
+	add_button(actions, "THỐNG KÊ & XẾP HẠNG", open_records)
 	add_button(actions, "CÀI ĐẶT", open_settings)
 	add_button(actions, "HƯỚNG DẪN CHƠI", open_guide)
 	add_button(actions, "CREDITS", open_credits)
@@ -116,6 +120,8 @@ func _ready() -> void:
 	starting_money.value = NetworkManager.DEFAULT_STARTING_MONEY
 	setup.add_child(starting_money)
 	mode.item_selected.connect(func(index: int): minutes.editable = index == 1)
+	character_button = add_button(setup, "Chọn nhân vật", _choose_character)
+	_refresh_bot_settings()
 	UI.night_action(add_button(setup, "BẮT ĐẦU", open_game))
 	add_button(setup, "QUAY LẠI", func():
 		setup.hide()
@@ -129,10 +135,16 @@ func _ready() -> void:
 	if get_tree().has_meta("offline_restore_error"):
 		status.text = str(get_tree().get_meta("offline_restore_error"))
 		get_tree().remove_meta("offline_restore_error")
-	add_label(root, "v1.9.0")
+	add_label(root, "v2.5.0")
 
 func _refresh_bot_settings() -> void:
 	var machines := int(bot_count.value)
+	if is_instance_valid(character_button):
+		var people := int(count.value) - machines
+		selections = CastCatalog.assign_seats(selections.slice(0, people), int(count.value))
+		character_button.text = "Chọn nhân vật  ·  " + CastCatalog.NAMES[selections[0]]
+		character_button.icon = CastCatalog.FACES[selections[0]]
+		character_button.add_theme_constant_override("icon_max_width", 30)
 	bot_difficulty.disabled = machines == 0
 	bot_note.text = "%d người • %d máy" % [int(count.value) - machines, machines]
 
@@ -151,13 +163,22 @@ func add_button(parent: VBoxContainer, value: String, action: Callable) -> Butto
 	button.pressed.connect(action)
 	return button
 
+func _choose_character() -> void:
+	if is_instance_valid(picker):
+		return
+	picker = preload("res://scripts/pho_hoi/picker.gd").new()
+	picker.confirmed.connect(func(value: Array[int]):
+		selections = value
+		_refresh_bot_settings())
+	picker.open_offline(self, selections, int(count.value), int(count.value - bot_count.value))
+
 func open_game() -> void:
 	if not valid_scene(game_scene):
 		return
 	if NetworkManager.is_connected or NetworkManager.is_connecting:
 		NetworkManager.disconnect_game()
 	var local_name: String = Records.load_records()["profile_name"]
-	get_tree().set_meta("offline_setup", {"profile_name": local_name, "profile_id": Records.PROFILE_ID, "count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value), "starting_money": int(starting_money.value), "bot_count": int(bot_count.value), "bot_difficulty": bot_difficulty.selected})
+	get_tree().set_meta("offline_setup", {"characters": selections.duplicate(), "profile_name": local_name, "profile_id": Records.PROFILE_ID, "count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value), "starting_money": int(starting_money.value), "bot_count": int(bot_count.value), "bot_difficulty": bot_difficulty.selected})
 	var error := get_tree().change_scene_to_file(game_scene)
 	if error != OK:
 		get_tree().remove_meta("offline_setup")
@@ -217,12 +238,12 @@ func open_settings() -> void:
 	add_child(panel)
 
 func open_guide() -> void:
-	open_info("HƯỚNG DẪN CHƠI", ReleaseInfo.GUIDE)
+	open_info("HƯỚNG DẪN CHƠI")
 
 func open_credits() -> void:
-	open_info("CREDITS", ReleaseInfo.CREDITS)
+	open_info("CREDITS")
 
-func open_info(heading: String, _content: String) -> void:
+func open_info(heading: String) -> void:
 	if is_instance_valid(info_panel):
 		return
 	info_panel = PanelContainer.new()
@@ -235,7 +256,7 @@ func open_info(heading: String, _content: String) -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v1.0.11"
+	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v2.5.0"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color("#E5C77F"))

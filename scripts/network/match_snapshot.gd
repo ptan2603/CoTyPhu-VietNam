@@ -114,7 +114,7 @@ static func apply(main: Node, data: Dictionary) -> void:
 		var level_changed: bool = old_levels.get(tile, 0) != buildings.building_levels.get(tile, 0)
 		if owner_changed or level_changed:
 			properties.update_ownership_marker(tile)
-			buildings.update_building_model(tile)
+			buildings.update_building_model(tile, not main.sync_color_groups_on_snapshot and not bool(data.get("restored_connection", false)))
 		if effects_changed or old_round != turns.round_number:
 			effects._refresh(tile)
 	players.refresh_token_positions()

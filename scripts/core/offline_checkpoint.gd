@@ -12,8 +12,8 @@ static func capture(game: Node) -> Dictionary:
 	for player in players.players:
 		rows.append(player.to_dictionary())
 	return {
-		"version": 1, "match_id": game.offline_match_id,
-		"setup": {"profile_name": players.offline_profile_name, "profile_id": players.offline_profile_id, "count": players.get_player_count(), "starting_money": players.starting_money,
+		"version": 1, "match_id": game.offline_match_id, "asset_curve": game.journal.curve.duplicate(true),
+		"setup": {"characters": players.character_ids.duplicate(), "profile_name": players.offline_profile_name, "profile_id": players.offline_profile_id, "count": players.get_player_count(), "starting_money": players.starting_money,
 			"bot_count": players.offline_bot_seats.size(), "bot_difficulty": players.offline_bot_difficulty,
 			"mode": int(turns.game_mode), "minutes": turns.time_limit_minutes},
 		"players": rows, "active": players.active_player_index,
@@ -79,7 +79,7 @@ static func apply(game: Node, d: Dictionary) -> bool:
 		var id: int = properties.get_owner_id(tile)
 		pm.get_player(id).owned_properties.append(tile)
 		properties.update_ownership_marker(tile)
-		buildings.update_building_model(tile)
+		buildings.update_building_model(tile, false)
 	effects.festival_tile = d["festival"]
 	effects.festival_multiplier = d["festival_multiplier"]
 	effects.outages = d["outages"].duplicate()

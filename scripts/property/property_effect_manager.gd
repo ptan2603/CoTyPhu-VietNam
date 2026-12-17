@@ -1,6 +1,9 @@
 class_name PropertyEffectManager
 extends Node
 
+signal site_event(tile_id: int, action: String)
+const NightFx = preload("res://scripts/pho_hoi/night_fx.gd")
+
 @onready var properties = $"../PropertyManager"
 @onready var turns = $"../TurnManager"
 @onready var board = $"../Board"
@@ -94,46 +97,55 @@ func apply_card(player_id: int, action: String, tile_id: int, recipient_id: int 
 		if old_tile >= 0 and old_tile != tile_id:
 			_refresh(old_tile)
 		_refresh(tile_id)
+		site_event.emit(tile_id, action)
 		return "%s tổ chức lễ hội - Tiền thuê x%s" % [title, str(festival_multiplier)]
 	if action == "emergency_repair":
 		outages.erase(tile_id)
 		_refresh(tile_id)
+		site_event.emit(tile_id, action)
 		return "%s đã có điện trở lại" % title
 	if action == "building_grant":
 		buildings.building_levels[tile_id] = buildings.get_level(tile_id) + 1
+		players.get_player(player_id).record_stat("built")
 		buildings.update_building_model(tile_id)
 		buildings.building_changed.emit(tile_id)
 		return "%s được nâng cấp miễn phí" % title
 	if action == "protect_property":
 		shields[tile_id] = true
 		_refresh(tile_id)
+		site_event.emit(tile_id, action)
 		return "%s đã được bảo vệ" % title
 	if shields.has(tile_id):
 		shields.erase(tile_id)
 		_refresh(tile_id)
+		site_event.emit(tile_id, "shield_block")
 		return "Lá chắn của %s đã chặn %s" % [title, {"earthquake": "động đất", "power_outage": "cúp điện", "storm": "mưa bão", "cancel_festival": "hủy lễ hội"}.get(action, action)]
 	if action == "earthquake":
 		var level: int = buildings.get_level(tile_id)
 		if level <= 1:
-			_flash_damage(tile_id)
 			properties.revoke_property(tile_id)
+			site_event.emit(tile_id, action)
 			return "%s đã mất chủ sở hữu" % title
 		buildings.building_levels[tile_id] = level - 1
 		buildings.update_building_model(tile_id)
 		buildings.building_changed.emit(tile_id)
-		return "%s giảm còn %d nhà" % [title, level - 1]
+		site_event.emit(tile_id, action)
+		return "%s hạ cấp còn %s" % [title, buildings.get_level_text(tile_id)]
 	if action == "storm":
 		storms[tile_id] = turns.round_number + 2
 		_refresh(tile_id)
+		site_event.emit(tile_id, action)
 		return "%s bị mưa bão trong 2 vòng" % title
 	if action == "cancel_festival":
 		festival_tile = -1
 		festival_multiplier = 3.0
 		_refresh(tile_id)
+		site_event.emit(tile_id, action)
 		return "Lễ hội tại %s đã kết thúc" % title
 	# Round boundary countdown; expires at start of round N+3.
 	outages[tile_id] = turns.round_number + 3
 	_refresh(tile_id)
+	site_event.emit(tile_id, "power_outage")
 	return "%s bị cúp điện trong 3 vòng" % title
 
 func _expire() -> void:
@@ -186,8 +198,7 @@ func _ownership_changed(tile_id: int) -> void:
 # Cosmetic state only. Prices are derived from the existing rent calculation.
 var visual_elapsed: float = 0.0
 var visual_prices: Dictionary = {}
-var visual_levels: Dictionary = {}
-var visual_owners: Dictionary = {}
+var dim_material: StandardMaterial3D
 var original_colors: Dictionary = {}
 const EFFECT_ICONS = {
 	"festival": preload("res://assets/images/board/effects/festival.svg"),
@@ -196,23 +207,61 @@ const EFFECT_ICONS = {
 	"shield": preload("res://assets/images/board/effects/shield.svg")
 }
 
+# Save loads and online snapshots may replace entire dictionaries without signals.
+# Compare values, including model identities so a replacement gets its overlay.
+var _last_view: Array = []
+
 func _process(delta: float) -> void:
 	visual_elapsed += delta
 	if visual_elapsed < 0.15:
 		return
 	visual_elapsed = 0.0
-	for tile_id in range(40):
-		if not properties.is_purchasable(tile_id):
-			continue
-		_refresh(tile_id)
-		var owner: int = properties.get_owner_id(tile_id)
-		var level: int = buildings.get_level(tile_id)
-		if owner >= 0 and owner == visual_owners.get(tile_id, -1) and level < int(visual_levels.get(tile_id, level)):
-			_flash_damage(tile_id)
-		visual_owners[tile_id] = owner
-		visual_levels[tile_id] = level
+	var state := [properties.property_owners, buildings.building_levels, buildings.building_models,
+		outages, storms, shields, festival_tile, festival_multiplier, turns.round_number]
+	if state == _last_view:
+		return
+	_last_view = state.duplicate(true)
+	for tile_id in BoardDataManager.get_tile_count():
+		if properties.is_purchasable(tile_id):
+			_render_tile(tile_id)
+
+# The material overlay belongs to the individual instance. Shared GLB surfaces
+# and all other houses with the same player color keep their original lighting.
+func _power(tile_id: int, dim: bool) -> void:
+	var root := buildings.building_models.get(tile_id) as Node3D
+	if not is_instance_valid(root) or bool(root.get_meta("outage", false)) == dim:
+		return
+	root.set_meta("outage", dim)
+	if dim_material == null:
+		dim_material = StandardMaterial3D.new()
+		dim_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dim_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dim_material.albedo_color = Color(0.055, 0.095, 0.16, 0.58)
+		dim_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	for part in root.find_children("*", "MeshInstance3D", true, false):
+		part.material_overlay = dim_material if dim else null
+
+func play_site_event(tile_id: int, action: String) -> void:
+	var tile := board.get_node_or_null("Tile_%02d" % tile_id) as Node3D
+	if tile == null or not bool(Engine.get_meta("ctp_night_fx", true)):
+		return
+	var previous := tile.get_node_or_null("EventBurst")
+	if previous != null:
+		tile.remove_child(previous)
+		previous.queue_free()
+	NightFx.new().at_tile(tile, tile_id, [], action)
+
+func clear_bursts() -> void:
+	for part in board.find_children("EventBurst", "MeshInstance3D", true, false):
+		part.get_parent().remove_child(part)
+		part.queue_free()
 
 func _refresh(tile_id: int) -> void:
+	# An immediate change may be undone before the next scheduled pass.
+	_last_view.clear()
+	_render_tile(tile_id)
+
+func _render_tile(tile_id: int) -> void:
 	var tile := board.get_node_or_null("Tile_%02d" % tile_id) as Node3D
 	if tile == null or not properties.is_purchasable(tile_id):
 		return
@@ -251,6 +300,7 @@ func _refresh(tile_id: int) -> void:
 				price.modulate = Color("#FFEA83") if flags.has("festival") and not flags.has("outage") else (Color("#263238") if tile.get_node_or_null("PropertySurface") == null else Color.WHITE)
 				price.outline_modulate = Color("#263238")
 				price.outline_size = 8 if tile.get_node_or_null("PropertySurface") != null or not flags.is_empty() else 0
+	_power(tile_id, flags.has("outage"))
 	if marker_signatures.get(tile_id, "") == signature:
 		return
 	marker_signatures[tile_id] = signature
@@ -268,8 +318,13 @@ func _refresh(tile_id: int) -> void:
 	if old != null:
 		tile.remove_child(old)
 		old.queue_free()
+	var weather := tile.get_node_or_null("SiteAtmosphere")
+	if weather != null:
+		tile.remove_child(weather)
+		weather.queue_free()
 	if flags.is_empty():
 		return
+	NightFx.new().at_tile(tile, tile_id, flags)
 	# Child of the tile: follows piano animation automatically.
 	var root := Node3D.new()
 	root.name = "EffectIcons"
@@ -284,22 +339,6 @@ func _refresh(tile_id: int) -> void:
 	root.scale = Vector3.ONE * 0.15
 	var tween := root.create_tween()
 	tween.tween_property(root, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-func _flash_damage(tile_id: int) -> void:
-	var tile := board.get_node_or_null("Tile_%02d" % tile_id) as Node3D
-	if tile == null:
-		return
-	var flash := Sprite3D.new()
-	flash.texture = preload("res://assets/images/board/effects/damage.svg")
-	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	flash.pixel_size = 0.006
-	flash.position.y = 0.6
-	tile.add_child(flash)
-	var tween := flash.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(flash, "position:y", 1.1, 0.65)
-	tween.tween_property(flash, "modulate:a", 0.0, 0.65)
-	tween.chain().tween_callback(flash.queue_free)
 
 func grant_inflation(player_id: int) -> String:
 	if inflation.has(player_id):

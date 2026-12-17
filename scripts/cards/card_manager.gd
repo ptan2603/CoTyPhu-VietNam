@@ -28,12 +28,12 @@ func initialize_decks() -> void:
 	refill_deck("chance")
 	refill_deck("fortune")
 
-	print(
+	print_verbose(
 		"[CardManager] Chance cards: ",
 		chance_cards.size()
 	)
 
-	print(
+	print_verbose(
 		"[CardManager] Fortune cards: ",
 		fortune_cards.size()
 	)
@@ -126,7 +126,7 @@ func draw_card(deck_type: String) -> Dictionary:
 			return {}
 
 	if not card.is_empty():
-		print(
+		print_verbose(
 			"[CardManager] ",
 			deck_type,
 			": ",

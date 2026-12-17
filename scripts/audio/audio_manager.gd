@@ -4,7 +4,9 @@ const Settings = preload("res://scripts/ui/game_settings.gd")
 const ROOT = "res://assets/audio/"
 const FADE_TIME = 0.6
 # Keep frequent clicks/steps quieter than gameplay cues, independent of the SFX slider.
-const CUE_GAIN_DB := {"ui_click": -11.0, "token_move": -10.0, "money_gain": -3.0, "money_loss": -2.0, "turn_change": -2.0}
+const EVENTS := ["festival", "power_outage", "shield", "river_storm", "quake", "shield_block",
+	"grid_repair", "district", "lanterns_out", "debt_warning", "victory", "match_loss", "bankruptcy", "jail"]
+const CUE_GAIN_DB := {"river_storm": -2.0, "quake": -3.0, "district": -2.0, "ui_click": -11.0, "token_move": -10.0, "money_gain": -3.0, "money_loss": -2.0, "turn_change": -2.0}
 const CUE_GAP_MS := {"ui_click": 100, "token_move": 85, "money_gain": 120, "money_loss": 120, "turn_change": 120}
 var music_player: AudioStreamPlayer
 var sfx_players: Array[AudioStreamPlayer] = []
@@ -96,8 +98,6 @@ func play_sfx(key: String) -> void:
 		return
 	if key == "purchase":
 		key = "building"
-	if key == "dice_land":
-		return
 	var now := Time.get_ticks_msec()
 	var gap: int = CUE_GAP_MS.get(key, 0)
 	if last_cue_ms.has(key) and now - int(last_cue_ms[key]) < gap:
@@ -115,12 +115,19 @@ func play_sfx(key: String) -> void:
 			break
 	next_voice = (sfx_players.find(voice) + 1) % sfx_players.size()
 	voice.stop()
+	voice.bus = &"Events" if key in EVENTS else &"SFX"
 	voice.stream = stream
 	voice.volume_db = CUE_GAIN_DB.get(key, 0.0)
 	active_voices[key] = voice
 	last_cue_ms[key] = now
 	voice.play()
 
+
+func stop_cue(key: String) -> void:
+	var voice := active_voices.get(key) as AudioStreamPlayer
+	if is_instance_valid(voice) and voice.stream == streams.get(ROOT + "sfx/" + key + ".wav"):
+		voice.stop()
+	active_voices.erase(key)
 
 func stop_all_sfx() -> void:
 	for voice in sfx_players:

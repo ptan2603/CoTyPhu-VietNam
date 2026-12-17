@@ -4,12 +4,7 @@ extends Control
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const PropertyUI = preload("res://scripts/ui/property_panel.gd")
-const STAGE_ART_PATHS := [
-	"res://assets/images/board/buildings/hoi_an_house_1.png",
-	"res://assets/images/board/buildings/hoi_an_house_2.png",
-	"res://assets/images/board/buildings/hoi_an_house_3.png",
-	"res://assets/images/board/buildings/hoi_an_hotel.png",
-]
+const Catalog = preload("res://scripts/pho_hoi/catalog.gd")
 
 var track: GridContainer
 
@@ -299,19 +294,18 @@ func show_upgrade(
 	if current_level == BuildingManager.MAX_HOUSES:
 		upgrade_button.text = "Xây khách sạn"
 	else:
-		upgrade_button.text = "Xây 1 nhà"
+		upgrade_button.text = "Xây " + get_level_name(current_level + 1).to_lower()
 
 	upgrade_button.disabled = maxed or not build_error.is_empty()
 	double_button.visible = current_level == 0
-	double_button.text = "Xây 2 nhà ($%d)" % (cost * 2)
+	double_button.text = "Lên nhà phố ($%d)" % (cost * 2)
 	double_button.disabled = not build_error.is_empty() or cost <= 0 or not player.can_afford(cost * 2)
 	if current_level == 0:
-		next_level_label.text += " hoặc 2 nhà"
-		next_rent_label.text = "Thuê 1 nhà: $%d | 2 nhà: $%d" % [next_rent, double_rent]
+		next_level_label.text += " hoặc nhà phố"
+		next_rent_label.text = "Nhà nhỏ $%d  •  Nhà phố $%d" % [next_rent, double_rent]
 	PropertyUI.show_stages(track, current_level, cost, current_level + 1 if not upgrade_button.disabled else -1,
 		2 if double_button.visible and not double_button.disabled else -1)
 
-	_apply_stage_art(current_level)
 	cost_label.visible = not maxed
 	remaining_label.visible = not maxed
 	if maxed:
@@ -342,43 +336,10 @@ func show_upgrade(
 
 
 static func stage_art(level: int) -> Texture2D:
-	if level < 1 or level > STAGE_ART_PATHS.size():
-		return null
-	var path: String = STAGE_ART_PATHS[level - 1]
-	return load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null
-
-
-func _apply_stage_art(current_level: int) -> void:
-	for level in range(1, track.get_child_count()):
-		var texture := stage_art(level)
-		if texture == null:
-			continue
-		var column: VBoxContainer = track.get_child(level).get_child(0)
-		var old := column.get_child(1)
-		column.remove_child(old)
-		old.queue_free()
-		var preview := TextureRect.new()
-		preview.name = "StageImage"
-		preview.texture = texture
-		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		preview.custom_minimum_size = Vector2(68, 72)
-		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if level > current_level + 1 and not (current_level == 0 and level == 2):
-			preview.modulate.a = 0.66
-		column.add_child(preview)
-		column.move_child(preview, 1)
-
+	return Catalog.CARDS[level] if level >= 0 and level <= BuildingManager.HOTEL_LEVEL else null
 
 func get_level_name(level: int) -> String:
-	if level <= 0:
-		return "Đất trống"
-
-	if level >= BuildingManager.HOTEL_LEVEL:
-		return "1 khách sạn"
-
-	return "%d nhà" % level
-
+	return Catalog.STAGES[clampi(level, 0, BuildingManager.HOTEL_LEVEL)]
 
 func _on_upgrade_pressed() -> void:
 	if upgrade_button.disabled:

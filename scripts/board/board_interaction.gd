@@ -73,7 +73,7 @@ func select_tile_at_mouse(
 		space_state.intersect_ray(query)
 
 	if result.is_empty():
-		print("[Raycast] No tile found")
+		print_verbose("[Raycast] No tile found")
 
 		clear_selection()
 		return
@@ -81,13 +81,13 @@ func select_tile_at_mouse(
 	var collider = result.get("collider")
 
 	if collider == null:
-		print("[Raycast] Collider is null")
+		print_verbose("[Raycast] Collider is null")
 		return
 
-	print("[Raycast] Hit: ", collider.name)
+	print_verbose("[Raycast] Hit: ", collider.name)
 
 	if not collider.has_meta("tile_id"):
-		print("[Raycast] Missing tile_id")
+		print_verbose("[Raycast] Missing tile_id")
 		return
 
 	var tile_id: int = int(
@@ -97,7 +97,7 @@ func select_tile_at_mouse(
 	var tile := collider.get_parent() as MeshInstance3D
 
 	if tile == null:
-		print("[Raycast] Invalid tile parent")
+		print_verbose("[Raycast] Invalid tile parent")
 		return
 
 	highlight_tile(tile, tile_id)
@@ -120,7 +120,7 @@ func highlight_tile(
 	var data: Dictionary = \
 		BoardDataManager.get_tile(tile_id)
 
-	print(
+	print_verbose(
 		"[Selected] Tile: ",
 		tile_id,
 		" - ",

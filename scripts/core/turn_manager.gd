@@ -112,7 +112,7 @@ func start_turn() -> void:
 		player_manager.get_active_player()
 
 	if player != null:
-		print(
+		print_verbose(
 			"[TurnManager] Round: ",
 			round_number,
 			" - Turn: ",

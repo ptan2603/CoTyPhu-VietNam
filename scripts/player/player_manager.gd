@@ -25,10 +25,19 @@ var offline_profile_id: String = ""
 var offline_bot_seats: Array[int] = []
 var offline_bot_difficulty: int = 1
 
+var character_ids: Array[int] = []
 var is_moving: bool = false
 
 
 func _ready() -> void:
+	# A soft front light on layer 2 keeps faces visible without brightening the map.
+	var fill := DirectionalLight3D.new()
+	fill.name = "PhoHoiFill"
+	fill.light_cull_mask = 2
+	fill.light_energy = 0.56
+	fill.light_color = Color("#FFEADA")
+	fill.rotation_degrees = Vector3(-30, -45, 0)
+	add_child(fill)
 	if NetworkManager.match_started:
 		player_count = NetworkManager.match_names.size()
 		starting_money = NetworkManager.match_starting_money
@@ -43,7 +52,22 @@ func _ready() -> void:
 		offline_bot_difficulty = clampi(int(setup.get("bot_difficulty", 1)), 0, 2)
 		for seat in range(player_count - machines, player_count):
 			offline_bot_seats.append(seat)
+		if setup.get("characters") is Array:
+			character_ids = preload("res://scripts/pho_hoi/catalog.gd").assign_seats(setup["characters"], player_count)
+	if NetworkManager.match_started:
+		NetworkManager.social_changed.connect(_on_social)
 	initialize_players()
+
+func _on_social() -> void:
+	if NetworkManager.social_messages.is_empty():
+		return
+	var last: Dictionary = NetworkManager.social_messages.back()
+	var seat := int(NetworkManager.match_seats.get(last["peer_id"], -1))
+	if seat >= 0 and seat < tokens.size() and last["kind"] == 2:
+		if last["text"] == "Vẫy tay":
+			tokens[seat].actor.gesture()
+		elif last["text"] == "Vỗ tay":
+			tokens[seat].actor.gesture(true)
 
 
 func initialize_players() -> void:
@@ -62,6 +86,7 @@ func initialize_players() -> void:
 		6
 	)
 
+	character_ids = preload("res://scripts/pho_hoi/catalog.gd").assign_seats(character_ids, count)
 	for i in range(count):
 		create_player(i)
 
@@ -72,7 +97,7 @@ func initialize_players() -> void:
 	players_updated.emit()
 	active_player_changed.emit(active_player_index)
 
-	print(
+	print_verbose(
 		"[PlayerManager] Total players: ",
 		players.size()
 	)
@@ -94,6 +119,7 @@ func create_player(index: int) -> void:
 		starting_money
 	)
 
+	data.character_id = NetworkManager.match_character(index) if NetworkManager.match_started else character_ids[index]
 	data.data_changed.connect(
 		_on_player_data_changed
 	)
@@ -110,7 +136,7 @@ func create_player(index: int) -> void:
 
 	tokens.append(token)
 
-	print(
+	print_verbose(
 		"[PlayerManager] Created: ",
 		data.player_name,
 		" - Money: ",
@@ -191,7 +217,7 @@ func move_player(
 
 	refresh_token_positions()
 
-	print(
+	print_verbose(
 		"[PlayerManager] ",
 		data.player_name,
 		" moved to tile ",
@@ -231,6 +257,10 @@ func refresh_token_positions() -> void:
 				board.get_tile_rotation(tile_id)
 			)
 
+			if tile_id % 10 != 0:
+				# Leave the building strip free even when six players share a tile.
+				offset.z *= 0.81
+				offset.z += -0.195 if tile_id > 10 and tile_id < 30 else 0.195
 			offset = offset.rotated(
 				Vector3.UP,
 				angle
@@ -239,7 +269,8 @@ func refresh_token_positions() -> void:
 			var target: Vector3 = \
 				board.to_global(tile_center + offset)
 
-			tokens[player_index].scale = Vector3.ONE * (1.30 if group.size() <= 2 else 1.10)
+			tokens[player_index].fit_group(group.size())
+			tokens[player_index].scale = Vector3.ONE * (1.30 if group.size() == 1 else (1.05 if group.size() == 2 else 0.84))
 			tokens[player_index].global_position = target
 
 
@@ -255,6 +286,7 @@ func _refresh_jail_tokens(group: Array[int]) -> void:
 		var zone: Array[int] = inmates if jailed else visitors
 		for slot in range(zone.size()):
 			var token: PlayerToken = tokens[zone[slot]]
+			token.fit_group(zone.size(), true)
 			token.scale = Vector3.ONE * 0.70
 			var offset: Vector3 = board.get_jail_token_offset(slot, zone.size(), jailed)
 			token.global_position = board.to_global(board.tile_positions[10] + offset)
@@ -275,7 +307,7 @@ func get_token_offset(
 
 	var offset_x: float = (
 		float(column) - 0.5
-	) * 0.46
+	) * 0.50
 
 	var offset_z: float = (
 		float(row) - float(rows - 1) / 2.0
@@ -303,7 +335,7 @@ func reward_pass_go(player_index: int) -> void:
 
 	player.add_money(go_salary)
 
-	print(
+	print_verbose(
 		"[PlayerManager] ",
 		player.player_name,
 		" passed GO. Received $",
@@ -329,7 +361,7 @@ func send_player_to_jail(player_index: int) -> void:
 	
 	player.data_changed.emit()
 
-	print(
+	print_verbose(
 		"[Jail] ",
 		player.player_name,
 		" | is_in_jail = ",
@@ -353,7 +385,7 @@ func release_player_from_jail(
 
 	player.data_changed.emit()
 
-	print(
+	print_verbose(
 		"[Jail] ",
 		player.player_name,
 		" released from jail"

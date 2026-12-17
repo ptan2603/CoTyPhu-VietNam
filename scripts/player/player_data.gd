@@ -6,6 +6,7 @@ signal data_changed
 
 var player_id: int = 0
 var player_name: String = ""
+var character_id: int = 0
 var player_color: Color = Color.WHITE
 
 var money: int = 1500

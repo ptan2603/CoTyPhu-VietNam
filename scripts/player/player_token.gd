@@ -1,74 +1,81 @@
-
 class_name PlayerToken
 extends Node3D
 
+const Actor = preload("res://scripts/pho_hoi/actor.gd")
 const Visuals = preload("res://scripts/board/board_visuals.gd")
-
-@onready var body: MeshInstance3D = $Body
+@onready var body: Node3D = $Body
 @onready var number_label: Label3D = $NumberLabel
 
 var player_data: PlayerData
-var body_origin: Vector3
-var label_origin: Vector3
+var actor := Actor.new()
 var active_ring: MeshInstance3D
-
+# Sizes here only affect the board, not the character picker.
+const SOLO_SIZE := 0.257
+const PAIR_SIZE := 0.243
+const GROUP_SIZE := 0.236
+const JAIL_SIZE := 0.234
+const CAMERA_YAW := -PI / 4.0
+var face_target := CAMERA_YAW
+var travelling := false
+var label_height := 0.87
+var active := false
 
 func setup(data: PlayerData) -> void:
 	player_data = data
-	body_origin = body.position
-	label_origin = number_label.position
-	active_ring = MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.18
-	ring_mesh.outer_radius = 0.24
-	active_ring.mesh = ring_mesh
-	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = Color("#FFF3A0")
-	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	active_ring.material_override = ring_material
-	active_ring.position.y = 0.035
-	add_child(active_ring)
+	Visuals.cylinder(body, 0.188, 0.20, 0.046, Vector3(0, 0.026, 0), data.player_color, 32)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.19
+	ring.outer_radius = 0.239
+	active_ring = Visuals.mesh_part(self, ring, Vector3(0, 0.035, 0), Color("#FFF3A0"))
 	active_ring.hide()
+	body.add_child(actor)
+	actor.scale = Vector3.ONE * SOLO_SIZE
+	actor.position.y = 0.05
+	actor.rotation.y = CAMERA_YAW
+	actor.setup(data.character_id, data.player_color, true)
+	number_label.text = str(data.player_id + 1)
+	number_label.position.y = label_height
+	number_label.pixel_size = 0.0034
+	number_label.outline_modulate = Color("#101923")
 
-	var material := StandardMaterial3D.new()
+func fit_group(count: int, in_jail_tile: bool = false) -> void:
+	var factor := SOLO_SIZE if count <= 1 else (PAIR_SIZE if count == 2 else GROUP_SIZE)
+	if in_jail_tile:
+		factor = JAIL_SIZE
+	actor.scale = Vector3.ONE * factor
+	label_height = 0.17 + factor * 2.72
+	number_label.position.y = label_height + body.position.y
+	number_label.pixel_size = 0.0034 if count <= 2 else 0.0030
 
-	material.albedo_color = data.player_color
+func start_step(direction: Vector3) -> void:
+	if direction.length_squared() < 0.0001:
+		return
+	travelling = true
+	face_target = atan2(direction.x, direction.z)
+	actor.marching = true
 
-	material.shading_mode = \
-		BaseMaterial3D.SHADING_MODE_UNSHADED
+func finish_walk() -> void:
+	travelling = false
+	actor.marching = false
+	face_target = CAMERA_YAW
+	set_hop(0.0)
 
-	body.material_override = material
-	# Keep Body as the animated parent, so all new parts hop together.
-	body.mesh = null
-	var color: Color = data.player_color
-	Visuals.cylinder(body, 0.14, 0.17, 0.07, Vector3(0, 0.035, 0) - body_origin, color.darkened(0.25))
-	Visuals.cylinder(body, 0.09, 0.135, 0.20, Vector3(0, 0.17, 0) - body_origin, color)
-	var head := SphereMesh.new()
-	head.radius = 0.105
-	head.height = 0.21
-	head.radial_segments = 12
-	head.rings = 6
-	Visuals.mesh_part(body, head, Vector3(0, 0.32, 0) - body_origin, color.lightened(0.18))
+func _process(delta: float) -> void:
+	if not visible or not is_instance_valid(actor):
+		return
+	number_label.position.y = label_height + body.position.y + actor.position.y - actor.floor_y
+	var yaw := rotate_toward(actor.rotation.y, face_target, delta * (31.0 if travelling else 12.0))
+	actor.rotation.y = wrapf(yaw, -PI, PI)
 
-	number_label.text = str(
-		data.player_id + 1
-	)
-
-	number_label.modulate = Color.WHITE
-
-	number_label.outline_modulate = Color.BLACK
-
-
-func set_active(active: bool) -> void:
-	if is_instance_valid(active_ring):
-		active_ring.visible = active
-	if active:
-		number_label.modulate = Color("#FFF3A0")
-	else:
-		number_label.modulate = Color.WHITE
-
+func set_active(enabled: bool) -> void:
+	if enabled and not active and visible:
+		actor.gesture(false, 1.05)
+	active = enabled
+	active_ring.visible = active
+	number_label.modulate = Color("#FFF3A0") if active else Color.WHITE
 
 func set_hop(progress: float) -> void:
-	var height: float = sin(clampf(progress, 0.0, 1.0) * PI) * 0.12
-	body.position = body_origin + Vector3.UP * height
-	number_label.position = label_origin + Vector3.UP * height
+	actor.stride(progress)
+	var height := sin(clampf(progress, 0.0, 1.0) * PI) * 0.12
+	body.position.y = height
+	number_label.position.y = label_height + height

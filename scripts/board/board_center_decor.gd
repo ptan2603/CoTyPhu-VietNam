@@ -29,6 +29,7 @@ static func build(board: Node3D, inner_size: float) -> void:
 	board.add_child(root)
 	NightMapArt.add_temple(root)
 	NightMapArt.add_lotus_lanterns(root)
+	preload("res://scripts/pho_hoi/night_fx.gd").new().decorate(root)
 	_label(root, "Title", "CỜ TỶ PHÚ", Vector3(0, 0.059, 0.22), 0.0063, IVORY, 94)
 	_chance(root)
 	_fortune(root)

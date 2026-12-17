@@ -11,6 +11,9 @@ var mode_select: OptionButton
 var minutes_input: SpinBox
 var money_input: SpinBox
 var color_select: OptionButton
+const Catalog = preload("res://scripts/pho_hoi/catalog.gd")
+var character_button: Button
+var picker: CanvasLayer
 
 var name_input: LineEdit
 var address_input: LineEdit
@@ -20,10 +23,10 @@ var restore_button: Button
 var copy_button: Button
 var tunnel_label: Label
 var notice_label: Label
-var invite_panel: PanelContainer
-var setup_panel: VBoxContainer
-var room_controls: VBoxContainer
-var lobby_shell: MarginContainer
+var invite_panel: Panel
+var setup_panel: Panel
+var room_controls: Panel
+var lobby_shell: Control
 var join_button: Button
 var leave_button: Button
 var room_chat_button: Button
@@ -31,7 +34,7 @@ var room_social: Control
 var retry_clock: Timer
 var back_button: Button
 var start_button: Button
-var authority_button: Button
+
 
 var status_label: Label
 var player_count_label: Label
@@ -76,192 +79,211 @@ func _ready() -> void:
 	)
 
 
-func _skin(fill: Color, border: Color, padding: int, radius: int = 12) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	style.content_margin_left = padding
-	style.content_margin_right = padding
-	style.content_margin_top = padding
-	style.content_margin_bottom = padding
-	return style
+const Stage = preload("res://scripts/pho_hoi/lobby_stage.gd")
+const CANVAS := Vector2(1200,674)
+const MINT := UI.NIGHT_MINT
+const GOLD := UI.GOLD
+const MUTED := UI.NIGHT_MUTED
+const LINE := Color("#375361")
+var stage: Stage
+var stage_title: Label
+var stage_tag: Label
+var heading: Label
+var spectator: Label
+var seat_column: Panel
+var return_self: Button
+var portrait_buttons: Array[Button] = []
+var seat_buttons := {}
+var viewed_id := -1
+var preferred := -1
+var preview_index := 0
+var ready_summary: Label
+var connection_badge: Label
+var room_note: Label
+var pick_hint: Label
+var _notice_time := 0
+var _joined_once := false
 
+func _place(parent: Control, item: Control, x: float, y: float, w: float, h: float) -> void:
+	parent.add_child(item)
+	item.position = Vector2(x,y)
+	item.size = Vector2(w,h)
 
-func _caption(parent: Control, value: String, font_size: int = 14, color: Color = UI.MUTED) -> Label:
+func _panel(parent: Control, x: float, y: float, w: float, h: float, fill := Color("#142532f7"), edge := LINE) -> Panel:
+	var panel := Panel.new()
+	panel.add_theme_stylebox_override("panel", UI.night_panel(fill,18,edge,0))
+	_place(parent,panel,x,y,w,h)
+	return panel
+
+func _label(parent: Control, value: String, x: int, y: int, w: int, h: int, font := 18, tint := UI.NIGHT_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var label := Label.new()
+	label.add_theme_font_size_override("font_size",font)
+	label.add_theme_color_override("font_color",tint)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = align
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.text = value
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(label)
+	_place(parent,label,x,y,w,h)
 	return label
 
-
-func _button(parent: Control, value: String, action: Callable, primary: bool = false) -> Button:
+func _action(parent: Control, title: String, x: int, y: int, w: int, h: int, callback: Callable, primary := false) -> Button:
 	var button := Button.new()
-	button.text = value
-	button.custom_minimum_size.y = 38
-	button.pressed.connect(action)
+	button.text = title
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.add_theme_font_size_override("font_size",18)
+	button.pressed.connect(callback)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if primary:
 		UI.night_action(button)
-	parent.add_child(button)
+	_place(parent,button,x,y,w,h)
 	return button
 
-
-func _card(parent: Control) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	panel.add_theme_stylebox_override("panel", _skin(UI.NIGHT_SURFACE, Color("#536875"), 13))
-	parent.add_child(panel)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 7)
-	panel.add_child(content)
-	return content
-
+func _field(parent: Control, x: int, y: int, w: int) -> LineEdit:
+	var field := LineEdit.new()
+	field.add_theme_font_size_override("font_size",19)
+	field.clear_button_enabled = true
+	_place(parent,field,x,y,w,48)
+	return field
 
 func create_interface() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Branding.add_background(self)
-
-	var shell := MarginContainer.new()
-	lobby_shell = shell
-	add_child(shell)
+	lobby_shell = Control.new()
+	lobby_shell.name = "Lobby"
+	add_child(lobby_shell)
+	lobby_shell.size = CANVAS
 	resized.connect(_fit_lobby_shell)
-	get_window().size_changed.connect(_fit_lobby_shell)
 	_fit_lobby_shell()
-	for edge in ["left", "top", "right", "bottom"]:
-		shell.add_theme_constant_override("margin_" + edge, 12)
-	var frame := VBoxContainer.new()
-	frame.add_theme_constant_override("separation", 8)
-	shell.add_child(frame)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.follow_focus = true
-	frame.add_child(scroll)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 9)
-	center.add_child(content)
-	var header := _card(content)
-	Branding.add_logo(header, 58)
-	var title := _caption(header, "PHÒNG CHƠI CÙNG BẠN BÈ", 22, UI.NIGHT_TEXT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var columns := BoxContainer.new()
-	columns.add_theme_constant_override("separation", 12)
-	content.add_child(columns)
-	var adapt := func() -> void:
-		columns.vertical = scroll.size.x < 760
-		content.custom_minimum_size.x = minf(950.0, maxf(300.0, scroll.size.x - 20.0))
-	scroll.resized.connect(adapt)
-	adapt.call()
-
-	var left := _card(columns)
-	var right := _card(columns)
-	left.custom_minimum_size.x = 300
-	right.custom_minimum_size.x = 280
-
-	_caption(left, "KẾT NỐI", 16, UI.NIGHT_TEXT)
-	setup_panel = VBoxContainer.new()
-	setup_panel.add_theme_constant_override("separation", 7)
-	left.add_child(setup_panel)
-	_caption(setup_panel, "Tên người chơi")
-	name_input = LineEdit.new()
-	name_input.text = "Người chơi"
-	name_input.max_length = 24
-	name_input.custom_minimum_size.y = 34
-	setup_panel.add_child(name_input)
-	online_button = _button(setup_panel, "Tạo phòng Online", _on_online_pressed, true)
-	if NetworkManager.has_saved_online():
-		restore_button = _button(setup_panel, "Mở trận đã lưu", _on_restore_pressed)
+	var header := _panel(lobby_shell,0,0,1200,66,Color("#0e1c29ee"))
+	var emblem := _panel(header,14,9,48,48,GOLD,Color.TRANSPARENT)
+	var lotus := TextureRect.new()
+	lotus.texture = preload("res://assets/images/ui/start_lotus_mark.svg")
+	lotus.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_place(emblem,lotus,1,1,46,46)
+	_label(header,"PHỐ HỘI",78,0,137,66,25,GOLD)
+	heading = _label(header,"Chơi cùng bạn bè",224,0,422,66,25)
+	connection_badge = _label(header,"",664,0,328,66,18,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
+	back_button = _action(header,"Quay lại",1018,10,166,46,_return_to_menu)
+	leave_button = _action(header,"Rời phòng",1018,10,166,46,_on_leave_pressed)
+	_build_stage()
+	_build_setup()
+	_build_room()
+	var bottom := _panel(lobby_shell,0,610,1200,64,Color("#0e1c29fa"))
+	status_label = _label(bottom,"",21,3,720,58,17)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.max_lines_visible = 2
+	status_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	room_chat_button = _action(bottom,"Chat phòng",756,8,154,48,_open_room_chat)
+	ready_button = _action(bottom,"Sẵn sàng",922,8,262,48,NetworkManager.toggle_ready,true)
+	start_button = _action(bottom,"Bắt đầu trận",922,8,262,48,NetworkManager.request_start_match,true)
 	retry_clock = Timer.new()
 	retry_clock.wait_time = 0.25
 	retry_clock.timeout.connect(_refresh_online_button)
 	add_child(retry_clock)
-	setup_panel.add_child(HSeparator.new())
-	_caption(setup_panel, "Địa chỉ phòng bạn bè")
-	address_input = LineEdit.new()
+
+func _fit_lobby_shell() -> void:
+	var zoom := minf(size.x/(CANVAS.x + 34.0), size.y/(CANVAS.y + 28.0))
+	lobby_shell.scale = Vector2.ONE * clampf(zoom,0.1,1.48)
+	lobby_shell.position = (size - CANVAS * lobby_shell.scale) * 0.5
+
+func _build_stage() -> void:
+	var panel := _panel(lobby_shell,0,82,374,512,Color("#10303afb"),Color("#8d7654"))
+	stage_tag = _label(panel,"",15,10,344,26,16,MINT,HORIZONTAL_ALIGNMENT_CENTER)
+	stage_title = _label(panel,"",10,37,354,41,29,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
+	stage = Stage.new()
+	stage.name = "CharacterPreview"
+	_place(panel,stage,10,80,354,322)
+	_label(panel,"Kéo để xoay  •  Nhấn để vẫy tay",6,405,362,30,17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	_action(panel,"Vẫy tay",16,449,102,46,func(): stage.actor.gesture())
+	_action(panel,"Ăn mừng",126,449,116,46,func(): stage.actor.gesture(true))
+	_action(panel,"Đặt lại",250,449,108,46,stage.face_front).tooltip_text = "Đưa nhân vật về góc nhìn ban đầu"
+
+func _build_setup() -> void:
+	setup_panel = _panel(lobby_shell,390,82,810,512)
+	_label(setup_panel,"Tên của bạn",26,22,158,48,21)
+	name_input = _field(setup_panel,192,22,592)
+	name_input.text = "Người chơi"
+	name_input.max_length = 24
+	name_input.select_all_on_focus = true
+	var host := _panel(setup_panel,26,93,370,198,Color("#203845"))
+	_label(host,"Tạo phòng",18,9,330,42,23,GOLD)
+	_label(host,"Mời tối đa 5 người bạn",18,48,330,28,17,MUTED)
+	online_button = _action(host,"Tạo phòng Online",18,84,334,47,_on_online_pressed,true)
+	if NetworkManager.has_saved_online():
+		restore_button = _action(host,"Mở trận đã lưu",18,140,334,45,_on_restore_pressed)
+	else:
+		_label(host,"Chia sẻ liên kết sau khi tạo phòng.",18,139,334,43,17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	var guest := _panel(setup_panel,410,93,374,198,Color("#193340"))
+	_label(guest,"Vào phòng",18,9,335,42,23,MINT)
+	address_input = _field(guest,18,65,338)
 	address_input.placeholder_text = "Dán địa chỉ wss:// của chủ phòng"
-	address_input.custom_minimum_size.y = 34
-	setup_panel.add_child(address_input)
-	address_input.text_submitted.connect(func(_value: String) -> void:
+	address_input.add_theme_font_size_override("font_size",17)
+	address_input.text_submitted.connect(func(_text: String):
 		if not join_button.disabled:
-			_on_join_pressed()
-	)
-	join_button = _button(setup_panel, "Tham gia phòng", _on_join_pressed)
-	back_button = _button(setup_panel, "Quay lại", _return_to_menu)
+			_on_join_pressed())
+	join_button = _action(guest,"Tham gia phòng",18,132,338,50,_on_join_pressed)
+	_label(setup_panel,"Chọn trước nhân vật",26,307,408,40,22,GOLD)
+	pick_hint = _label(setup_panel,"",450,307,334,40,17,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in Catalog.NAMES.size():
+		var face := _action(setup_panel,"",26+i*96,356,86,89,_browse.bind(i))
+		face.tooltip_text = Catalog.NAMES[i]
+		var icon := Catalog.portrait(i,76)
+		_place(face,icon,5,6,76,76)
+		portrait_buttons.append(face)
+	_label(setup_panel,"Nếu nhân vật đã có người chọn, bạn có thể chọn lại trong phòng.",26,456,756,38,17,MUTED)
 
-	var invite := _card(left)
-	invite_panel = invite.get_parent() as PanelContainer
-	_caption(invite, "MỜI BẠN VÀO PHÒNG", 15, UI.NIGHT_TEXT)
-	tunnel_label = _caption(invite, "")
-	copy_button = _button(invite, "Sao chép địa chỉ mời", _copy_invite, true)
-	notice_label = _caption(left, "")
-
-	room_controls = VBoxContainer.new()
-	room_controls.add_theme_constant_override("separation", 6)
-	left.add_child(room_controls)
-	_caption(room_controls, "Chế độ chơi", 14)
+func _build_room() -> void:
+	seat_column = _panel(lobby_shell,390,82,446,512)
+	player_count_label = _label(seat_column,"",18,12,193,38,21)
+	ready_summary = _label(seat_column,"",219,12,208,38,17,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
+	players_list = VBoxContainer.new()
+	players_list.add_theme_constant_override("separation",7)
+	_place(seat_column,players_list,16,60,414,406)
+	spectator = _label(seat_column,"Chọn một người để xem nhân vật",14,470,418,29,16,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	return_self = _action(seat_column,"Về nhân vật của tôi",40,463,366,43,_show_self)
+	room_controls = _panel(lobby_shell,852,82,348,512)
+	_label(room_controls,"Nhân vật của bạn",18,10,312,36,21,GOLD)
+	character_button = _action(room_controls,"",18,53,312,52,_choose_character)
+	character_button.add_theme_constant_override("icon_max_width",37)
+	_label(room_controls,"Màu",18,114,64,45,18,MUTED)
+	color_select = OptionButton.new()
+	color_select.add_theme_font_size_override("font_size",18)
+	for index in NetworkManager.TOKEN_COLOR_NAMES.size():
+		color_select.add_item(NetworkManager.TOKEN_COLOR_NAMES[index],index)
+	color_select.item_selected.connect(_on_color_selected)
+	_place(room_controls,color_select,92,114,238,45)
+	_label(room_controls,"Thiết lập trận",18,179,312,35,21,GOLD)
 	mode_select = OptionButton.new()
-	mode_select.add_item("Sinh tồn", 0)
-	mode_select.add_item("Giới hạn thời gian", 1)
+	mode_select.add_item("Sinh tồn",0)
+	mode_select.add_item("Tính giờ",1)
+	mode_select.add_theme_font_size_override("font_size",17)
 	mode_select.item_selected.connect(func(_index: int): _config_changed())
-	room_controls.add_child(mode_select)
+	_place(room_controls,mode_select,18,222,312,46)
 	minutes_input = SpinBox.new()
 	minutes_input.min_value = 1
 	minutes_input.max_value = 180
 	minutes_input.value = 60
 	minutes_input.suffix = " phút"
 	minutes_input.value_changed.connect(func(_value: float): _config_changed())
-	room_controls.add_child(minutes_input)
-	var money_row := HBoxContainer.new()
-	room_controls.add_child(money_row)
-	var money_label := _caption(money_row, "Tiền khởi đầu", 14)
-	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minutes_input.get_line_edit().add_theme_font_size_override("font_size",16)
+	_place(room_controls,minutes_input,216,222,114,46)
+	_label(room_controls,"Vốn ban đầu",18,278,148,46,18,MUTED)
 	money_input = SpinBox.new()
 	money_input.min_value = NetworkManager.MIN_STARTING_MONEY
 	money_input.max_value = NetworkManager.MAX_STARTING_MONEY
-	money_input.step = 1
 	money_input.value = NetworkManager.DEFAULT_STARTING_MONEY
 	money_input.suffix = " $"
 	money_input.value_changed.connect(func(_value: float): _config_changed())
-	money_row.add_child(money_input)
-	room_chat_button = _button(room_controls, "Chat phòng", _open_room_chat)
-	ready_button = _button(room_controls, "Sẵn sàng", NetworkManager.toggle_ready, true)
-	start_button = _button(room_controls, "Bắt đầu trận", NetworkManager.request_start_match, true)
-	leave_button = _button(room_controls, "Rời phòng", _on_leave_pressed)
-	status_label = _caption(left, "", 14, UI.NIGHT_TEXT)
-	status_label.hide()
-	authority_button = _button(room_controls, "Kiểm tra quyền", NetworkManager.request_authority_test)
-	authority_button.hide()
-
-	player_count_label = _caption(right, "", 16, UI.NIGHT_TEXT)
-	color_select = OptionButton.new()
-	color_select.custom_minimum_size.y = 34
-	for index in range(NetworkManager.TOKEN_COLOR_NAMES.size()):
-		color_select.add_item(NetworkManager.TOKEN_COLOR_NAMES[index], index)
-	color_select.item_selected.connect(_on_color_selected)
-	right.add_child(_caption_color_row(color_select))
-	players_list = VBoxContainer.new()
-	players_list.add_theme_constant_override("separation", 5)
-	right.add_child(players_list)
-
-
-func _fit_lobby_shell() -> void:
-	# Offset the project-wide 1920×1080 stretch for this UI only.
-	var physical := Vector2(get_window().size).max(Vector2.ONE)
-	var ratio := clampf(minf(size.x / physical.x, size.y / physical.y), 1.0, 1.75)
-	lobby_shell.scale = Vector2.ONE * ratio
-	lobby_shell.size = size / ratio
-
+	_place(room_controls,money_input,166,278,164,46)
+	invite_panel = _panel(room_controls,16,344,316,151,Color("#0c202b"))
+	_label(invite_panel,"Mời bạn bè",14,7,282,32,18,MINT)
+	tunnel_label = _label(invite_panel,"",14,37,288,30,16)
+	tunnel_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	copy_button = _action(invite_panel,"Sao chép địa chỉ mời",14,73,288,45,_copy_invite)
+	notice_label = _label(invite_panel,"",14,119,288,26,15,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	room_note = _label(room_controls,"",19,345,310,140,18,MUTED)
+	room_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _copy_invite() -> void:
 	var url: String = NetworkManager.tunnel.address
@@ -276,7 +298,7 @@ func _on_join_pressed() -> void:
 		address_input.text.strip_edges()
 
 	if server_url.is_empty():
-		_on_status_changed("Hãy dán địa chỉ mời của chủ phòng.")
+		_flash("Hãy dán địa chỉ mời của chủ phòng.")
 		return
 
 	NetworkManager.join_game(
@@ -289,175 +311,224 @@ func _on_leave_pressed() -> void:
 	NetworkManager.cancel_online_pending()
 
 
-func _on_status_changed(message: String) -> void:
-	status_label.text = message
-	status_label.visible = not message.is_empty() and message != "Chưa kết nối"
+func _browse(index: int) -> void:
+	if NetworkManager.is_connected or NetworkManager.is_connecting:
+		return
+	preferred = index
+	preview_index = index
+	_refresh_preview()
 
+func _apply_preference() -> void:
+	if not NetworkManager.local_registered() or _joined_once:
+		return
+	_joined_once = true
+	if preferred < 0 or NetworkManager.lobby_config_locked or NetworkManager.match_started:
+		return
+	var id := multiplayer.get_unique_id()
+	if NetworkManager.character_taken(preferred,id):
+		_flash("Nhân vật bạn chọn trước đã có người dùng. Bạn có thể đổi trong phòng.")
+	elif int(NetworkManager.players[id].get("character_id",0)) != preferred:
+		NetworkManager.select_character(preferred)
+
+func _inspect(id: int) -> void:
+	if not NetworkManager.players.has(id):
+		return
+	viewed_id = id
+	_refresh_preview()
+
+func _show_self() -> void:
+	viewed_id = -1
+	_refresh_preview()
+
+func _refresh_preview() -> void:
+	var registered := NetworkManager.local_registered()
+	var self_id := multiplayer.get_unique_id() if registered else -1
+	if not registered or not NetworkManager.players.has(viewed_id):
+		viewed_id = self_id
+	var data: Dictionary = NetworkManager.players.get(viewed_id,{})
+	var index := clampi(int(data.get("character_id",preview_index)),0,Catalog.NAMES.size()-1)
+	var color_id := clampi(int(data.get("color_index",0)),0,NetworkManager.TOKEN_COLORS.size()-1)
+	var color := NetworkManager.TOKEN_COLORS[color_id]
+	var other := registered and viewed_id != self_id
+	stage.display(index,color)
+	stage_title.text = Catalog.NAMES[index]
+	stage_tag.text = "XEM TRƯỚC  •  3D"
+	stage_tag.add_theme_color_override("font_color",MINT)
+	if registered:
+		var who := str(data.get("name","")) if other else "Bạn"
+		stage_tag.text = who + "  •  " + NetworkManager.TOKEN_COLOR_NAMES[color_id]
+		stage_tag.add_theme_color_override("font_color",color.lightened(0.4))
+	return_self.visible = other
+	spectator.visible = not other
+	for id in seat_buttons:
+		var selected: bool = id == viewed_id
+		seat_buttons[id].add_theme_stylebox_override("normal",UI.night_panel(Color("#254551") if selected else Color("#1b313f"),12,GOLD if selected else LINE,0))
+	if not registered:
+		pick_hint.text = "Tự động khi vào phòng" if preferred < 0 else Catalog.NAMES[preferred]
+		for i in portrait_buttons.size():
+			portrait_buttons[i].add_theme_stylebox_override("normal",UI.night_panel(Color("#30505a") if i == preferred else Color("#1c3342"),12,GOLD if i == preferred else LINE,0))
+
+func _flash(message: String) -> void:
+	_notice_time = Time.get_ticks_msec()+3500
+	_status(message)
+	get_tree().create_timer(3.6).timeout.connect(_refresh_status)
+
+func _status(message: String) -> void:
+	status_label.text = message
+	status_label.tooltip_text = message
+
+func _on_status_changed(message: String) -> void:
+	_notice_time = 0
+	if not NetworkManager.is_connected and not NetworkManager.is_connecting and message not in ["","Chưa kết nối"]:
+		_status(message)
+	else:
+		_refresh_status()
+
+func _refresh_status() -> void:
+	if Time.get_ticks_msec() < _notice_time:
+		return
+	var msg := NetworkManager.status_message
+	if NetworkManager.is_connecting:
+		msg = "Đang kết nối đến phòng…"
+	elif not NetworkManager.is_connected:
+		if msg in ["","Chưa kết nối"]:
+			msg = "Tạo phòng trên Windows hoặc dán địa chỉ mời để chơi cùng bạn bè."
+	elif NetworkManager.lobby_config_locked:
+		msg = "Đang khôi phục trận. Nhân vật, màu và thiết lập được giữ theo bản lưu."
+	elif NetworkManager.is_host:
+		if NetworkManager.tunnel.address.is_empty():
+			msg = "Đang tạo liên kết mời…"
+		elif NetworkManager.players.size() < 2:
+			msg = "Sao chép địa chỉ mời và gửi riêng cho bạn bè."
+		elif NetworkManager.can_start_match():
+			msg = "Mọi người đã sẵn sàng. Bạn có thể bắt đầu trận."
+		else:
+			msg = "Đang chờ người chơi xác nhận sẵn sàng."
+	elif NetworkManager.local_registered():
+		msg = "Đã sẵn sàng. Đang chờ chủ phòng bắt đầu." if NetworkManager.players[multiplayer.get_unique_id()].get("ready",false) else "Chọn nhân vật và màu rồi bấm Sẵn sàng."
+	_status(msg)
 
 func update_buttons() -> void:
-	var busy: bool = (
-		NetworkManager.is_connected
-		or NetworkManager.is_connecting
-	)
-
+	var joined := NetworkManager.is_connected
+	var busy := joined or NetworkManager.is_connecting
+	var host := NetworkManager.is_host
+	var registered := NetworkManager.local_registered()
+	var locked := NetworkManager.lobby_config_locked
+	var local: Dictionary = NetworkManager.players.get(multiplayer.get_unique_id(),{}) if registered else {}
+	if not joined:
+		_joined_once = false
+		viewed_id = -1
 	_refresh_online_button()
-	join_button.disabled = busy
-
-	leave_button.disabled = not busy
-	setup_panel.visible = not NetworkManager.is_connected
-	room_controls.visible = NetworkManager.is_connected
-	room_chat_button.visible = NetworkManager.local_registered()
-	if not room_chat_button.visible and is_instance_valid(room_social):
-		room_social.hide()
-	start_button.visible = NetworkManager.is_host
-	ready_button.visible = not NetworkManager.is_host
-	minutes_input.visible = NetworkManager.match_mode == 1
-
 	name_input.editable = not busy
 	address_input.editable = not busy
-
+	join_button.disabled = busy
+	for button in portrait_buttons:
+		button.disabled = busy
+	setup_panel.visible = not joined
+	room_controls.visible = joined
+	seat_column.visible = joined
+	back_button.visible = not busy
+	leave_button.visible = busy
+	leave_button.text = "Hủy kết nối" if not joined else ("Hủy tạo phòng" if host and NetworkManager.tunnel.address.is_empty() else "Rời phòng")
+	heading.text = ("Phòng khôi phục" if locked else "Phòng chờ") if joined else "Chơi cùng bạn bè"
+	connection_badge.text = ("Chủ phòng" if host else "Đã kết nối") if joined else ("Đang kết nối…" if busy else "Online   •   2–6 người")
+	room_chat_button.visible = registered
+	if not registered and is_instance_valid(room_social) and room_social.visible:
+		_close_room_chat()
+	status_label.size.x = 718 if joined else 1156
+	start_button.visible = joined and host
+	ready_button.visible = joined and not host
 	start_button.disabled = not NetworkManager.can_start_match() or NetworkManager.tunnel.address.is_empty()
-	authority_button.disabled = not NetworkManager.local_registered()
-	ready_button.disabled = not NetworkManager.local_registered() or NetworkManager.is_host
-	var restoring: bool = not NetworkManager.saved_match.is_empty()
-	start_button.text = "Tiếp tục trận đã lưu" if restoring else "Bắt đầu trận"
-	mode_select.disabled = not NetworkManager.is_host or restoring
-	minutes_input.editable = NetworkManager.is_host and not restoring and NetworkManager.match_mode == 1
-	money_input.editable = NetworkManager.is_host and not restoring
+	start_button.text = "Tiếp tục trận đã lưu" if locked else "Bắt đầu trận"
+	ready_button.disabled = not registered or host
+	ready_button.text = "Hủy sẵn sàng" if bool(local.get("ready",false)) else "Sẵn sàng"
+	mode_select.disabled = not host or locked
+	var timed := NetworkManager.match_mode == 1
+	minutes_input.visible = timed
+	mode_select.size.x = 190 if timed else 312
+	minutes_input.editable = host and not locked and timed
+	money_input.editable = host and not locked
+	invite_panel.visible = host
+	room_note.visible = not host
+	room_note.text = "Phòng mở lại trận đã lưu. Màu và nhân vật của bạn được giữ nguyên." if locked else "Chủ phòng đặt luật và vốn. Khi bạn đổi màu hoặc nhân vật, hãy bấm Sẵn sàng lại."
 	_refresh_color_select()
-	var local: Dictionary = NetworkManager.players.get(multiplayer.get_unique_id(), {}) if NetworkManager.is_connected else {}
-	ready_button.text = "Hủy sẵn sàng" if bool(local.get("ready", false)) else "Sẵn sàng"
+	character_button.disabled = not registered or locked
+	if registered:
+		var chosen := int(local.get("character_id",0))
+		character_button.text = ("Đã khóa  ·  " if locked else "Đổi  ·  ") + Catalog.NAMES[chosen]
+		character_button.icon = Catalog.FACES[chosen]
+		color_select.add_theme_color_override("font_color",NetworkManager.TOKEN_COLORS[int(local.get("color_index",0))].lightened(0.4))
+	_refresh_preview()
+	_refresh_status()
 
+func _choose_character() -> void:
+	if is_instance_valid(picker) or not NetworkManager.local_registered() or NetworkManager.lobby_config_locked:
+		return
+	_show_self()
+	picker = preload("res://scripts/pho_hoi/picker.gd").new()
+	stage.pause_preview(true)
+	picker.open_online(self)
+	picker.tree_exited.connect(_resume_preview, CONNECT_ONE_SHOT)
+
+func _resume_preview() -> void:
+	if is_inside_tree() and is_instance_valid(stage):
+		stage.pause_preview(false)
 
 func refresh_players() -> void:
 	latency_labels.clear()
+	seat_buttons.clear()
 	for child in players_list.get_children():
 		players_list.remove_child(child)
 		child.queue_free()
-
-	var count: int = \
-		NetworkManager.get_player_count()
-
-	player_count_label.text = \
-		"PHÒNG CHỜ (%d/6)" % count
+	var ids := NetworkManager.players.keys()
+	ids.sort()
+	var ready := 0
+	for id in ids:
+		var data: Dictionary = NetworkManager.players[id]
+		if data.get("ready",false) or data.get("is_host",false):
+			ready += 1
+		_player_row(id,data)
+	var total := ids.size()
+	var limit := NetworkManager.MAX_PLAYERS
 	if not NetworkManager.saved_match.is_empty():
-		player_count_label.text = "NHÓM CŨ (%d/%d)" % [count, NetworkManager.saved_match["roster"].size()]
-
-	var player_ids: Array = \
-		NetworkManager.players.keys()
-
-	player_ids.sort()
-
-	for peer_id in player_ids:
-		var data: Dictionary = \
-			NetworkManager.players[peer_id]
-
-		create_player_row(
-			int(peer_id),
-			str(data.get("name", "Người chơi")),
-			bool(data.get("is_host", false)),
-			bool(data.get("ready", false)),
-			int(data.get("color_index", -1))
-		)
-
-	for i in range(6 - count):
-		create_empty_row()
+		limit = NetworkManager.saved_match["roster"].size()
+	player_count_label.text = "Người chơi  %d/%d" % [total,limit] if not NetworkManager.lobby_config_locked or NetworkManager.is_host else "Đã vào  •  %d" % total
+	ready_summary.text = "%d/%d sẵn sàng" % [ready,total]
+	for n in range(total,NetworkManager.MAX_PLAYERS):
+		var empty := Panel.new()
+		empty.custom_minimum_size.y = 61
+		empty.add_theme_stylebox_override("panel",UI.night_panel(Color("#0f202b"),12,Color("#263e49"),0))
+		players_list.add_child(empty)
+		_label(empty,"—    " + ("Chờ thành viên cũ" if NetworkManager.lobby_config_locked else "Ghế trống"),22,0,363,61,17,MUTED)
+		empty.visible = n < limit and (not NetworkManager.lobby_config_locked or NetworkManager.is_host)
 	update_buttons()
 
-
-func create_player_row(
-	peer_id: int,
-	player_name: String,
-	player_is_host: bool,
-	player_ready: bool,
-	color_index: int = -1
-) -> void:
-
-	var panel := PanelContainer.new()
-
-	var style := StyleBoxFlat.new()
-
-	style.bg_color = Color("#1C3C31")
-	style.set_corner_radius_all(6)
-
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 5
-	style.content_margin_bottom = 5
-
-	panel.add_theme_stylebox_override(
-		"panel",
-		style
-	)
-
-	players_list.add_child(panel)
-
-	var row := HBoxContainer.new()
-
-	panel.add_child(row)
-	if color_index >= 0 and color_index < NetworkManager.TOKEN_COLORS.size():
-		var chip := ColorRect.new()
-		chip.color = NetworkManager.TOKEN_COLORS[color_index]
-		chip.custom_minimum_size = Vector2(14, 14)
-		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chip.tooltip_text = NetworkManager.TOKEN_COLOR_NAMES[color_index]
-		row.add_child(chip)
-
-	var name_label := Label.new()
-
-	name_label.text = player_name
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.custom_minimum_size.x = 46
-	name_label.tooltip_text = player_name
-
-	name_label.size_flags_horizontal = \
-		Control.SIZE_EXPAND_FILL
-
-	row.add_child(name_label)
-
-	var role_label := Label.new()
-
-	if player_is_host:
-		role_label.text = "Chủ phòng"
-	else:
-		role_label.text = "Sẵn sàng" if player_ready else "Đang chờ"
-
-	role_label.add_theme_color_override(
-		"font_color",
-		Color("#E8D39C")
-	)
-
-	row.add_child(role_label)
-	var ping := Label.new()
-	ping.custom_minimum_size.x = 65
-	ping.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(ping)
-	latency_labels[peer_id] = ping
-	NetworkManager.update_latency_label(ping, peer_id)
-
-
-func create_empty_row() -> void:
-	var label := Label.new()
-
-	label.text = "•  Ghế trống"
-
-	label.custom_minimum_size.y = 34
-
-	label.add_theme_color_override(
-		"font_color",
-		Color("#9AB2A2")
-	)
-
-	players_list.add_child(label)
-
-
-func _caption_color_row(option: OptionButton) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	var label := _caption(row, "Màu quân cờ", 14)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(option)
-	return row
+func _player_row(id: int, data: Dictionary) -> void:
+	var button := Button.new()
+	button.custom_minimum_size.y = 61
+	button.pressed.connect(_inspect.bind(id))
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_stylebox_override("hover",UI.night_panel(Color("#2b4756"),12,MINT,0))
+	players_list.add_child(button)
+	seat_buttons[id] = button
+	var ci := clampi(int(data.get("color_index",0)),0,5)
+	var tint := NetworkManager.TOKEN_COLORS[ci]
+	var chosen := int(data.get("character_id",0))
+	var me := NetworkManager.local_registered() and id == multiplayer.get_unique_id()
+	var player_name := str(data.get("name",""))
+	button.tooltip_text = player_name + "  •  " + Catalog.NAMES[chosen] + "  •  " + NetworkManager.TOKEN_COLOR_NAMES[ci]
+	var marker := _panel(button,7,10,5,41,tint,Color.TRANSPARENT)
+	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(button,Catalog.portrait(chosen,51),18,5,51,51)
+	_label(button,player_name,79,5,188,26,18)
+	_label(button,("Bạn  ·  " if me else "")+Catalog.NAMES[chosen],79,31,207,24,15,tint.lightened(0.42))
+	var host := bool(data.get("is_host",false))
+	var ready := bool(data.get("ready",false))
+	var role := "Chủ phòng" if host else ("Sẵn sàng" if ready else "Chưa sẵn sàng")
+	_label(button,role,273,5,128,26,16,GOLD if host else (MINT if ready else MUTED),HORIZONTAL_ALIGNMENT_RIGHT)
+	var ping := _label(button,"",296,31,105,24,15,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+	latency_labels[id] = ping
+	NetworkManager.update_latency_label(ping,id)
 
 
 func _refresh_color_select() -> void:
@@ -471,6 +542,7 @@ func _refresh_color_select() -> void:
 
 
 func _on_color_selected(index: int) -> void:
+	_show_self()
 	NetworkManager.select_token_color(index)
 	# Keep the current color visible until the server confirms the request.
 	_refresh_color_select()
@@ -483,6 +555,7 @@ func refresh_config() -> void:
 	mode_select.select(NetworkManager.match_mode)
 	minutes_input.set_value_no_signal(NetworkManager.match_minutes)
 	money_input.set_value_no_signal(NetworkManager.match_starting_money)
+	_apply_preference.call_deferred()
 	update_buttons()
 
 
@@ -494,11 +567,13 @@ func _open_room_chat() -> void:
 		room_social.name = "RoomSocialPanel"
 		add_child(room_social)
 		room_social.closed.connect(_close_room_chat)
+	stage.pause_preview(true)
 	room_social.show()
 
 func _close_room_chat() -> void:
 	if is_instance_valid(room_social):
 		room_social.hide()
+		_resume_preview()
 	if room_chat_button.is_visible_in_tree():
 		room_chat_button.grab_focus()
 
@@ -510,7 +585,12 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		get_viewport().set_input_as_handled()
-		_return_to_menu()
+		if viewed_id != -1 and NetworkManager.local_registered() and viewed_id != multiplayer.get_unique_id():
+			_show_self()
+		elif NetworkManager.is_connecting:
+			_on_leave_pressed()
+		else:
+			_return_to_menu()
 
 
 func _return_to_menu() -> void:
@@ -565,5 +645,5 @@ func _refresh_tunnel() -> void:
 	else:
 		leave_button.tooltip_text = ""
 	tunnel_label.tooltip_text = url
-	notice_label.text = "" if url.is_empty() else "Chỉ gửi địa chỉ mời cho người bạn muốn chơi cùng."
+	notice_label.text = "" if url.is_empty() else "Chỉ gửi riêng cho bạn bè"
 	update_buttons()
