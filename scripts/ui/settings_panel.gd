@@ -55,14 +55,35 @@ func _ready() -> void:
 	_section(display, "HIỂN THỊ")
 	_section(map, "ĐỒ HỌA BÀN CỜ")
 	slider(audio, "master", "Âm lượng tổng (%)", 0, 100, 1)
-	slider(audio, "music", "Nhạc nền (%)", 0, 100, 1)
-	slider(audio, "sfx", "Thao tác và di chuyển (%)", 0, 100, 1)
-	slider(audio, "events", "Sự kiện và kết quả (%)", 0, 100, 1)
+	var mix := HBoxContainer.new()
+	mix.add_theme_constant_override("separation",32)
+	audio.add_child(mix)
+	var background := VBoxContainer.new()
+	var effects := VBoxContainer.new()
+	for group in [background,effects]:
+		group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		group.add_theme_constant_override("separation",10)
+		mix.add_child(group)
+	slider(background, "music", "Nhạc nền (%)", 0, 100, 1)
+	slider(background, "ambience", "Âm thanh bản đồ (%)", 0, 100, 1)
+	slider(effects, "sfx", "Thao tác và di chuyển (%)", 0, 100, 1)
+	slider(effects, "events", "Sự kiện và kết quả (%)", 0, 100, 1)
 	var listen := HBoxContainer.new()
 	listen.add_theme_constant_override("separation", 12)
 	audio.add_child(listen)
+	if not preview_in_match:
+		var sample := preload("res://scripts/audio/soundscape.gd").new()
+		add_child(sample)
+		var timer := Timer.new()
+		timer.one_shot = true
+		add_child(timer)
+		timer.timeout.connect(sample.fade_out)
+		button(listen,"THỬ BẢN ĐỒ",func():
+			sample.select(3)
+			timer.start(5.0)
+		).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(listen, "THỬ THAO TÁC", func(): AudioManager.play_sfx("dice_land")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button(listen, "THỬ SỰ KIỆN", func(): AudioManager.play_sfx("district")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(listen, "THỬ SỰ KIỆN", func(): AudioManager.play_sfx("ph_tet")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label(display, "Độ phân giải cửa sổ")
 	var resolution := OptionButton.new()
 	for size_value in Settings.SIZES:
@@ -104,8 +125,8 @@ func _ready() -> void:
 	msaa.item_selected.connect(func(_index: int): preview_graphics())
 	sharp_render.toggled.connect(func(_enabled: bool): preview_graphics())
 	var night_fx := CheckButton.new()
-	night_fx.text = "Hiệu ứng động Phố Hội"
-	night_fx.tooltip_text = "Tắt đèn hoa đăng chuyển động và hoạt ảnh sự kiện. Vẫn hiện biểu tượng, viền và tiền thuê."
+	night_fx.text = "Hiệu ứng động bàn cờ"
+	night_fx.tooltip_text = "Tắt chuyển động xe, thuyền, cây, hoa đăng và hoạt ảnh sự kiện. Vẫn hiện biểu tượng, viền và tiền thuê."
 	map.add_child(night_fx)
 	fields["night_fx"] = night_fx
 	night_fx.toggled.connect(func(_enabled: bool): preview_graphics())
@@ -124,6 +145,11 @@ func _ready() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
 	var fit_panel := func():
+		var compact := size.y < 800
+		root.get_child(0).visible = not compact
+		root.add_theme_constant_override("separation",7 if compact else 14)
+		audio.add_theme_constant_override("separation",6 if compact else 14)
+		for i in 2: audio.get_child(i).visible = not compact
 		panel.custom_minimum_size = Vector2(clampf(size.x - 32.0, 280.0, 1160.0), clampf(size.y - 28.0, 360.0, 920.0))
 		columns.vertical = size.x < 820.0
 		footer.vertical = size.x < 760.0
@@ -188,7 +214,7 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 	readout.text = str(item.value)
 	item.value_changed.connect(func(v: float):
 		readout.text = str(int(v))
-		if not populating and key in ["master", "music", "sfx", "events"]:
+		if not populating and key in ["master", "music", "sfx", "events", "ambience"]:
 			preview_audio()
 		elif not populating and key in ["map_brightness", "render_quality"]:
 			preview_graphics()
@@ -219,7 +245,7 @@ func populate(source: Dictionary) -> void:
 	populating = false
 
 func preview_audio() -> void:
-	for key in ["master", "music", "sfx", "events"]:
+	for key in ["master", "music", "sfx", "events", "ambience"]:
 		var field: HSlider = fields[key]
 		values[key] = int(field.value)
 	Settings.apply_audio(values)

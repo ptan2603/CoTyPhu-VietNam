@@ -5,13 +5,10 @@ extends Node3D
 const Visuals = preload("res://scripts/board/board_visuals.gd")
 const CenterDecor = preload("res://scripts/board/board_center_decor.gd")
 
-const GROUP_INLAYS := {
-	"blue": Color("#518DA5"), "brown": Color("#A47458"), "gray": Color("#788392"),
-	"green": Color("#6D8D58"), "orange": Color("#C27C4E"), "pink": Color("#B87F9D"),
-	"red": Color("#B75E56"), "yellow": Color("#C49A3A"),
-}
-const IVORY := Color("#F7E6C9")
-const TILE_INK := Color("#162433")
+const Faces = preload("res://scripts/board/tile_faces.gd")
+const Paint = preload("res://scripts/board/inlay_mesh.gd")
+const GROUP_INLAYS := Faces.GROUPS
+const IVORY := Color("#F4E5CC")
 
 const SPECIAL_ICONS = {
 	"start": preload("res://assets/images/ui/start_lotus_mark.svg"),
@@ -38,6 +35,11 @@ const EDGE_CENTER: float = HALF_BOARD - CORNER_SIZE / 2.0
 
 var brightness_materials: Dictionary = {}
 var slab_meshes: Dictionary = {}
+var price_geometry: Dictionary = {}
+var selection_shapes: Dictionary = {}
+var shade_shapes: Dictionary = {}
+var shade_material: StandardMaterial3D
+var selection_state: Dictionary = {}
 
 var tile_positions: Array[Vector3] = []
 
@@ -63,6 +65,7 @@ func create_board_foundation() -> void:
 		base.material_override = make_material(Color("#202A32"))
 	var rim := Visuals.box(self, Vector3(HALF_BOARD * 2.0 + 0.30, 0.10, HALF_BOARD * 2.0 + 0.30), Vector3(0, -0.055, 0), Color("#4F5250"))
 	rim.name = "BoardRim"
+	preload("res://scripts/board/river_inlay.gd").new().surround(self,HALF_BOARD)
 
 
 func generate_board() -> void:
@@ -180,7 +183,7 @@ func create_tile(
 	tile.material_override = invisible
 	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tile)
-	var ceramic := Color("#F2B75A") if tile_id == 0 else (Color("#EBD0A7") if is_corner else IVORY)
+	var ceramic: Color = Faces.GLAZE.get(str(data.type),IVORY)
 	_add_tile_slab(tile, mesh.size, ceramic)
 
 	tile_positions.append(
@@ -191,21 +194,7 @@ func create_tile(
 		)
 	)
 
-	if str(data.get("type", "")) == "property" and not is_corner:
-		create_property_labels(tile, data, tile_id)
-	elif tile_id == 10:
-		create_jail_corner(tile)
-	else:
-		create_special_tile_visuals(tile, tile_id, data, is_corner)
-		if is_corner:
-			var pivot := Node3D.new()
-			pivot.name = "CornerVisuals"
-			tile.add_child(pivot)
-			for child in tile.get_children():
-				if child.name in ["TileIcon", "TileLabel"]:
-					child.reparent(pivot, false)
-			pivot.rotation_degrees.y = -45.0
-			pivot.scale = Vector3(0.82, 1.0, 0.82)
+	Faces.decorate(tile,tile_id,data,SPECIAL_ICONS,price_geometry)
 
 	# Day 04 - Tao Collision cho o dat
 	create_tile_collision(tile, tile_id, mesh.size)
@@ -278,142 +267,13 @@ func _add_tile_slab(tile: MeshInstance3D, tile_size: Vector3, ceramic: Color) ->
 	slab.material_override = mat
 	tile.add_child(slab)
 
-func _tile_inlay(tile: MeshInstance3D, node_name: String, width: float, depth: float, offset_z: float, tone: Color) -> void:
-	var mark := MeshInstance3D.new()
-	mark.name = node_name
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(width, depth)
-	mark.mesh = mesh
-	mark.position = Vector3(0, TILE_HEIGHT/2.0+0.004, offset_z)
-	mark.material_override = _tile_material(tone)
-	mark.material_override.set_meta("minimum_map_light", 0.78)
-	tile.add_child(mark)
+func recolor(item: MeshInstance3D, color: Color) -> void:
+	var mat := item.material_override as StandardMaterial3D
+	brightness_materials[mat] = color
+	_apply_map_light(mat,color,float(Engine.get_meta("ctp_map_brightness",100))/100.0)
 
-func create_property_labels(tile: MeshInstance3D, data: Dictionary, tile_id: int) -> void:
-	var far_side: bool = tile_id > 10 and tile_id < 30
-	var direction: float = -1.0 if far_side else 1.0
-	var flip: float = 180.0 if far_side else 0.0
-	var label := Label3D.new()
-	label.name = "TileLabel"
-	label.text = str(data.get("name", "Unknown"))
-	label.font_size = 66
-	label.pixel_size = 0.0032
-	label.width = 298
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.rotation_degrees = Vector3(-90, flip, 0)
-	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, -0.10 * direction)
-	label.modulate = TILE_INK
-	label.outline_size = 0
-	tile.add_child(label)
-
-	var price := Label3D.new()
-	price.name = "TilePrice"
-	price.text = "$%d" % int(data.get("price", 0))
-	price.font_size = 75
-	price.pixel_size = 0.0032
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	price.rotation_degrees = Vector3(-90, flip, 0)
-	price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.008, 0.72 * direction)
-	price.modulate = TILE_INK
-	var group_color: Color = GROUP_INLAYS.get(str(data.get("group", "")), Color("#8F7761"))
-	_tile_inlay(tile, "GroupInlay", 0.88, 0.18, -0.78 * direction, group_color)
-	_tile_inlay(tile, "PricePlate", 0.78, 0.29, 0.72 * direction, IVORY.lerp(group_color, 0.19))
-	price.outline_size = 0
-	tile.add_child(price)
-
-
-func create_special_tile_visuals(tile: MeshInstance3D, tile_id: int, data: Dictionary, is_corner: bool) -> void:
-	var kind: String = str(data.get("type", ""))
-	var flip: float = 180.0 if not is_corner and tile_id > 10 and tile_id < 30 else 0.0
-	var direction: float = -1.0 if flip == 180.0 else 1.0
-	var icon_key: String = kind
-	match kind:
-		"station":
-			icon_key = "bus_station"
-		"utility":
-			icon_key = "electricity" if tile_id == 12 else "water"
-		"tax":
-			icon_key = "income_tax" if tile_id == 4 else "special_tax"
-	var texture := SPECIAL_ICONS.get(icon_key) as Texture2D
-	if texture != null:
-		var icon := MeshInstance3D.new()
-		icon.name = "TileIcon"
-		var plane := PlaneMesh.new()
-		var icon_size: float = (0.78 if kind == "start" else 1.10) if is_corner else (0.46 if kind == "utility" else 0.74)
-		plane.size = Vector2(icon_size, icon_size)
-		icon.mesh = plane
-		icon.rotation_degrees.y = flip
-		icon.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.005, (-0.20 if kind == "start" else -0.36) if is_corner else (-0.64 * direction if kind == "utility" else 0.03))
-		var material := make_material(Color.WHITE)
-		material.albedo_texture = texture
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		icon.material_override = material
-		tile.add_child(icon)
-
-	var title: String = str(data.get("name", "Unknown")).to_upper()
-	if kind == "start":
-		title = "XUẤT PHÁT"
-	elif kind == "festival":
-		title = "QUẢNG TRƯỜNG\nLỄ HỘI"
-	elif kind == "utility":
-		title = "CÔNG TY\nĐIỆN LỰC" if tile_id == 12 else "CÔNG TY\nCẤP NƯỚC"
-	var label := Label3D.new()
-	label.name = "TileLabel"
-	label.text = title
-	label.font_size = 78 if is_corner else 65
-	label.pixel_size = 0.003
-	label.width = 580 if is_corner else 310
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.rotation_degrees = Vector3(-90, flip, 0)
-	label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.56 if is_corner else -0.59 * direction)
-	if kind == "utility":
-		# The icon/owned building has its own zone. Keep two explicit fit-to-width
-		# lines safely inside the tile instead of letting the second line wrap.
-		label.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.017, -0.075 * direction)
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		var font := ThemeDB.fallback_font
-		for line in title.split("\n"):
-			while label.font_size > 30 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size > 0.87:
-				label.font_size -= 1
-		_tile_inlay(tile, "UtilityNamePlate", 0.91, 0.52, -0.075 * direction, Color("#FFF0D8"))
-	label.modulate = TILE_INK
-	label.outline_size = 0
-	tile.add_child(label)
-
-	var amount: int = int(data.get("price", 0))
-	var rate: int = int(data.get("tax_rate", 0))
-	if amount > 0 or rate > 0:
-		var price := Label3D.new()
-		price.name = "TilePrice"
-		price.text = "%d%%" % rate if rate > 0 else "$%d" % amount
-		price.font_size = 75
-		price.pixel_size = 0.0032
-		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		price.rotation_degrees = Vector3(-90, flip, 0)
-		price.position = Vector3(0, TILE_HEIGHT / 2.0 + 0.009, 0.72 * direction)
-		_tile_inlay(tile, "PriceZone", 0.78, 0.29, 0.72 * direction, Color("#E5C9A5"))
-		price.modulate = TILE_INK
-		price.outline_size = 0
-		tile.add_child(price)
-
-
-func create_center_image(parent: Node3D, node_name: String, texture: Texture2D, dimensions: Vector2, location: Vector3, transparent: bool) -> void:
-	var image := MeshInstance3D.new()
-	image.name = node_name
-	var plane := PlaneMesh.new()
-	plane.size = dimensions
-	image.mesh = plane
-	var material := make_material(Color.WHITE)
-	material.albedo_texture = texture
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if transparent:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	image.material_override = material
-	parent.add_child(image)
-	image.position = location
+func show_price(tile: Node3D, label: Label3D, owned: bool, team: Color, flags: Array[String]) -> void:
+	Faces.refresh_price(self,tile,label,owned,team,flags)
 
 
 func create_tile_collision(
@@ -443,17 +303,6 @@ func create_tile_collision(
 	tile.add_child(body)
 	
 
-
-# Both zones use the same screen-aligned local coordinates as the corner art.
-func create_jail_corner(tile: Node3D) -> void:
-	create_center_image(
-		tile,
-		"JailSurface",
-		preload("res://assets/images/board/tiles/tile_jail.png"),
-		Vector2(CORNER_SIZE - 0.19, CORNER_SIZE - 0.19),
-		Vector3(0, TILE_HEIGHT / 2.0 + 0.003, 0),
-		false
-	)
 
 func get_jail_token_offset(slot: int, total: int, jailed: bool) -> Vector3:
 	var columns: int = mini(total, 3)
@@ -490,7 +339,7 @@ func create_center_border() -> void:
 	for parity in 2:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color("#8F6A4F") if parity == 0 else Color("#967056")
+		mat.albedo_color = Color("#976140") if parity == 0 else Color("#BD8750")
 		var brick := BoxMesh.new()
 		brick.size = Vector3(length - 0.014, 0.18, 0.12)
 		brick.material = mat
@@ -519,63 +368,87 @@ func add_tile_outline(tile_id: int, node_name: String, color: Color, height: flo
 	root.name = node_name
 	tile.add_child(root)
 	var dimensions: Vector3 = (tile.mesh as BoxMesh).size
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	var w: float = 0.045
-	for side in range(4):
-		var edge := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		if side < 2:
-			box.size = Vector3(dimensions.x, 0.025, w)
-			edge.position.z = (dimensions.z - w) * (0.5 if side == 0 else -0.5)
-		else:
-			box.size = Vector3(w, 0.025, dimensions.z)
-			edge.position.x = (dimensions.x - w) * (0.5 if side == 2 else -0.5)
-		edge.position.y = dimensions.y * 0.5 + height
-		edge.mesh = box
-		edge.material_override = mat
-		root.add_child(edge)
+	var rim := Paint.new()
+	var y := dimensions.y*0.5+height
+	var district := node_name == "DistrictRim"
+	var selection := node_name == "SelectionOutline"
+	var key := Vector4(dimensions.x,dimensions.z,y,1.0 if color == Color("70ff9a") else 0.0)
+	if selection and selection_shapes.has(key):
+		rim.mount(root,"Enamel",0.0,selection_shapes[key])
+		return root
+	var w := 0.063 if district else 0.075
+	rim.frame(dimensions.x,dimensions.z,0.119,y,w,color)
+	rim.join(rim.ring(dimensions.x,dimensions.z,0.119,y),rim.ring(dimensions.x,dimensions.z,0.119,y-0.058),color.darkened(0.18))
+	if district:
+		rim.frame(dimensions.x-0.107,dimensions.z-0.107,0.066,y+0.002,0.017,Color("#FFD278"))
+	else:
+		for i in 4:
+			var p := Vector3((dimensions.x*0.5-0.062)*(1 if i<2 else -1),y+0.005,(dimensions.z*0.5-0.062)*(1 if i%2==0 else -1))
+			rim.ellipse(p,0.071,0.071,Color("#FFF8C3"),4)
+	var art := rim.mount(root,"Enamel")
+	if selection: selection_shapes[key] = art.mesh
 	return root
 
+# State 0 = dimmed, 1 = available, 2 = selected. The dictionary is empty
+# outside a selection. Mesh caches are owned by the board, never by a save.
+func _remove_selection(tile: MeshInstance3D) -> void:
+	for key in ["SelectionOutline","SelectionShade"]:
+		var old := tile.get_node_or_null(key)
+		if old:
+			tile.remove_child(old)
+			old.queue_free()
+	if tile.has_meta("selection_y"):
+		tile.position.y = float(tile.get_meta("selection_y"))
+		tile.remove_meta("selection_y")
+
 func clear_selection_visuals() -> void:
-	for id in range(40):
+	for id in selection_state:
 		var tile := get_node_or_null("Tile_%02d" % id) as MeshInstance3D
-		if tile == null:
-			continue
-		for key in ["SelectionOutline", "SelectionShade"]:
-			var old := tile.get_node_or_null(key)
-			if old != null:
-				tile.remove_child(old)
-				old.queue_free()
-		if tile.has_meta("selection_y"):
-			tile.position.y = float(tile.get_meta("selection_y"))
-			tile.remove_meta("selection_y")
+		if tile: _remove_selection(tile)
+	selection_state.clear()
+
+func _shade(tile: MeshInstance3D) -> void:
+	var dimensions: Vector3 = (tile.mesh as BoxMesh).size
+	if not shade_shapes.has(dimensions):
+		var box := BoxMesh.new()
+		box.size = Vector3(dimensions.x,0.005,dimensions.z)
+		shade_shapes[dimensions] = box
+	if shade_material == null:
+		shade_material = StandardMaterial3D.new()
+		shade_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shade_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shade_material.albedo_color = Color(0,0,0,0.48)
+	var shade := MeshInstance3D.new()
+	shade.name = "SelectionShade"
+	shade.mesh = shade_shapes[dimensions]
+	shade.position.y = dimensions.y*0.5+0.045
+	shade.material_override = shade_material
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tile.add_child(shade)
 
 func show_selection_visuals(ids: Array[int], selected: Array[int]) -> void:
-	clear_selection_visuals()
 	for id in range(40):
+		var state := 0 if not ids.has(id) else (2 if selected.has(id) else 1)
+		var prior := int(selection_state.get(id,-1))
+		if prior == state: continue
 		var tile := get_node_or_null("Tile_%02d" % id) as MeshInstance3D
-		if tile == null:
-			continue
-		if ids.has(id):
-			tile.set_meta("selection_y", tile.position.y)
-			tile.position.y += 0.10
-			add_tile_outline(id, "SelectionOutline", Color("70ff9a") if selected.has(id) else Color("fff1a0"), 0.065)
+		if tile == null: continue
+		selection_state[id] = state
+		var color := Color("70ff9a") if state == 2 else Color("fff1a0")
+		if prior > 0 and state > 0:
+			var art := tile.get_node_or_null("SelectionOutline/Enamel") as MeshInstance3D
+			var dim: Vector3 = (tile.mesh as BoxMesh).size
+			var key := Vector4(dim.x,dim.z,dim.y*0.5+0.065,float(state-1))
+			if art and selection_shapes.has(key):
+				art.mesh = selection_shapes[key]
+				continue
+		if prior >= 0: _remove_selection(tile)
+		if state == 0:
+			_shade(tile)
 		else:
-			var shade := MeshInstance3D.new()
-			shade.name = "SelectionShade"
-			var box := BoxMesh.new()
-			var dimensions: Vector3 = (tile.mesh as BoxMesh).size
-			box.size = Vector3(dimensions.x, 0.005, dimensions.z)
-			shade.mesh = box
-			shade.position.y = dimensions.y * 0.5 + 0.045
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.albedo_color = Color(0, 0, 0, 0.48)
-			shade.material_override = mat
-			tile.add_child(shade)
+			tile.set_meta("selection_y",tile.position.y)
+			tile.position.y += 0.10
+			add_tile_outline(id,"SelectionOutline",color,0.065)
 
 # Capture only initial map geometry, not later gameplay highlights or buildings.
 func _capture_map_materials(node: Node) -> void:
@@ -585,7 +458,7 @@ func _capture_map_materials(node: Node) -> void:
 	elif node is MultiMeshInstance3D and node.multimesh != null and node.multimesh.mesh != null:
 		mat = node.multimesh.mesh.surface_get_material(0)
 	if mat is StandardMaterial3D:
-		brightness_materials[mat] = mat.albedo_color
+		brightness_materials[mat] = Color.WHITE if mat.has_meta("tile_effect_tint") else mat.albedo_color
 	for child in node.get_children():
 		_capture_map_materials(child)
 

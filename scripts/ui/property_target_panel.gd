@@ -7,6 +7,7 @@ var heading: Label
 var pending: bool = false
 @onready var board: Node3D = $"../../Board"
 var markers: Dictionary = {}
+var _last_layout: Array = []
 var board_mode: bool = false
 var outer_scroll: ScrollContainer
 var bg: ColorRect
@@ -64,6 +65,7 @@ func _ready() -> void:
 	hide()
 
 func _clear_board_mode() -> void:
+	_last_layout.clear()
 	board.clear_selection_visuals()
 	for marker in markers.values():
 		remove_child(marker)
@@ -79,6 +81,10 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	# With the fixed board, projection usually changes only on resize.
+	var layout := [size,camera.get_camera_transform(),camera.get_camera_projection(),board.global_transform]
+	if layout == _last_layout: return
+	_last_layout = layout
 	banner.position = Vector2(0, size.y * 0.38)
 	banner.size.x = size.x
 	cancel_button.reset_size()
@@ -87,7 +93,9 @@ func _process(_delta: float) -> void:
 		var marker: Button = markers[id]
 		var world: Vector3 = board.to_global(board.get_tile_position(id) + Vector3.UP * 0.65)
 		marker.reset_size()
-		marker.position = camera.unproject_position(world) - marker.size * 0.5
+		var k:=minf(1.0,minf(size.x/1740.0,size.y/990.0))
+		marker.scale=Vector2.ONE*k
+		marker.position = camera.unproject_position(world) - marker.size*k*0.5
 
 func open_targets(title: String, ids: Array[int], properties: PropertyManager, players: Node, allow_cancel: bool = false) -> void:
 	_clear_board_mode()

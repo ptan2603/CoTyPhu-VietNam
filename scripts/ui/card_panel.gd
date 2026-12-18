@@ -51,11 +51,11 @@ class CardMedallion extends Control:
 			_diamond(c + Vector2(side * radius * 0.58, -radius * 0.36), 5.0, tint)
 			_diamond(c + Vector2(side * radius * 0.57, radius * 0.38), 3.0, tint)
 		match action:
-			"receive_money", "pay_money", "tourism_grant", "rent_coupon":
+			"receive_money", "pay_money", "tourism_grant", "rent_coupon", "dividend", "double_go", "rent_pass":
 				_coin(c, radius, outline)
-			"move_to", "move_relative", "visit_festival":
+			"move_to", "move_relative", "visit_festival", "teleport", "swap":
 				_compass(c, radius, outline)
-			"protect_property", "repair", "emergency_repair", "building_grant", "gift_property":
+			"protect_property", "repair", "emergency_repair", "building_grant", "gift_property", "build_coupon", "insurance":
 				_roof(c, radius, outline)
 			_:
 				_lantern(c, radius, outline)
@@ -197,6 +197,9 @@ func _make_label(font_size: int, color: Color, wrap: bool = false) -> Label:
 
 
 func show_card(deck_type: String, card: Dictionary, bot_name: String = "") -> void:
+	if card.get("action")=="move_to" and int(card.get("target",-1))==0:
+		card=card.duplicate()
+		card.description="Về ô Xuất phát và nhận thưởng theo luật hiện tại."
 	var chance := deck_type == "chance"
 	var deck_ink := CHANCE_INK if chance else FORTUNE_INK
 	var deck_tint := CHANCE_LIGHT if chance else FORTUNE_LIGHT
@@ -212,6 +215,8 @@ func show_card(deck_type: String, card: Dictionary, bot_name: String = "") -> vo
 	confirm_button.disabled = false
 	confirm_button.visible = bot_name.is_empty()
 	show()
+	for old in artwork.get_children(): old.queue_free()
+	preload("res://scripts/ui/celebration.gd").new().burst(artwork,7 if chance else 8)
 	if confirm_button.visible:
 		confirm_button.grab_focus()
 

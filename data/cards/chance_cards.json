@@ -1,6 +1,6 @@
 {
   "deck_name": "Cơ Hội",
-  "version": 5,
+  "version": 6,
   "cards": [
 	{
 	  "id": 0,
@@ -158,6 +158,30 @@
 	  "title": "Lạm phát",
 	  "description": "Khoản phí bắt buộc tiếp theo của bạn bị nhân đôi. Không áp dụng khi mua hoặc nâng cấp tài sản.",
 	  "action": "inflation"
+	},
+	{
+	  "id": 23,
+	  "title": "Vé dịch chuyển",
+	  "description": "Chọn một ô đất, bến xe hoặc công ty. Đến thẳng ô đó và xử lý như thường, không nhận thưởng Xuất phát.",
+	  "action": "teleport"
+	},
+	{
+	  "id": 24,
+	  "title": "Đổi chỗ bất ngờ",
+	  "description": "Đổi chỗ với một đối thủ ngẫu nhiên ngoài tù. Không nhận thưởng hay xử lý ô đến.",
+	  "action": "swap"
+	},
+	{
+	  "id": 25,
+	  "title": "Đóng băng tài sản",
+	  "description": "Chọn một tài sản đối thủ. Ô đó ngừng thu tiền thuê trong vòng này và vòng sau. Lá chắn có thể chặn.",
+	  "action": "freeze"
+	},
+	{
+	  "id": 26,
+	  "title": "Cổ tức đầu tư",
+	  "description": "Nhận $30 cho mỗi tài sản đang sở hữu, tối đa $300.",
+	  "action": "dividend"
 	}
   ]
 }

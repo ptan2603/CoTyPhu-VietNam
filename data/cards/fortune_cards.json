@@ -155,6 +155,30 @@
 	  "title": "Trợ cấp du lịch",
 	  "description": "Nhận $300 nếu sở hữu ô lễ hội.",
 	  "action": "tourism_grant"
+	},
+	{
+	  "id": 23,
+	  "title": "Vé miễn tiền thuê",
+	  "description": "Miễn một lần trả tiền thuê. Ưu tiên trước phiếu giảm 50% và lạm phát.",
+	  "action": "rent_pass"
+	},
+	{
+	  "id": 24,
+	  "title": "Lộc đầu năm",
+	  "description": "Nhân đôi lần nhận thưởng Xuất phát tiếp theo. Cộng dồn với Tết Nguyên Đán.",
+	  "action": "double_go"
+	},
+	{
+	  "id": 25,
+	  "title": "Phiếu xây dựng",
+	  "description": "Giảm 50% cho lần xây nhà hoặc khách sạn có trả tiền tiếp theo. Áp dụng sau ưu đãi toàn bàn.",
+	  "action": "build_coupon"
+	},
+	{
+	  "id": 26,
+	  "title": "Bảo hiểm công trình",
+	  "description": "Chặn một lần động đất trên đất của bạn. Ưu tiên dùng lá chắn của ô trước.",
+	  "action": "insurance"
 	}
   ]
 }

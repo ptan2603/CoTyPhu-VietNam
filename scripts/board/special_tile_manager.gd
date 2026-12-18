@@ -1,10 +1,10 @@
 
 class_name SpecialTileManager
 extends Node
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const JAIL_POSITION: int = 10
-const JAIL_FINE: int = 50
-const MAX_JAIL_TURNS: int = 3
+
 
 @onready var player_manager = $"../PlayerManager"
 @onready var property_manager = $"../PropertyManager"
@@ -18,6 +18,7 @@ func describe_board_tax(tile_id: int, player: PlayerData) -> Dictionary:
 		return {}
 	var basis: String = str(tile.get("tax_basis", ""))
 	var rate: int = clampi(int(tile.get("tax_rate", 0)), 0, 100)
+	if not Rules.tax_enabled(tile): rate = 0
 	var base: int = 0
 	if basis == "income":
 		base = maxi(0, player.taxable_income)
@@ -30,7 +31,7 @@ func describe_board_tax(tile_id: int, player: PlayerData) -> Dictionary:
 
 func assess_board_tax(tile_id: int, player: PlayerData) -> Dictionary:
 	var tax: Dictionary = describe_board_tax(tile_id, player)
-	if str(tax.get("basis", "")) == "income":
+	if str(tax.get("basis", "")) == "income" and Rules.active.income:
 		# Never tax the same income again. Settlements use this fixed assessment.
 		player.taxable_income = 0
 	return tax
@@ -38,6 +39,7 @@ func assess_board_tax(tile_id: int, player: PlayerData) -> Dictionary:
 
 func board_tax_reason(tax: Dictionary) -> String:
 	var name: String = str(tax.get("name", "Thuế"))
+	if tax.get("rate",-1)==0: return name+" · Miễn thuế"
 	if int(tax.get("amount", 0)) <= 0:
 		if int(tax.get("base", 0)) > 0:
 			return "%s: $0 sau làm tròn" % name
@@ -181,13 +183,13 @@ func pay_jail_fine(player_id: int) -> bool:
 		player_manager.get_player(player_id)
 
 	var fine: int = get_jail_fine(player_id)
-	if not player.remove_money(fine):
+	if fine>0 and not player.remove_money(fine):
 		return false
 
 	player.record_stat("jail_fees", fine)
 	var effects = get_node_or_null("../PropertyEffectManager")
-	if effects != null:
-		effects.consume_inflation(player_id, JAIL_FINE)
+	if effects != null and fine>0:
+		effects.consume_inflation(player_id, int(Rules.active.fine))
 	player_manager.release_player_from_jail(player_id)
 	return true
 
@@ -243,7 +245,7 @@ func register_jail_roll(
 	player.jail_turns += 1
 	player.data_changed.emit()
 
-	if player.jail_turns >= MAX_JAIL_TURNS:
+	if player.jail_turns >= Rules.active.jail:
 		player_manager.release_player_from_jail(player_id)
 		return {
 			"type": "released",
@@ -258,5 +260,5 @@ func register_jail_roll(
 func get_jail_fine(player_id: int) -> int:
 	var effects = get_node_or_null("../PropertyEffectManager")
 	if effects != null:
-		return effects.preview_fee(player_id, JAIL_FINE)
-	return JAIL_FINE
+		return effects.preview_fee(player_id, int(Rules.active.fine))
+	return int(Rules.active.fine)

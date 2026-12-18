@@ -1,12 +1,14 @@
 
 class_name BuildingManager
 extends Node
+const City = preload("res://scripts/core/city_events.gd")
 
 const MAX_HOUSES: int = 3
 const HOTEL_LEVEL: int = MAX_HOUSES + 1
 const Catalog = preload("res://scripts/pho_hoi/catalog.gd")
 
 signal building_changed(tile_id: int)
+signal built_for(seat: int, tile: int, price: int)
 signal site_animated(point: Vector3, level: int, broken: bool)
 
 @onready var board = $"../Board"
@@ -98,9 +100,9 @@ func get_build_cost(tile_id: int, count: int = 1) -> int:
 		return 0
 
 	if level == MAX_HOUSES:
-		return int(tile.get("hotel_price", 0))
+		return City.construction(int(tile.get("hotel_price", 0)),property_manager.get_owner_id(tile_id))
 
-	return count * int(tile.get("house_price", 0))
+	return count * City.construction(int(tile.get("house_price", 0)),property_manager.get_owner_id(tile_id))
 
 
 func is_build_phase() -> bool:
@@ -188,10 +190,12 @@ func build(player_id: int, tile_id: int, count: int = 1) -> bool:
 	if not player.remove_money(cost):
 		return false
 
+	City.spend(player.player_id,"build_coupon")
 	var new_level: int = \
 		get_level(tile_id) + count
 
 	building_levels[tile_id] = new_level
+	built_for.emit(player_id,tile_id,cost)
 	player.record_stat("built", count)
 	if new_level == HOTEL_LEVEL:
 		player.record_stat("hotels_built")
@@ -274,11 +278,7 @@ func update_building_model(tile_id: int, animate: bool = true) -> void:
 		var icon := tile.get_node_or_null("TileIcon") as Node3D
 		if icon != null:
 			icon.visible = owner == null
-		if kind == "station":
-			var label := tile.get_node_or_null("TileLabel") as Label3D
-			if label != null:
-				var direction := -1.0 if tile_id > 10 and tile_id < 30 else 1.0
-				label.position.z = (-0.59 if owner == null else -0.06) * direction
+		# Both public services reserve a permanent rear bay for the icon or model.
 	if owner == null:
 		return
 	var root := Node3D.new()

@@ -95,7 +95,7 @@ func show_property(tile: Dictionary, player: PlayerData, manager: PropertyManage
 	var price: int = properties.get_price(current_tile)
 	var rent: int = properties.get_rent_at_level(current_tile, 0)
 	if kind in ["station", "utility"]:
-		rent = properties.get_transport_utility_rent(current_tile, player.player_id, true)
+		rent = properties.get_prospective_rent(current_tile, player.player_id)
 	details.text = "Giá mua: $%d\nTiền thuê: $%d\nTiền mặt: $%d" % [price, rent, player.money]
 	if kind == "property":
 		details.text += "\nChỉ mua đất. Xây nhà khi quay lại và dừng trên ô của bạn."

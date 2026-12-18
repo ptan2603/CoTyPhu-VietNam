@@ -1,4 +1,5 @@
 extends RefCounted
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const League = preload("res://scripts/core/league.gd")
 const Records = preload("res://scripts/core/offline_records.gd")
@@ -7,6 +8,40 @@ var curve: Array = []
 var entry: Dictionary = {}
 var standings: Array = []
 var result := 0
+const Highlights := preload("res://scripts/core/match_highlights.gd")
+var logbook := Highlights.new()
+var earned: Array = []
+
+func attach(game: Node) -> void:
+	logbook.initialize(game.player_manager.get_player_count())
+	if NetworkManager.match_started and not NetworkManager.is_host: return
+	game.property_manager.purchased.connect(_record.bind(Highlights.BUY,game))
+	game.property_manager.sold.connect(_record.bind(Highlights.SELL,game))
+	game.building_manager.built_for.connect(_record.bind(Highlights.BUILD,game))
+	game.property_manager.ownership_changed.connect(_owner.bind(game))
+
+func _record(seat: int,tile: int,amount: int,kind: int,game: Node) -> void:
+	logbook.record(kind,seat,tile,amount,game.turn_manager.round_number)
+
+func _owner(tile: int,game: Node) -> void:
+	logbook.update_lots(game,game.property_manager.get_owner_id(tile))
+
+func rent(game: Node, payer: int, recipient: int, paid: int) -> void:
+	var p: PlayerData = game.player_manager.get_player(payer)
+	logbook.record(Highlights.RENT,payer,p.tile_position,paid,game.turn_manager.round_number,recipient)
+
+func _save_report(room_keys: Array = []) -> void:
+	var snapshot := {}
+	result = League.merge([entry],snapshot)
+	if result<0 or (result==0 and room_keys.is_empty()): return
+	var mine := League.my_key()
+	var board := League.table(snapshot.matches,int(entry.scope),[mine] if room_keys.is_empty() else room_keys)
+	for r in board:
+		if not room_keys.is_empty():
+			standings.append({"name":str(r.name) + " · " + str(r.key).left(5),"place":r.place,"wins":r.wins,"played":r.played,"rate":r.rate})
+		if result==1 and r.key==mine:
+			for j in r.unlocks:
+				if r.unlocks[j].id==entry.id: earned.append(League.MEDALS[j][0])
 
 func sample(game: Node, final: bool = false) -> void:
 	if NetworkManager.match_started and not NetworkManager.is_host:
@@ -30,6 +65,7 @@ func sample(game: Node, final: bool = false) -> void:
 
 func resume(game: Node, saved: Dictionary, match_key: String) -> void:
 	id = match_key if match_key.length() == 32 and match_key.is_valid_hex_number(false) else match_key.sha256_text().left(32)
+	logbook.resume(game,saved.get("highlights"))
 	var points: Variant = saved.get("asset_curve", [])
 	curve.clear()
 	if League.valid_curve(points,game.player_manager.get_player_count()) and not points.is_empty() and points[-1][0] < game.turn_manager.round_number:
@@ -86,19 +122,18 @@ func finish(game: Node, reason: String) -> void:
 			"cash":row.cash,"total":row.total,"lots":row.property_count,"hotels":row.hotels,"stats":counters})
 	entry = {"id":id,"scope":scope,"mode":int(turns.game_mode),"ended":int(Time.get_unix_time_from_system()),
 		"seconds":int(turns.elapsed_seconds),"rounds":turns.round_number,"rows":rows,"curve":curve.duplicate(true),
-		"reason":reason if reason in ["survival","time_limit","station_monopoly"] else "other"}
-	result = League.merge([entry])
-	if online and result >= 0:
-		var board := League.table(League.load_book().get("matches",[]),0,keys)
-		for r in board:
-			standings.append({"name":str(r.name) + " · " + str(r.key).left(5),"place":r.place,"wins":r.wins,"played":r.played,"rate":r.rate})
+		"reason":reason if Rules.REASONS.has(reason) else "other"}
+	entry["highlights"] = logbook.capture(Rules.active.city)
+	_save_report(keys if online else [])
 
-func receive(report: Variant, ranking: Variant) -> void:
+func receive(report: Variant, ranking: Variant, details: Variant = null) -> void:
 	if not entry.is_empty() or not League.valid(report) or report.scope != 0:
 		return
 	entry = report.duplicate(true)
 	curve = entry.curve
-	result = League.merge([entry])
+	if Highlights.valid(details,entry.rows.size(),int(entry.rounds)):
+		entry["highlights"]=details.duplicate(true)
+	_save_report()
 	if ranking is Array and ranking.size() <= 6:
 		for row in ranking:
 			if row is Dictionary and row.get("name") is String and League._num(row.get("place"),6) and League._num(row.get("wins")) and League._num(row.get("played")) and (row.get("rate") is float or row.get("rate") is int):

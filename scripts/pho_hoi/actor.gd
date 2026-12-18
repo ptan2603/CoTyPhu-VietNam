@@ -1,6 +1,13 @@
 extends Node3D
 
 const Catalog = preload("res://scripts/pho_hoi/catalog.gd")
+const DISTRICT := 4
+const BANKRUPT := 5
+var model: Node3D
+var identity := 0
+var running := false
+var foot := 1.0
+var routine := 0.0
 var head: Node3D
 var leg_l: Node3D
 var leg_r: Node3D
@@ -22,9 +29,11 @@ const LOSS := 2
 const JAILED := 3
 var floor_y := 0.0
 var tilt := 0.0
+var was_idle := false
 
 func setup(index: int, color: Color, on_board: bool) -> void:
-	var model := Catalog.model(Catalog.CAST[index], color)
+	identity = index
+	model = Catalog.model(Catalog.CAST[index], color)
 	add_child(model)
 	head = model.get_node("Head")
 	arm_l = model.get_node("ArmL")
@@ -35,67 +44,194 @@ func setup(index: int, color: Color, on_board: bool) -> void:
 	floor_y = position.y
 	tilt = -0.20 if on_board else 0.0
 
+func reset_pose() -> void:
+	gesture_time = 0.0
+	mood = 0
+	reaction_time = 0.0
+	marching = false
+	celebrating = false
+	wave = 0.0
+	cheer = 0.0
+	was_idle = false
+	stride(0.0)
+	_process(0.0)
+
 func react(kind: int) -> void:
-	if mood == JAILED and reaction_time > 0.0 and kind != JAILED:
+	if mood in [JAILED, DISTRICT, BANKRUPT] and kind in [GAIN, LOSS]:
 		return
 	mood = kind
-	reaction_length = 1.65 if kind == JAILED else (1.12 if kind == LOSS else 0.96)
+	reaction_length = [0.0,0.96,1.12,1.65,1.55,1.06][kind]
 	reaction_time = reaction_length
 	gesture_time = 0.0
+	cheer = 0.0
+	wave = 0.0
 
 func gesture(win: bool = false, duration: float = 1.6) -> void:
 	celebrating = win
 	gesture_time = duration
+	routine = 0.0
+	cheer = 0.0
+	wave = 0.0
+
+func victory() -> void:
+	reset_pose()
+	gesture(true, INF)
+
+func begin_step(fast: bool) -> void:
+	foot = -foot if marching else 1.0
+	running = fast
+	marching = true
+	gesture_time = 0.0
+	cheer = 0.0
+	wave = 0.0
 
 func stride(progress: float) -> void:
 	walking = progress > 0.0 and progress < 1.0
-	step = sin(progress * TAU) if walking else 0.0
+	step = foot * sin(progress * PI) if walking else 0.0
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or head == null:
 		return
 	phase += delta
+	routine += delta
 	gesture_time = maxf(gesture_time - delta, 0.0)
-	# Keep reactions queued while the player is travelling past START.
+	# Defer reactions until the token finishes crossing START.
 	if not marching:
 		reaction_time = maxf(0.0, reaction_time - delta)
 	if reaction_time <= 0.0:
 		mood = 0
-	var gesturing := not walking and not marching and mood == 0 and gesture_time > 0.0
-	wave = move_toward(wave, 1.0 if gesturing and not celebrating else 0.0, delta * 4.0)
-	cheer = move_toward(cheer, 1.0 if gesturing and celebrating else 0.0, delta * 4.0)
+	var motion := walking or marching
+	var gesturing := not motion and mood == 0 and gesture_time > 0.0
+	wave = move_toward(wave, 1.0 if gesturing and not celebrating else 0.0, delta * 5.0)
+	cheer = move_toward(cheer, 1.0 if gesturing and celebrating else 0.0, delta * 5.0)
 	var breath := sin(phase * 2.55)
-	var jump := clampf((fmod(phase, 1.22) - 0.22) / 0.63, 0.0, 1.0)
-	var lift := 4.0 * jump * (1.0 - jump) * cheer
-	position.y = floor_y + scale.y * 0.26 * lift
 	head.position.y = 1.158 + breath * 0.013
-	head.rotation = Vector3(tilt, 0.055 * sin(phase * 1.8), 0.016 * breath + wave * 0.078 + lift * 0.06)
-	leg_l.rotation.x = 0.47 * step + 0.20 * lift
-	leg_r.rotation.x = -leg_l.rotation.x
-	arm_l.rotation.x = -0.34 * step - 0.56 * wave
-	arm_r.rotation.x = 0.25 * step
-	arm_l.rotation.z = -wave * (1.72 + 0.26 * sin(phase * 9.0)) - 0.032 - 0.02 * breath - cheer * (1.04 + 0.79 * lift)
-	arm_r.rotation.z = 0.026 + 0.014 * breath + cheer * (0.72 + 0.66 * lift)
-	var swing := 0.06 * step
-	rotation.z = swing
-	if mood == 0 or marching:
+	head.rotation = Vector3(tilt,0.055*sin(phase*1.8),0.016*breath)
+	arm_l.rotation.z = -0.032 - 0.02*breath
+	arm_r.rotation.z = 0.026 + 0.014*breath
+	var idle := not motion and mood == 0 and wave == 0.0 and cheer == 0.0
+	if idle and was_idle:
 		return
-	var t := 1.0 - reaction_time / reaction_length
-	var weight := smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.66, 1.0, t))
-	if mood == GAIN:
-		# Two diminishing hops. The display base stays on the board.
-		var u := clampf(t / 0.42, 0.0, 2.0)
-		var hop := fmod(u, 1.0)
-		position.y += scale.y * 4.0 * hop * (1.0 - hop) * (0.32 if u < 1.0 else 0.16)
-		arm_l.rotation.z -= 1.94 * weight
-		arm_r.rotation.z += 1.12 * weight
-		head.rotation.z += weight * sin(t * TAU) * 0.16
-		head.rotation.x -= 0.11 * weight
-	else:
-		var jailed := mood == JAILED
-		head.rotation.x += (0.44 if jailed else 0.32) * weight
-		head.rotation.y += sin(t * TAU * 2.5) * 0.29 * weight
-		head.position.y -= 0.045 * weight
-		arm_l.rotation.x -= weight * (1.14 if jailed else 0.38)
-		arm_r.rotation.x -= weight * (1.14 if jailed else 0.38)
-		rotation.z += weight * (sin(t * TAU * 4.0) * 0.058 if jailed else -0.085)
+	was_idle = idle
+	position.y = floor_y
+	if walking and tilt == 0.0:
+		position.y += absf(step)*(0.145 if running else 0.075)
+	model.rotation = Vector3.ZERO
+	leg_l.rotation.x = 0.0
+	leg_r.rotation.x = 0.0
+	arm_l.rotation.x = 0.0
+	arm_r.rotation.x = 0.0
+	if motion:
+		var swing := step * (0.86 if running else 0.53)
+		leg_l.rotation.x = swing
+		leg_r.rotation.x = -swing
+		arm_l.rotation.x = -swing * 0.82
+		arm_r.rotation.x = swing * 0.82
+		model.rotation = Vector3(0.14 if running else 0.05,0.13*step,0.055*step)
+		head.rotation.x -= model.rotation.x * 0.75
+	elif mood:
+		_reaction(1.0 - reaction_time / reaction_length)
+	elif cheer > 0.0:
+		_dance(fmod(routine,1.6)/1.6,cheer)
+	elif wave > 0.0:
+		head.rotation.z += wave * 0.078
+		arm_l.rotation.x = -0.56 * wave
+		arm_l.rotation.z -= wave * (1.72 + 0.26*sin(phase*9.0))
+
+func _reaction(t: float) -> void:
+	var w := smoothstep(0.0,0.18,t)*(1.0-smoothstep(0.66,1.0,t))
+	var a := TAU*t
+	match mood:
+		GAIN:
+			var u := clampf(t/0.42,0.0,2.0)
+			var hop := fmod(u,1.0)
+			position.y += scale.y * 4.0*hop*(1.0-hop)*(0.29 if u<1.0 else 0.13)
+			arm_l.rotation.z -= 1.94*w
+			arm_r.rotation.z += 1.12*w
+			head.rotation.z += w*sin(a)*0.16
+			head.rotation.x -= 0.11*w
+		LOSS:
+			head.rotation.x += 0.36*w
+			head.rotation.y += sin(a*2.5)*0.32*w
+			model.rotation.z -= 0.10*w
+			arm_l.rotation.x = -0.52*w
+			arm_r.rotation.x = -0.52*w
+		JAILED:
+			head.rotation.x += 0.37*w
+			head.position.y -= 0.05*w
+			arm_l.rotation.x = -1.65*w
+			arm_r.rotation.x = -1.65*w
+			model.rotation.z = sin(a*4.0)*0.075*w
+		DISTRICT:
+			model.rotation.y = TAU*smoothstep(0.10,0.77,t)
+			position.y += scale.y*0.28*sin(PI*t)
+			arm_l.rotation.z -= 2.10*w
+			arm_r.rotation.z += 2.10*w
+			leg_l.rotation.x = 0.5*sin(a)*w
+			leg_r.rotation.x = -leg_l.rotation.x
+		BANKRUPT:
+			var bow := smoothstep(0.08,0.64,t)
+			model.rotation.x = 0.53*bow
+			head.rotation.x += 0.29*bow
+			arm_l.rotation.x = -0.94*bow
+			arm_r.rotation.x = -0.94*bow
+			head.rotation.y += sin(a*2.5)*0.20*bow
+
+# Motion stays local to the model, independent of the camera and token yaw.
+func _dance(t: float, strength: float) -> void:
+	var w := strength*smoothstep(0.0,0.12,t)*(1.0-smoothstep(0.85,1.0,t))
+	var beat := sin(t*TAU*2.0)
+	var hop := absf(beat)
+	var raise_l := 1.2
+	var raise_r := 1.2
+	var lift := 0.0
+	match identity:
+		0: # Bé Dứa
+			raise_l = 2.0+0.28*beat
+			raise_r = 0.65
+			lift = 0.23*hop
+			model.rotation.z = -0.13*w
+		1:
+			model.rotation.y = 0.67*beat*w
+			raise_r = 2.06
+			head.rotation.z += 0.21*w
+			leg_l.rotation.x = 0.40*hop*w
+		2:
+			raise_l = 1.35+0.8*beat
+			raise_r = 1.35-0.8*beat
+			model.rotation.z = 0.20*beat*w
+			leg_r.rotation.x = 0.48*beat*w
+		3:
+			lift = 0.28*hop
+			raise_l = 2.2*hop
+			raise_r = raise_l
+			leg_l.rotation.x = 0.52*w*beat
+			leg_r.rotation.x = -leg_l.rotation.x
+		4:
+			model.rotation.x = 0.32*hop*w
+			arm_l.rotation.x = -1.28*w
+			arm_r.rotation.x = -1.28*w
+			raise_l = 0.18+hop*0.52
+			raise_r = raise_l
+		5:
+			model.rotation.y = TAU*smoothstep(0.19,0.69,t)
+			lift = 0.27*sin(t*PI)
+			leg_r.rotation.x = -1.02*w
+			raise_l = 1.65
+			raise_r = 0.52
+		6:
+			var snap := tanh(4.0*beat)
+			raise_l = 1.05+0.82*snap
+			raise_r = 1.05-0.82*snap
+			head.rotation.y = 0.49*snap*w
+			model.rotation.z = 0.14*w*snap
+		7:
+			raise_l = 0.34
+			raise_r = 0.34
+			arm_l.rotation.x = (-1.52+0.55*beat)*w
+			arm_r.rotation.x = (-1.52-0.55*beat)*w
+			head.rotation.z += 0.24*beat*w
+			lift = 0.10*hop
+	position.y += scale.y*lift*w
+	arm_l.rotation.z -= raise_l*w
+	arm_r.rotation.z += raise_r*w

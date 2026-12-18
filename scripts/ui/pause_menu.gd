@@ -138,7 +138,7 @@ func add_checkpoint_controls(action: Callable, offline: bool = false) -> void:
 	checkpoint_is_offline = offline
 	checkpoint_button = Button.new()
 	checkpoint_button.custom_minimum_size.y = 44
-	checkpoint_button.pressed.connect(action)
+	checkpoint_button.pressed.connect(_browse.bind(action))
 	actions.add_child(checkpoint_button)
 	actions.move_child(checkpoint_button, leave_button.get_index())
 	update_checkpoint_button()
@@ -149,12 +149,22 @@ func add_checkpoint_controls(action: Callable, offline: bool = false) -> void:
 	actions.move_child(checkpoint_note, checkpoint_button.get_index() + 1)
 
 
-func update_checkpoint_button() -> void:
-	if checkpoint_is_offline:
-		checkpoint_button.text = "LƯU OFFLINE (THAY BẢN TRƯỚC)" if OFFLINE_SAVE.exists() else "LƯU TRẬN OFFLINE"
-	else:
-		checkpoint_button.text = "LƯU TRẬN (THAY BẢN TRƯỚC)" if NetworkManager.has_saved_online() else "LƯU TRẬN ONLINE"
+var browser: Control
 
+func _browse(callback: Callable) -> void:
+	if is_instance_valid(browser): return
+	menu_scroll.hide()
+	browser = preload("res://scripts/ui/save_browser.gd").new()
+	browser.online = not checkpoint_is_offline
+	browser.write_action = callback
+	browser.closed.connect(func():
+		browser = null
+		menu_scroll.show()
+		checkpoint_button.grab_focus())
+	add_child(browser)
+
+func update_checkpoint_button() -> void:
+	checkpoint_button.text = "LƯU TRẬN OFFLINE" if checkpoint_is_offline else "LƯU TRẬN ONLINE"
 
 func show_checkpoint_note(text_value: String) -> void:
 	checkpoint_note.text = text_value
@@ -183,7 +193,9 @@ func _on_settings_closed() -> void:
 	settings_closed.emit()
 
 func back() -> void:
-	if leave_dialog.visible:
+	if is_instance_valid(browser):
+		browser.close()
+	elif leave_dialog.visible:
 		close_leave_confirmation()
 	elif is_instance_valid(settings):
 		settings.queue_free()

@@ -2,24 +2,24 @@ extends "res://scripts/pho_hoi/identity.gd"
 
 const STAGES := ["Đất trống", "Nhà nhỏ", "Nhà phố", "Biệt thự", "Khách sạn"]
 const CAST := [
-	preload("res://assets/pho_hoi/characters/dai_gia.glb"),
-	preload("res://assets/pho_hoi/characters/doanh_nhan.glb"),
-	preload("res://assets/pho_hoi/characters/nong_dan.glb"),
-	preload("res://assets/pho_hoi/characters/sinh_vien.glb"),
-	preload("res://assets/pho_hoi/characters/dau_bep.glb"),
-	preload("res://assets/pho_hoi/characters/ninja.glb"),
-	preload("res://assets/pho_hoi/characters/robot.glb"),
-	preload("res://assets/pho_hoi/characters/meo_than_tai.glb"),
+	preload("res://assets/pho_hoi/cast38/be_dua.glb"),
+	preload("res://assets/pho_hoi/cast38/ban_khi.glb"),
+	preload("res://assets/pho_hoi/cast38/gojo.glb"),
+	preload("res://assets/pho_hoi/cast38/meo_chop.glb"),
+	preload("res://assets/pho_hoi/cast38/nu_hoang_nile.glb"),
+	preload("res://assets/pho_hoi/cast38/sao_bang.glb"),
+	preload("res://assets/pho_hoi/cast38/stitch.glb"),
+	preload("res://assets/pho_hoi/cast38/thuyen_truong_so.glb"),
 ]
 const FACES := [
-	preload("res://assets/pho_hoi/portraits/dai_gia.png"),
-	preload("res://assets/pho_hoi/portraits/doanh_nhan.png"),
-	preload("res://assets/pho_hoi/portraits/nong_dan.png"),
-	preload("res://assets/pho_hoi/portraits/sinh_vien.png"),
-	preload("res://assets/pho_hoi/portraits/dau_bep.png"),
-	preload("res://assets/pho_hoi/portraits/ninja.png"),
-	preload("res://assets/pho_hoi/portraits/robot.png"),
-	preload("res://assets/pho_hoi/portraits/meo_than_tai.png"),
+	preload("res://assets/pho_hoi/faces38/be_dua.png"),
+	preload("res://assets/pho_hoi/faces38/ban_khi.png"),
+	preload("res://assets/pho_hoi/faces38/gojo.png"),
+	preload("res://assets/pho_hoi/faces38/meo_chop.png"),
+	preload("res://assets/pho_hoi/faces38/nu_hoang_nile.png"),
+	preload("res://assets/pho_hoi/faces38/sao_bang.png"),
+	preload("res://assets/pho_hoi/faces38/stitch.png"),
+	preload("res://assets/pho_hoi/faces38/thuyen_truong_so.png"),
 ]
 const BUILDINGS := [
 	preload("res://assets/pho_hoi/buildings/dat_trong.glb"),

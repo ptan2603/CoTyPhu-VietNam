@@ -1,5 +1,6 @@
 
 extends Node
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const Characters = preload("res://scripts/pho_hoi/identity.gd")
 const TunnelManager = preload("res://scripts/network/cloudflare_manager.gd")
@@ -68,6 +69,8 @@ var match_seats: Dictionary = {}
 var match_names: Array[String] = []
 var match_colors: Array[int] = []
 var match_characters: Array[int] = []
+var lobby_revision:=0
+var match_rules: Dictionary = Rules.BASE.duplicate()
 var match_mode: int = 0
 var match_minutes: int = 60
 var match_starting_money: int = 1500
@@ -104,6 +107,11 @@ var latency_ms: Dictionary = {}
 var latency_pending: Dictionary = {}
 var latency_last_seen: Dictionary = {}
 var latency_next_probe: int = 0
+# Coalesce only the cosmetic ping table. Replies still update the watchdog immediately.
+const LATENCY_BATCH_MS := 120
+var _latency_due := -1
+var _last_latency: Dictionary = {}
+var _last_targets: PackedInt32Array = PackedInt32Array()
 
 const CONNECTION_TIMEOUT_MS: int = 20000
 var connection_started_ms: int = 0
@@ -138,6 +146,10 @@ var restoring_board: bool = false
 
 
 func _ready() -> void:
+	var migration := preload("res://scripts/core/import_v2.gd").run()
+	if migration!=OK:
+		push_warning("Chưa sao chép xong bản lưu cũ. Mã lỗi %d"%migration)
+		get_tree().set_meta("offline_restore_error","Chưa sao chép xong bản lưu cũ. Kiểm tra dung lượng và mở lại game.")
 	add_child(tunnel)
 	var scene_net := multiplayer as SceneMultiplayer
 	scene_net.auth_callback = _authenticate_peer
@@ -190,6 +202,7 @@ func host_online(player_name: String, checkpoint: Dictionary = {}) -> Error:
 	if not saved_match.is_empty():
 		local_player_name = str(saved_match["roster"][0]["name"])
 		restore_seats[1] = 0
+		match_rules = Rules.upgrade(saved_match.snapshot.get("rules",Rules.BASE.merged({"events":false},true)))
 		match_mode = int(saved_match["snapshot"]["mode"])
 		match_minutes = int(saved_match["snapshot"]["time_limit_minutes"])
 		match_starting_money = int(saved_match.get("starting_money", DEFAULT_STARTING_MONEY))
@@ -339,6 +352,9 @@ func disconnect_game() -> Error:
 	latency_pending.clear()
 	latency_last_seen.clear()
 	latency_next_probe = 0
+	_latency_due = -1
+	_last_latency.clear()
+	_last_targets.clear()
 	peer_watch.clear()
 	connection_started_ms = 0
 	last_host_probe_ms = 0
@@ -367,6 +383,7 @@ func disconnect_game() -> Error:
 	match_names.clear()
 	match_colors.clear()
 	match_characters.clear()
+	match_rules = Rules.BASE.duplicate()
 	match_mode = 0
 	match_minutes = 60
 	match_starting_money = DEFAULT_STARTING_MONEY
@@ -398,11 +415,11 @@ func set_status(message: String) -> void:
 
 func _on_peer_authenticating(id: int) -> void:
 	if not is_host and id == 1:
-		var request := "ctp-v240:resume:" + reconnect_receipt
+		var request := "ctp-v380:resume:" + reconnect_receipt
 		if not recovering_client:
 			if persistent_profile.is_empty():
 				persistent_profile = OnlineCheckpoint.get_profile()
-			request = "ctp-v240:join:" + persistent_profile
+			request = "ctp-v380:join:" + persistent_profile
 		(multiplayer as SceneMultiplayer).send_auth(id, request.to_utf8_buffer())
 
 
@@ -416,20 +433,20 @@ func _authenticate_peer(id: int, packet: PackedByteArray) -> void:
 		if id == 1 and request == "ctp-v12:ok":
 			scene_net.complete_auth(id)
 		elif id == 1 and request == "ctp-v123:denied":
-			var reason := "Không vào được phòng này. Kiểm tra cùng phiên bản và dùng máy đã chơi nếu là phòng khôi phục."
+			var reason := "Không vào được phòng. Cần v3.8.0 và đúng máy đã chơi nếu khôi phục."
 			disconnect_game.call_deferred()
 			_report_connection_denied.call_deferred(reason)
 		return
 	if match_started:
 		var previous := -1
-		if request.begins_with("ctp-v240:resume:"):
-			previous = _find_recovery_claim(request.substr("ctp-v240:resume:".length()))
+		if request.begins_with("ctp-v380:resume:"):
+			previous = _find_recovery_claim(request.substr("ctp-v380:resume:".length()))
 		if previous < 0:
 			scene_net.disconnect_peer.call_deferred(id)
 			return
 		pending_claims[id] = previous
 	else:
-		var prefix := "ctp-v240:join:"
+		var prefix := "ctp-v380:join:"
 		var profile := request.substr(prefix.length()) if request.begins_with(prefix) else ""
 		if not OnlineCheckpoint.valid_digest(profile) or players.size() >= MAX_PLAYERS:
 			_deny_room_join(id)
@@ -475,7 +492,7 @@ func host_saved_online(player_name: String) -> Error:
 	return host_online(player_name, loaded)
 
 
-func save_online_checkpoint(snapshot: Dictionary, chance_deck: Array, fortune_deck: Array) -> Error:
+func save_online_checkpoint(snapshot: Dictionary, chance_deck: Array, fortune_deck: Array, title: String = "", slot_id: String = "", auto: bool = false, picture: PackedByteArray = PackedByteArray()) -> Error:
 	if not is_host or not is_connected or not match_started or not turn_test_ready or recovery_blocks_gameplay() or move_phase not in [0, 2] or not pending_debt.is_empty() or not pending_card.is_empty() or not pending_target.is_empty():
 		return ERR_BUSY
 	var roster: Array[Dictionary] = []
@@ -500,7 +517,7 @@ func save_online_checkpoint(snapshot: Dictionary, chance_deck: Array, fortune_de
 		"chance_deck": chance_deck.duplicate(true),
 		"fortune_deck": fortune_deck.duplicate(true),
 		"purchase_again": purchase_again
-	})
+	},title,slot_id,auto,picture)
 
 
 func _find_recovery_claim(receipt: String) -> int:
@@ -532,6 +549,7 @@ func _accept_recovery(peer_id: int) -> void:
 		(multiplayer as SceneMultiplayer).disconnect_peer(peer_id)
 		return
 	if peer_id != old_id:
+		peer_watch.erase(old_id)
 		match_seats[peer_id] = match_seats[old_id]
 		match_seats.erase(old_id)
 		players[peer_id] = players[old_id]
@@ -547,6 +565,8 @@ func _accept_recovery(peer_id: int) -> void:
 	loaded_peers[peer_id] = true
 	peer_watch[peer_id] = Time.get_ticks_msec()
 	missing_peers.erase(old_id)
+	_last_targets.clear()
+	_queue_latency()
 	receive_recovery_seats.rpc(match_seats)
 	sync_players()
 	_set_recovery_waiting(not missing_peers.is_empty())
@@ -574,6 +594,7 @@ func _hold_lost_peer(peer_id: int) -> void:
 	latency_ms.erase(peer_id)
 	latency_pending.erase(peer_id)
 	latency_last_seen.erase(peer_id)
+	_queue_latency()
 	_set_recovery_waiting(true)
 	if not multiplayer.get_peers().is_empty():
 		receive_recovery_pause.rpc(true)
@@ -599,6 +620,7 @@ func _remove_room_peer(peer_id: int) -> void:
 	latency_ms.erase(peer_id)
 	latency_pending.erase(peer_id)
 	latency_last_seen.erase(peer_id)
+	_queue_latency()
 	peer_watch.erase(peer_id)
 	players.erase(peer_id)
 	_social_sender_cooldowns.erase(peer_id)
@@ -773,13 +795,25 @@ func register_player(player_name: String) -> void:
 	)
 
 	sync_players()
-	receive_config.rpc_id(sender_id, match_mode, match_minutes, match_starting_money, lobby_config_locked)
+	receive_config.rpc_id(sender_id, match_mode, match_minutes, match_starting_money, lobby_config_locked,match_rules)
 
 
 func sync_players() -> void:
 	if not is_host:
 		return
 
+	if match_mode==Rules.Mode.TEAMS and not match_started:
+		var order:=build_seat_map() if saved_match.is_empty() else restore_seats
+		var changed:=false
+		for id in players:
+			var seat:int=order.get(id,0)
+			if players[id].get("team_seat",-1)!=seat: changed=true
+			players[id]["team_seat"]=seat
+		if changed and saved_match.is_empty():
+			lobby_revision+=1
+			for id in players:
+				if id!=1: players[id].ready=false
+	if players.has(1): players[1]["rules_revision"]=lobby_revision
 	receive_players.rpc(players)
 
 
@@ -959,10 +993,11 @@ func toggle_ready() -> void:
 	if not local_registered() or is_host or match_started:
 		return
 	var data: Dictionary = players[multiplayer.get_unique_id()]
-	request_player_ready.rpc_id(1, not bool(data.get("ready", false)))
+	request_player_ready.rpc_id(1, not bool(data.get("ready", false)), int(players.get(1,{}).get("rules_revision",0)))
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_player_ready(value: bool) -> void:
+func request_player_ready(value: bool, revision:int) -> void:
+	if value and revision!=lobby_revision: return
 	if not is_host or not multiplayer.is_server() or match_started:
 		return
 	var sender: int = multiplayer.get_remote_sender_id()
@@ -1061,21 +1096,25 @@ func _apply_token_color(sender: int, index: int) -> void:
 	sync_players()
 
 
-func set_match_config(mode: int, minutes: int, starting_money: int = DEFAULT_STARTING_MONEY) -> void:
-	if not is_host or match_started or not is_connected or not saved_match.is_empty():
+func set_match_config(mode: int, minutes: int, starting_money: int = DEFAULT_STARTING_MONEY, rules: Dictionary = {}) -> void:
+	if not is_host or match_started or not is_connected or not saved_match.is_empty() or lobby_config_locked:
 		return
-	if mode not in [0, 1] or minutes < 1 or minutes > 180 or starting_money < MIN_STARTING_MONEY or starting_money > MAX_STARTING_MONEY:
+	var next := match_rules if rules.is_empty() else rules
+	if not Rules.valid(next) or mode<0 or mode>=Rules.NAMES.size() or minutes < 1 or minutes > 180 or starting_money < MIN_STARTING_MONEY or starting_money > MAX_STARTING_MONEY:
 		return
-	if mode == match_mode and minutes == match_minutes and starting_money == match_starting_money:
+	if next==match_rules and mode == match_mode and minutes == match_minutes and starting_money == match_starting_money:
 		return
 	for id in players:
 		if int(id) != 1:
 			players[id]["ready"] = false
-	receive_config.rpc(mode, minutes, starting_money, false)
+	lobby_revision+=1
+	receive_config.rpc(mode, minutes, starting_money, false,next)
 	sync_players()
 
 @rpc("authority", "call_local", "reliable")
-func receive_config(mode: int, minutes: int, starting_money: int = DEFAULT_STARTING_MONEY, locked: bool = false) -> void:
+func receive_config(mode: int, minutes: int, starting_money: int = DEFAULT_STARTING_MONEY, locked: bool = false, rules: Dictionary = Rules.BASE) -> void:
+	if not Rules.valid(rules) or mode<0 or mode>=Rules.NAMES.size(): return
+	match_rules = Rules.upgrade(rules)
 	match_mode = mode
 	match_minutes = minutes
 	match_starting_money = clampi(starting_money, MIN_STARTING_MONEY, MAX_STARTING_MONEY)
@@ -1085,6 +1124,7 @@ func receive_config(mode: int, minutes: int, starting_money: int = DEFAULT_START
 func can_start_match() -> bool:
 	if not is_host or not is_connected or match_started or players.size() < 2:
 		return false
+	if not Rules.error(match_mode,match_starting_money,players.size(),match_rules).is_empty(): return false
 	if not saved_match.is_empty() and restore_seats.size() != saved_match["roster"].size():
 		return false
 	for id in players:
@@ -1101,10 +1141,12 @@ func request_start_match() -> void:
 	var restoring := not saved_match.is_empty()
 	var seats := restore_seats.duplicate(true) if restoring else build_seat_map()
 	var revision_base := maxi(action_revision + 1, int(saved_match.get("snapshot", {}).get("action_revision", 0)) + 1)
-	begin_match.rpc(seats, players, match_mode, match_minutes, revision_base, restoring, match_starting_money)
+	begin_match.rpc(seats, players, match_mode, match_minutes, revision_base, restoring, match_starting_money, match_rules)
 
 @rpc("authority", "call_local", "reliable")
-func begin_match(seats: Dictionary, roster: Dictionary, mode: int, minutes: int, revision_base: int, from_save: bool = false, starting_money: int = DEFAULT_STARTING_MONEY) -> void:
+func begin_match(seats: Dictionary, roster: Dictionary, mode: int, minutes: int, revision_base: int, from_save: bool = false, starting_money: int = DEFAULT_STARTING_MONEY, rules: Dictionary = Rules.BASE) -> void:
+	if not Rules.error(mode,starting_money,seats.size(),rules).is_empty(): return
+	match_rules=Rules.upgrade(rules)
 	if match_started or not is_connected:
 		return
 	_reset_match_runtime(revision_base)
@@ -1616,7 +1658,7 @@ func _enter_connected_lobby() -> void:
 		return
 	if is_host:
 		peer.refuse_new_connections = false
-		receive_config.rpc(match_mode, match_minutes, match_starting_money, false)
+		receive_config.rpc(match_mode, match_minutes, match_starting_money, false,match_rules)
 		sync_players()
 	print_verbose("[Lobby] Returned without disconnect")
 
@@ -1661,7 +1703,9 @@ func _process(_delta: float) -> void:
 				return
 	if not is_host or not is_connected or peer == null:
 		return
-	var now := Time.get_ticks_msec()
+	var now := tick
+	if _latency_due >= 0 and now >= _latency_due:
+		_publish_latency()
 	if now < latency_next_probe:
 		return
 	latency_next_probe = now + LATENCY_INTERVAL_MS
@@ -1673,10 +1717,10 @@ func _process(_delta: float) -> void:
 		if not players.has(id) or now - int(latency_pending[id]) >= LATENCY_TIMEOUT_MS:
 			latency_pending.erase(id)
 	for id in multiplayer.get_peers():
-		if players.has(id) and not latency_pending.has(id):
+		if players.has(id) and not missing_peers.has(id) and not latency_pending.has(id):
 			latency_pending[id] = now
 			latency_probe.rpc_id(id, now)
-	_publish_latency()
+	_queue_latency()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1701,12 +1745,21 @@ func latency_reply(nonce: int) -> void:
 		return
 	latency_ms[sender] = rtt
 	latency_last_seen[sender] = now
-	_publish_latency()
+	_queue_latency()
 
+
+func _queue_latency() -> void:
+	if _latency_due < 0:
+		_latency_due = Time.get_ticks_msec()+LATENCY_BATCH_MS
 
 func _publish_latency() -> void:
+	_latency_due = -1
+	var targets := multiplayer.get_peers()
+	if targets == _last_targets and _last_latency == latency_ms: return
+	_last_targets = targets
+	_last_latency = latency_ms.duplicate()
 	latency_changed.emit()
-	if not multiplayer.get_peers().is_empty():
+	if not targets.is_empty() and is_connected and is_host:
 		receive_latency.rpc(latency_ms)
 
 

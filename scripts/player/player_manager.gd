@@ -1,5 +1,8 @@
 
 extends Node
+const Styles = preload("res://scripts/core/bot_styles.gd")
+const City = preload("res://scripts/core/city_events.gd")
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 signal players_initialized
 signal players_updated
@@ -23,6 +26,7 @@ var active_player_index: int = 0
 var offline_profile_name: String = ""
 var offline_profile_id: String = ""
 var offline_bot_seats: Array[int] = []
+var offline_bot_styles: Array[int] = []
 var offline_bot_difficulty: int = 1
 
 var character_ids: Array[int] = []
@@ -30,6 +34,7 @@ var is_moving: bool = false
 
 
 func _ready() -> void:
+	go_salary = Rules.active.salary
 	# A soft front light on layer 2 keeps faces visible without brightening the map.
 	var fill := DirectionalLight3D.new()
 	fill.name = "PhoHoiFill"
@@ -50,6 +55,7 @@ func _ready() -> void:
 		var legacy_count: int = 1 if bool(setup.get("bot_last_seat", false)) else 0
 		var machines: int = clampi(int(setup.get("bot_count", legacy_count)), 0, player_count - 1)
 		offline_bot_difficulty = clampi(int(setup.get("bot_difficulty", 1)), 0, 2)
+		offline_bot_styles=Styles.assign(setup.get("bot_styles",[]),machines,not get_tree().has_meta("offline_restore"))
 		for seat in range(player_count - machines, player_count):
 			offline_bot_seats.append(seat)
 		if setup.get("characters") is Array:
@@ -102,6 +108,10 @@ func initialize_players() -> void:
 		players.size()
 	)
 
+
+func bot_style(seat:int) -> int:
+	var index:=offline_bot_seats.find(seat)
+	return offline_bot_styles[index] if index>=0 and index<offline_bot_styles.size() else -1
 
 func _offline_name(index: int) -> String:
 	var bot_index := offline_bot_seats.find(index)
@@ -230,16 +240,19 @@ func refresh_token_positions() -> void:
 		push_error("Board positions are not ready")
 		return
 
+	# Preserve seat order within each tile, including the two jail zones.
+	var groups: Dictionary = {}
 	for i in range(tokens.size()):
-		tokens[i].visible = not players[i].is_bankrupt
-
-	for tile_id in range(40):
-		var group: Array[int] = []
-
-		for i in range(players.size()):
-			if not players[i].is_bankrupt and players[i].tile_position == tile_id:
-				group.append(i)
-
+		var data: PlayerData = players[i]
+		tokens[i].visible = not data.is_bankrupt
+		if data.is_bankrupt or data.tile_position < 0 or data.tile_position >= board.tile_positions.size():
+			continue
+		if not groups.has(data.tile_position):
+			var occupants: Array[int] = []
+			groups[data.tile_position] = occupants
+		groups[data.tile_position].append(i)
+	for tile_id: int in groups:
+		var group: Array[int] = groups[tile_id]
 		if tile_id == 10:
 			_refresh_jail_tokens(group)
 			continue
@@ -333,13 +346,15 @@ func reward_pass_go(player_index: int) -> void:
 	if player == null:
 		return
 
-	player.add_money(go_salary)
+	var reward:=City.salary(go_salary,player_index)
+	if reward>0: City.spend(player_index,"double_go")
+	player.add_money(reward)
 
 	print_verbose(
 		"[PlayerManager] ",
 		player.player_name,
 		" passed GO. Received $",
-		go_salary
+		reward
 	)
 
 

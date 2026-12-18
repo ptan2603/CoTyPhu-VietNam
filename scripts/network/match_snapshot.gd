@@ -1,5 +1,7 @@
 class_name MatchSnapshot
 extends RefCounted
+const City = preload("res://scripts/core/city_events.gd")
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 # Stable-state snapshot; never applied during movement.
 static func capture(main: Node) -> Dictionary:
@@ -22,10 +24,10 @@ static func capture(main: Node) -> Dictionary:
 		"players": rows,
 		"active_player_id": main.player_manager.get_active_player().player_id,
 		"turn": turns.turn_number,
-		"round": turns.round_number,
+		"round": turns.round_number, "city":City.capture(),
 		"first_seat": NetworkManager.first_turn_seat,
 		"state": int(turns.current_state),
-		"mode": int(turns.game_mode),
+		"mode": int(turns.game_mode), "rules": Rules.active.duplicate(),
 		"time_limit_minutes": turns.time_limit_minutes,
 		"elapsed_seconds": turns.elapsed_seconds,
 		"time_expired": turns.time_expired,
@@ -49,10 +51,9 @@ static func apply(main: Node, data: Dictionary) -> void:
 	var properties = main.property_manager
 	var buildings = main.building_manager
 	var effects = main.property_effects
-	var old_owners: Dictionary = properties.property_owners.duplicate()
-	var old_levels: Dictionary = buildings.building_levels.duplicate()
-	var old_round: int = turns.round_number
-	var effects_changed: bool = effects.festival_tile != int(data["festival_tile"]) or effects.festival_multiplier != float(data.get("festival_multiplier", 3.0)) or effects.outages != data["outages"] or effects.storms != data["storms"] or effects.shields != data["shields"]
+	# The assignments below replace these dictionaries, preserving old values.
+	var old_owners: Dictionary = properties.property_owners
+	var old_levels: Dictionary = buildings.building_levels
 	for row in data["players"]:
 		var player: PlayerData = players.get_player(int(row["player_id"]))
 		if player == null:
@@ -77,13 +78,14 @@ static func apply(main: Node, data: Dictionary) -> void:
 			if old_level >= BuildingManager.HOTEL_LEVEL:
 				buildings.building_levels[tile] = old_level - 1
 	effects.festival_tile = int(data["festival_tile"])
-	effects.festival_multiplier = clampf(float(data.get("festival_multiplier", 3.0)), 3.0, 6.0)
+	effects.festival_multiplier = clampf(float(data.get("festival_multiplier", 3.0)), 3.0, float(Rules.active.cap))
 	effects.outages = data["outages"].duplicate(true)
 	effects.storms = data["storms"].duplicate(true)
 	effects.shields = data["shields"].duplicate(true)
 	effects.rent_coupons = data["coupons"].duplicate(true)
 	effects.inflation = data["inflation"].duplicate(true)
 	turns.turn_number = int(data["turn"])
+	City.restore(data.get("city",{}),data["round"])
 	turns.round_number = int(data["round"])
 	turns.elapsed_seconds = float(data["elapsed_seconds"])
 	turns.time_expired = bool(data["time_expired"])
@@ -109,14 +111,20 @@ static func apply(main: Node, data: Dictionary) -> void:
 	properties.debt_amount = int(NetworkManager.pending_debt.get("amount", 0))
 	NetworkManager.doubles_count = int(data["doubles_count"])
 	players.set_active_player(NetworkManager.test_active_seat)
-	for tile in range(40):
+	var tiles: Dictionary = {}
+	if old_owners != properties.property_owners:
+		tiles.merge(old_owners)
+		tiles.merge(properties.property_owners)
+	if old_levels != buildings.building_levels:
+		tiles.merge(old_levels)
+		tiles.merge(buildings.building_levels)
+	for tile in tiles:
 		var owner_changed: bool = old_owners.get(tile, -1) != properties.property_owners.get(tile, -1)
 		var level_changed: bool = old_levels.get(tile, 0) != buildings.building_levels.get(tile, 0)
 		if owner_changed or level_changed:
 			properties.update_ownership_marker(tile)
 			buildings.update_building_model(tile, not main.sync_color_groups_on_snapshot and not bool(data.get("restored_connection", false)))
-		if effects_changed or old_round != turns.round_number:
-			effects._refresh(tile)
+	effects.sync_visuals()
 	players.refresh_token_positions()
 	for player in players.players:
 		player.data_changed.emit()

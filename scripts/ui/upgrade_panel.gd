@@ -1,6 +1,7 @@
 
 class_name UpgradePanel
 extends Control
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const PropertyUI = preload("res://scripts/ui/property_panel.gd")
@@ -277,7 +278,7 @@ func show_upgrade(
 	bonus_label.visible = has_color_bonus
 
 	bonus_label.text = \
-		"Bonus đủ nhóm màu: x2 tiền thuê"
+		"Bonus đủ nhóm màu: ×%s tiền thuê" % str(Rules.active.bonus/10.0)
 
 	cost_label.text = \
 		"Chi phí nâng cấp: $%d" % cost

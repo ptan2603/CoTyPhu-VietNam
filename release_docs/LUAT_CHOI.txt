@@ -1,8 +1,76 @@
-﻿CỜ TỶ PHÚ VIỆT NAM  •  NSCT  •  v2.5.0
+﻿CỜ TỶ PHÚ VIỆT NAM  •  NSCT  •  v3.8.0
+
+TỐI ƯU VÀ BẢO VỆ BẢN LƯU
+• Vào Trận đã lưu, chọn Offline hoặc Online. Mỗi trang có tối đa bốn trận, xếp mới nhất trước. Dùng Trước và Sau để đổi trang. Chọn một trận để xem bàn cờ và số tiền từng ghế.
+• Khi tệp thay đổi trong lúc xác nhận, game hủy thao tác và cập nhật danh sách. Hãy kiểm tra lại tên trận, vòng và lượt trước khi thao tác tiếp. Nếu thấy nhãn Dự phòng, hãy mở kiểm tra rồi lưu thành một bản mới.
+• v3.8.0 sao chép bản lưu và lịch sử một lần sang user://saves_v38/ và pho_hoi_matches_v38.json. Giữ lại tệp gốc v3.7.0. Tránh mở hai cửa sổ cùng hồ sơ khi đang lưu.
+• Khi máy yếu, vào Cài đặt → Màn hình & Map và tắt Hiệu ứng động bàn cờ. Chỉ số FPS phản ánh tốc độ hiển thị, độ trễ mạng đo bằng mili giây.
+
+SỔ TAY PHỐ HỘI
+• Mở Thống kê & xếp hạng → Thành tích, chọn Online, Offline hoặc Đấu máy rồi chọn người chơi. Dùng ‹ và › để xem đủ 16 huy hiệu. Nhấn Xem trận để trở về kết quả ghi nhận mốc lần đầu.
+• Tám mốc mới gồm tổng tài sản cuối trận từ $10.000, đủ một nhóm màu, giữ cùng lúc bốn bến xe, xây khách sạn đầu tiên, lễ hội từ ×6, thắng mười trận liên tiếp, thắng khi không ai phá sản và mua đất giảm giá ba lần.
+• Tab Giao dịch hiển thị 5 khoản cao nhất theo chế độ và bộ lọc. Vào Lịch sử → Giao dịch để xem riêng một trận. Mỗi trận giữ tối đa 5 khoản mỗi loại gồm tiền thuê thực trả, mua đất, xây dựng và thanh lý từng tài sản. Khi kết thúc trận, bấm Dấu ấn để xem các khoản lớn và huy hiệu mới của hồ sơ trên máy này.
+• Với trận cũ, chỉ tính những mốc có dữ liệu xác nhận. Nếu tiếp tục bản lưu cũ, các khoản mới được ghi từ lúc chơi tiếp. Dùng v3.8.0 cho cả chủ phòng và khách để xem đầy đủ. Chia sẻ tệp thống kê mới với người dùng v3.6.0 trở lên.
+
+ÂM SẮC VIỆT NAM
+• Phố Hội có chuông gió, Sài Gòn có tiếng xe và chuông xe đạp, Hà Nội có chim hót và chuông xa, Đà Nẵng có sóng biển, Miền Tây có tiếng mái chèo.
+• Trong Cài đặt → Âm thanh, thanh Âm thanh bản đồ điều khiển âm nền địa điểm. Đặt 0 để tắt riêng. Mặc định 48%, giảm theo mức nhạc cũ ở lần nâng cấp nếu trước đó nhạc dưới 48%.
+• Thao tác và di chuyển điều chỉnh tiếng rút thẻ, mua đất và nâng cấp. Sự kiện và kết quả điều chỉnh âm báo sự kiện, tung đôi và nhận thưởng Xuất phát. Tắt Hiệu ứng động bàn cờ để giảm chuyển động.
+
+SÂN KHẤU NHÂN VẬT
+• Chọn một trong tám chân dung trên cùng một hàng. Bấm Ăn mừng để xem điệu mừng riêng.
+• Bé Dứa, Bạn Khỉ, Gojo, Mèo Chớp, Nữ Hoàng Nile, Sao Băng, Stitch và Thuyền Trưởng Sọ.
+• Trận cũ giữ vị trí nhân vật 1–8 theo thứ tự mới. Các vị trí 9–12 được gán nhân vật còn trống. Ảnh chụp trong bản lưu cũ giữ nguyên.
+• Nhân vật đi bộ khi di chuyển 1–5 ô và chạy từ 6 ô. Thời gian di chuyển mỗi ô giữ nguyên.
+
+HÀNH TRÌNH VIỆT NAM
+• Trong sảnh chọn Luật & bản đồ → Bản đồ 3D. Bấm một điểm đến để xem mô hình. Chọn ánh sáng rồi bấm Áp dụng. Mặc định đưa bạn về Phố Hội. Lưu yêu thích giữ cả bản đồ và ánh sáng.
+• Phố Hội giữ tên ô của bản gốc. Sài Gòn có chợ Bến Thành và xe chạy. Hà Nội có Tháp Rùa và hồ Gươm. Đà Nẵng có Cầu Rồng trên sông Hàn. Miền Tây có chợ nổi và thuyền trái cây. Địa danh trên bàn cờ được cách điệu cho trò chơi.
+• Theo vòng đổi giữa ngày và đêm ở đầu vòng 4, 7, 10… Phố Hội bắt đầu ban đêm. Các bản đồ khác bắt đầu ban ngày. Có thể chọn cố định Ban ngày hoặc Ban đêm. Tắt Hiệu ứng động bàn cờ trong Cài đặt nếu máy chậm.
+• Tên ô và thẻ di chuyển theo điểm đến. Giá, màu, số ô, luật, điều kiện thắng và xác suất xúc xắc giữ nguyên. Trong trận, giữ Shift rồi trỏ vào ô để đọc rõ tên.
+• Khi chơi Online, cả phòng phải dùng v3.8.0. Chủ phòng chọn bản đồ. Khách bấm Xem luật & bản đồ trước khi sẵn sàng. Khôi phục trận sẽ khóa đúng lựa chọn đã lưu.
+
+ĐẤU MÁY OFFLINE
+• Tăng Số máy lên 1–5, chừa ít nhất một ghế cho người. Chọn độ khó chung rồi bấm Phong cách AI. Chọn từng máy, chọn phong cách và bấm Áp dụng. Quay lại hoặc Esc để hủy.
+• Nhà đầu tư muốn mở rộng tài sản. Nhà chiến lược ưu tiên đủ bộ màu. Đại gia tích vốn xây nhà. Thương gia ưu tiên bến xe, điện nước và đợt giảm giá. Thận trọng giữ quỹ phòng rủi ro. Phá đám mua ô cuối đối thủ đang cần.
+• Có thể chọn trùng phong cách bằng tay. Các máy Ngẫu nhiên được chia các phong cách còn trống lúc vào trận. Bản lưu giữ kết quả này. Khi mở trận cũ chưa có phong cách, máy được phân theo thứ tự danh sách trên.
+• Dễ xây từng nhà. Vừa cân nhắc giá và hiệu ứng. Khó tính thêm rủi ro lượt tới và chọn tài sản bán để hạn chế thiệt hại. Xem Nhật ký trong trận để biết lý do cho các quyết định của máy.
+
+SỰ KIỆN TOÀN BÀN
+• Trong sảnh Offline hoặc khi làm chủ phòng Online, vào Luật & bản đồ → Tài sản → Sự kiện toàn bàn. Mặc định bật ở trận mới. Các thẻ mới hoạt động độc lập với nút này.
+• Vòng 3, 6, 9… mở một sự kiện ngẫu nhiên, không lặp liền nhau. Áp dụng cho tất cả các ghế trong hai vòng rồi nghỉ một vòng. Bảng giữa bàn hiện số vòng tính cả vòng đang chơi. Nhật ký ghi sự kiện trong phiên.
+• Tết Nguyên Đán nhân đôi thưởng Xuất phát. Bùng nổ bất động sản tăng 25% tiền thuê. Khủng hoảng kinh tế giảm 25%. Mùa mưa giảm 50% tiền thuê đất xanh lá và xanh dương. Các hệ số nhân với hiệu ứng của ô rồi làm tròn xuống.
+• Kích cầu xây dựng giảm 25% chi phí xây nhà và khách sạn. Ngày hội mua sắm giảm 20% giá mua đất trống, trừ bến xe và công ty. Giá trị tài sản và giá thanh lý tính theo giá gốc.
+
+THẺ MỚI
+• Cơ Hội gồm Vé dịch chuyển (chọn ô đất, bến xe hoặc công ty, không nhận thưởng khi qua Xuất phát, vẫn xử lý ô đến), Đổi chỗ bất ngờ (ngẫu nhiên với đối thủ ngoài tù, không xử lý ô đến), Cổ tức đầu tư ($30 mỗi tài sản, tối đa $300) và Đóng băng tài sản (ngừng thu thuê đến hết vòng sau, dùng chung hiệu ứng mất điện, có thể sửa chữa hoặc chặn bằng lá chắn).
+• Khí Vận gồm Vé miễn tiền thuê (dùng trước giảm giá và lạm phát), Lộc đầu năm (×2 lần thưởng Xuất phát tiếp theo, ×4 khi có Tết), Phiếu xây dựng (giảm 50% lần xây trả phí tiếp theo, áp dụng sau Kích cầu, làm tròn lên từng nhà), Bảo hiểm công trình (chặn một lần động đất sau khi hết lá chắn). Mỗi loại giữ một thẻ, tự dùng khi đủ điều kiện.
+• Tắt thiên tai sẽ bỏ Mùa mưa, Đóng băng và Bảo hiểm. Đặt thưởng Xuất phát bằng 0 sẽ bỏ Tết và Lộc đầu năm.
+• Bản lưu cũ giữ nguyên thứ tự thẻ còn lại. Thẻ mới vào bộ bài sau khi xáo lại. Trận trước v3.1 tắt sự kiện toàn bàn. Khi vào menu lần đầu, v3.3 sao chép bản lưu từ user://saves_v31/ sang user://saves_v33/. Trận cũ dùng Phố Hội. Tệp gốc được giữ lại.
+
+THIẾT LẬP TRẬN V3
+• Vào sảnh rồi bấm Luật & bản đồ. Chọn chế độ và sửa thông số. Áp dụng để xác nhận, Quay lại hoặc Esc để hủy. Bấm Lưu yêu thích để ghi một bộ luật trên máy, bao gồm vốn, thời gian và chế độ. Mặc định đặt lại bộ luật trong bảng.
+• Khi chơi Online, khách bấm Xem luật & bản đồ trước khi sẵn sàng. Đổi cấu hình sẽ hủy xác nhận cũ. Khi khôi phục, luật được lấy từ bản lưu. Cả phòng dùng v3.8.0.
+• Kinh tế gồm thưởng Xuất phát $0–1.000, thanh lý 50–100%, phí tù $0–500 và hai loại thuế.
+• Lượt chơi gồm thời gian hành động 5–30 giây, tự chuyển 2–10 giây và thử ra tù 1–5 lượt. Tắt tung thêm sẽ vô hiệu luật ba lần đôi. Thẻ phải chọn mục tiêu vẫn chờ người chơi.
+• Tài sản gồm trọn màu ×1,5–3, trần lễ hội ×3–10 và bật/tắt lễ hội, thiên tai. Tắt thiên tai loại mưa bão, động đất và mất điện khỏi bộ bài. V3 bỏ thẻ Tặng tài sản, không có giao dịch hay đấu giá.
+• Trọn màu làm tròn tiền thuê đến đô la gần nhất trước hiệu ứng. Lễ hội tăng từ ×3 theo các mốc ×3,5 / 4 / 4,3 / 4,5 / 5,3 / 5,5 / 6 / 7 / 8 / 9 / 10, dừng tại trần đã đặt.
+
+BẢY CHẾ ĐỘ
+1. Sinh tồn. Người cuối cùng chưa phá sản thắng.
+2. Giới hạn thời gian. Hết giờ thì chơi trọn vòng và xếp hạng theo tổng tài sản.
+3. Siêu tốc. Mặc định 15 vòng, vốn $3.000, hành động 5 giây, tự chuyển sau 2 giây.
+4. Đại gia. Tổng tiền và giá trị tài sản phải đạt mục tiêu lớn hơn vốn. Mặc định $10.000.
+5. Độc quyền. Sở hữu đủ 1–8 nhóm màu, mặc định 3. Bến xe và công ty không tính.
+6. Giới hạn vòng. Chọn 1–200 vòng, mặc định 20. Tính điểm như chế độ tính giờ.
+7. Đồng đội. 4 hoặc 6 ghế. Đội A ghế lẻ, đội B ghế chẵn. Mỗi người giữ tiền và đất riêng, không thu tiền thuê hay nhắm thẻ phá hoại vào đồng đội. Khi một đội phá sản hết, cả đội còn lại thắng.
+Nếu bật chiến thắng bằng 4 bến xe, một người phải sở hữu cả 4 bến. Trong Đồng đội, người đó mang về chiến thắng cho cả đội.
+
+LUẬT VÀ THÔNG SỐ MẶC ĐỊNH
 
 1. BẮT ĐẦU
-Chọn Offline hoặc Online, sinh tồn hoặc giới hạn thời gian. Vốn mặc định $1.500 mỗi người, có thể chỉnh trước khi chơi.
-• Nhân vật — Chọn mẫu riêng cho từng ghế người chơi. Máy nhận mẫu còn trống. Màu trên phụ kiện và đế giúp bạn nhận ra nhân vật của mình.
+Chọn Offline hoặc Online và chế độ chơi. Vốn mặc định $1.500 mỗi người, có thể chỉnh trước khi chơi.
+• Nhân vật — Trong sảnh Offline, chọn ghế rồi bấm chân dung. Máy nhận mẫu còn trống. Màu trên phụ kiện và đế giúp bạn nhận ra nhân vật của mình.
 • Mục tiêu — Mua tài sản, thu tiền thuê và quản lý tiền mặt.
 • Điều khiển — ESC mở menu. Trận online vẫn tiếp tục.
 
@@ -57,7 +125,7 @@ Người sống sót cuối cùng thắng hoặc xếp hạng khi hết thời g
 • Độc quyền bến xe — Đủ 4 bến thắng ngay. Các người chơi khác đồng hạng.
 
 11. MULTIPLAYER
-Cả phòng dùng v2.5.0. Chủ phòng gửi liên kết mời, khách vào chọn nhân vật rồi bấm Sẵn sàng.
+Dùng v3.8.0. Chủ phòng gửi liên kết mời, khách vào chọn nhân vật rồi bấm Sẵn sàng.
 • Sảnh — Chọn trước nhân vật nếu muốn. Bấm tên một người để xem họ. Việc xem thử không đổi nhân vật hay trạng thái sẵn sàng.
 • Internet — Chọn Tạo phòng Online rồi sao chép địa chỉ mời. Khi đổi nhân vật, khách cần bấm Sẵn sàng lại.
 • Thời gian — Host quyết định hành động tự động. Client chỉ hiển thị và gửi thao tác.
@@ -65,3 +133,10 @@ Cả phòng dùng v2.5.0. Chủ phòng gửi liên kết mời, khách vào ch�
 
 SAU TRẬN ONLINE
 Khi đã hiện kết quả, khách có thể rời riêng. Nếu đội hình thay đổi, chủ phòng chọn Về phòng chờ để sắp xếp trận mới. Khi còn đủ người, chủ phòng có thể chọn Chơi lại ngay. Nếu chủ phòng đóng game, phòng cũng đóng.
+
+BÀN CỜ PHỐ HỘI
+• Bảng màu kem là giá mua. Khi có chủ, bảng chuyển sang xanh đậm và hiện tiền thuê. Viền quanh bảng giá mang màu người chơi. Dải màu trên mặt và cạnh ô thể hiện nhóm đất.
+• Khi một người sở hữu đủ nhóm màu, từng ô trong nhóm có thêm viền màu kèm đường chỉ vàng. Con số trên ô đã tính hệ số nhóm và hiệu ứng hiện tại của đất.
+• Bảng vàng cho lễ hội, xanh lam cho mưa bão, xanh ngọc cho bảo vệ, tím than cho mất điện. Khi có nhiều hiệu ứng, xem thêm biểu tượng trên ô. Ưu tiên hiển thị mất điện, mưa bão, lễ hội rồi bảo vệ.
+• Giữ Shift và trỏ chuột vào ô để đọc rõ tên, giá hoặc số tiền thuê ở giữa bàn. Thả Shift để ẩn. Khi đang di chuyển, tung xúc xắc hoặc chọn trong hộp thoại, phần đọc ô sẽ tự ẩn. Đồng hồ vẫn chạy.
+• Cài đặt → Màn hình & Map cho phép chỉnh độ sáng, độ rõ và hiệu ứng. Camera vẫn cố định.

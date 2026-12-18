@@ -1,6 +1,6 @@
 extends SceneTree
 # Run from the project root after a Windows release export. Never starts the game or tunnel.
-const VERSION := "2.5.0"
+const VERSION := "3.8.0"
 const FOLDER := "res://build/windows_v" + VERSION + "/"
 const NAME := "CoTyPhu_v" + VERSION + "_Windows"
 const DEST := "res://build/" + NAME + ".zip"

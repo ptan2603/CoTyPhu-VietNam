@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://release_docs/ban_do_33.gd" id="1"]
+
+[node name="VietnamGallery" type="Node"]
+script = ExtResource("1")
