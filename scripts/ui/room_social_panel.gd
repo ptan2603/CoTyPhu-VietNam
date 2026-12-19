@@ -75,8 +75,18 @@ func _ready() -> void:
 	_messages.add_theme_constant_override("separation", 5)
 	_history.add_child(_messages)
 
-	_build_shortcuts(content, "Câu nhanh", PRESET, NetworkManager.SOCIAL_PRESETS)
-	_build_shortcuts(content, "Biểu cảm", EMOTE, NetworkManager.SOCIAL_EMOTES)
+	var pick := TabBar.new()
+	pick.add_tab("Câu nhanh")
+	pick.add_tab("Biểu cảm")
+	pick.add_theme_font_size_override("font_size",16)
+	content.add_child(pick)
+	_build_shortcuts(content, PRESET, NetworkManager.SOCIAL_PRESETS)
+	_build_shortcuts(content, EMOTE, NetworkManager.SOCIAL_EMOTES)
+	_suggestions[1].hide()
+	pick.tab_changed.connect(func(i:int):
+		_suggestions[0].visible=i==0
+		_suggestions[1].visible=i==1
+	)
 
 	var compose_row := HBoxContainer.new()
 	compose_row.add_theme_constant_override("separation", 8)
@@ -104,7 +114,7 @@ func _ready() -> void:
 	_count = _label(footer, "", 13, UI.NIGHT_MUTED)
 	_count.name = "ChatCount"
 
-	_focus_order.assign([_close])
+	_focus_order.assign([_close,pick])
 	for shortcut in _shortcuts:
 		_focus_order.append(shortcut)
 	_focus_order.append(_composer)
@@ -135,8 +145,7 @@ func _button(parent: Container, text_value: String, on_press: Callable) -> Butto
 	button.pressed.connect(on_press)
 	return button
 
-func _build_shortcuts(parent: Container, section_title: String, kind: int, labels: Array) -> void:
-	_label(parent, section_title, 13, UI.NIGHT_MUTED)
+func _build_shortcuts(parent: Container, kind: int, labels: Array) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -154,7 +163,7 @@ func _build_shortcuts(parent: Container, section_title: String, kind: int, label
 func _resize_card() -> void:
 	for grid in _suggestions:
 		grid.columns = 2 if size.x < 520.0 else 4
-	var target := Vector2(minf(640.0, size.x - 24.0), minf(500.0, size.y - 24.0))
+	var target := Vector2(minf(740.0, size.x - 24.0), minf(590.0, size.y - 24.0))
 	_card.offset_left = -target.x * 0.5
 	_card.offset_right = target.x * 0.5
 	_card.offset_top = -target.y * 0.5
@@ -201,7 +210,8 @@ func _send_text() -> void:
 			_composer.grab_focus()
 
 func _send_shortcut(kind: int, index: int) -> void:
-	_submit(kind, str(index))
+	if _submit(kind, str(index)) and NetworkManager.match_started:
+		_dismiss()
 
 func _submit(kind: int, payload: String) -> bool:
 	if not is_visible_in_tree():
@@ -274,7 +284,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_focus_prev"):
 		var usable: Array[Control] = []
 		for control in _focus_order:
-			if control is BaseButton and control.disabled:
+			if not control.is_visible_in_tree() or (control is BaseButton and control.disabled):
 				continue
 			if control == _composer and not _composer.editable:
 				continue

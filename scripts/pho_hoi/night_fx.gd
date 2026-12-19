@@ -154,7 +154,15 @@ func _lantern(p: Vector3, tone: Color) -> void:
 
 func _weather() -> void:
 	var phase := time + site * 1.17
-	var high := 0.93 + 0.035 * sin(phase * 2.4)
+	var roof := float(lot.get_meta("roof_height",0.0))
+	var high := maxf(0.93,roof+0.22) + 0.035 * sin(phase * 2.4)
+	if "fair" in flags or "gift" in flags or "coin" in flags:
+		var tint:=CORAL if "fair" in flags else (AQUA if "gift" in flags else GOLD)
+		for k in 4:
+			var t:=fposmod(phase*0.4+0.25*k,1.0)
+			_star(Vector3(0.36*cos(phase+k*1.57),high*0.6+0.5*t,0.12),0.018+0.047*sin(PI*t),tint)
+		if "fair" in flags and not "festival" in flags:
+			_lantern(Vector3(0,high,0),CORAL)
 	if "festival" in flags:
 		var dim := "outage" in flags
 		for i in 3:
@@ -186,22 +194,22 @@ func _weather() -> void:
 	if "shield" in flags:
 		var center := Vector3(0, 0.025, 0)
 		var sweep := phase * 1.65
-		_arc(center, 0.45, sweep, TAU, 0.033, Color(AQUA, 0.82), 24)
+		_arc(center, 0.536, sweep, TAU, 0.033, Color(AQUA, 0.82), 24)
 		for j in 3:
-			_arc(center + Vector3.UP * 0.07, 0.45, sweep + j * TAU / 3.0, 1.19, 0.026, AQUA)
+			_arc(center + Vector3.UP * 0.07, 0.536, sweep + j * TAU / 3.0, 1.19, 0.026, AQUA)
 		for j in 16:
 			var a := TAU * j / 16.0
-			var u := Vector3(cos(a), 0, sin(a)) * 0.45
+			var u := Vector3(cos(a), 0, sin(a)) * 0.536
 			var v := u.rotated(Vector3.UP, -TAU / 16.0)
-			var top := Vector3.UP * (0.58 + 0.035 * sin(phase * 2))
+			var top := Vector3.UP * (maxf(0.58,roof*0.84) + 0.035 * sin(phase * 2))
 			var tint := Color(AQUA, 0.063 + 0.033 * sin(a * 3.0 - sweep))
 			_tri(center + u, center + v, top + u, tint)
 			_tri(top + u, top + v, center + v, tint)
-			_tri(top + u, top + v, Vector3.UP * 0.86, tint)
+			_tri(top + u, top + v, Vector3.UP * maxf(0.86,roof+0.04), tint)
 			_line(top + u, top + v, 0.017, Color(AQUA, 0.65))
 	if "outage" in flags:
 		var alpha := 0.71 + 0.25 * sin(phase * 2.5)
-		_bolt(Vector3(-0.24, 0.86, 0.32), Color(GOLD, alpha))
+		_bolt(Vector3(-0.24, maxf(0.86,roof+0.05), 0.32), Color(GOLD, alpha))
 
 func _bolt(p: Vector3, tint: Color) -> void:
 	var v := p + Vector3(-0.15, -0.20, 0)

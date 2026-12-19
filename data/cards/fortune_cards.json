@@ -1,160 +1,250 @@
 {
   "deck_name": "Khí Vận",
-  "version": 4,
+  "version": 7,
   "cards": [
-	{
-	  "id": 0,
-	  "title": "Ngân hàng chuyển nhầm",
-	  "description": "Nhận $200.",
-	  "action": "receive_money",
-	  "amount": 200
-	},
-	{
-	  "id": 1,
-	  "title": "Chi phí khám bệnh",
-	  "description": "Thanh toán $50.",
-	  "action": "pay_money",
-	  "amount": 50
-	},
-	{
-	  "id": 2,
-	  "title": "Nhận tiền bảo hiểm",
-	  "description": "Nhận $100.",
-	  "action": "receive_money",
-	  "amount": 100
-	},
-	{
-	  "id": 3,
-	  "title": "Đi tù",
-	  "description": "Đi thẳng vào tù.",
-	  "action": "go_to_jail"
-	},
-	{
-	  "id": 4,
-	  "title": "Thẻ miễn tù",
-	  "description": "Nhận một thẻ miễn tù.",
-	  "action": "get_out_of_jail"
-	},
-	{
-	  "id": 5,
-	  "title": "Hoàn thuế",
-	  "description": "Nhận $20.",
-	  "action": "receive_money",
-	  "amount": 20
-	},
-	{
-	  "id": 6,
-	  "title": "Chi phí bệnh viện",
-	  "description": "Thanh toán $100.",
-	  "action": "pay_money",
-	  "amount": 100
-	},
-	{
-	  "id": 7,
-	  "title": "Nhận tiền thừa kế",
-	  "description": "Nhận $100.",
-	  "action": "receive_money",
-	  "amount": 100
-	},
-	{
-	  "id": 8,
-	  "title": "Học phí",
-	  "description": "Thanh toán $50.",
-	  "action": "pay_money",
-	  "amount": 50
-	},
-	{
-	  "id": 9,
-	  "title": "Trúng giải thưởng",
-	  "description": "Nhận $25.",
-	  "action": "receive_money",
-	  "amount": 25
-	},
-	{
-	  "id": 10,
-	  "title": "Sửa chữa nhà cửa",
-	  "description": "Trả $40 cho mỗi nhà và $115 cho mỗi khách sạn.",
-	  "action": "repair",
-	  "house_fee": 40,
-	  "hotel_fee": 115
-	},
-	{
-	  "id": 11,
-	  "title": "Nhận tiền tiết kiệm",
-	  "description": "Nhận $100.",
-	  "action": "receive_money",
-	  "amount": 100
-	},
-	{
-	  "id": 12,
-	  "title": "Về điểm xuất phát",
-	  "description": "Tiến đến ô Bắt đầu và nhận $200.",
-	  "action": "move_to",
-	  "target": 0,
-	  "collect_go": true
-	},
-	{
-	  "id": 13,
-	  "title": "Thưởng cuối năm",
-	  "description": "Nhận $50.",
-	  "action": "receive_money",
-	  "amount": 50
-	},
-	{
-	  "id": 14,
-	  "title": "Đóng góp cộng đồng",
-	  "description": "Thanh toán $25.",
-	  "action": "pay_money",
-	  "amount": 25
-	},
-	{
-	  "id": 15,
-	  "title": "Quà sinh nhật",
-	  "description": "Nhận $10 từ ngân hàng.",
-	  "action": "receive_money",
-	  "amount": 10
-	},
-	{
-	  "id": 16,
-	  "title": "Bảo vệ",
-	  "description": "Chọn tài sản của bạn để chặn một lần tấn công.",
-	  "action": "protect_property"
-	},
-	{
-	  "id": 17,
-	  "title": "Tặng tài sản",
-	  "description": "Chọn tài sản không có khách sạn và người nhận.",
-	  "action": "gift_property"
-	},
-	{
-	  "id": 18,
-	  "title": "Lễ hội",
-	  "description": "Tổ chức lễ hội trên tài sản của bạn (trừ bến xe), tiền thuê x3. Tổ chức lại cùng ô tăng theo mức x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6; đạt x6 vẫn được chọn; đổi ô thì lễ hội cũ kết thúc.",
-	  "action": "festival"
-	},
-	{
-	  "id": 19,
-	  "title": "Sửa chữa khẩn cấp",
-	  "description": "Khôi phục điện cho một tài sản của bạn.",
-	  "action": "emergency_repair"
-	},
-	{
-	  "id": 20,
-	  "title": "Tài trợ xây dựng",
-	  "description": "Nâng cấp miễn phí một cấp cho tài sản có 1 đến 3 nhà. Không nâng cấp thành khách sạn.",
-	  "action": "building_grant"
-	},
-	{
-	  "id": 21,
-	  "title": "Phiếu giảm giá",
-	  "description": "Giảm 50% tiền thuê dương tiếp theo.",
-	  "action": "rent_coupon"
-	},
-	{
-	  "id": 22,
-	  "title": "Trợ cấp du lịch",
-	  "description": "Nhận $300 nếu sở hữu ô lễ hội.",
-	  "action": "tourism_grant"
-	}
+    {
+      "id": 0,
+      "title": "Ngân hàng chuyển nhầm",
+      "description": "Nhận $200.",
+      "action": "receive_money",
+      "amount": 200
+    },
+    {
+      "id": 1,
+      "title": "Chi phí khám bệnh",
+      "description": "Thanh toán $50.",
+      "action": "pay_money",
+      "amount": 50
+    },
+    {
+      "id": 2,
+      "title": "Nhận tiền bảo hiểm",
+      "description": "Nhận $100.",
+      "action": "receive_money",
+      "amount": 100
+    },
+    {
+      "id": 3,
+      "title": "Đi tù",
+      "description": "Đi thẳng vào tù.",
+      "action": "go_to_jail"
+    },
+    {
+      "id": 4,
+      "title": "Thẻ miễn tù",
+      "description": "Nhận một thẻ miễn tù.",
+      "action": "get_out_of_jail"
+    },
+    {
+      "id": 5,
+      "title": "Hoàn thuế",
+      "description": "Nhận $20.",
+      "action": "receive_money",
+      "amount": 20
+    },
+    {
+      "id": 6,
+      "title": "Chi phí bệnh viện",
+      "description": "Thanh toán $100.",
+      "action": "pay_money",
+      "amount": 100
+    },
+    {
+      "id": 7,
+      "title": "Nhận tiền thừa kế",
+      "description": "Nhận $100.",
+      "action": "receive_money",
+      "amount": 100
+    },
+    {
+      "id": 8,
+      "title": "Học phí",
+      "description": "Thanh toán $50.",
+      "action": "pay_money",
+      "amount": 50
+    },
+    {
+      "id": 9,
+      "title": "Trúng giải thưởng",
+      "description": "Nhận $25.",
+      "action": "receive_money",
+      "amount": 25
+    },
+    {
+      "id": 10,
+      "title": "Sửa chữa nhà cửa",
+      "description": "Trả $40 cho mỗi nhà và $115 cho mỗi khách sạn.",
+      "action": "repair",
+      "house_fee": 40,
+      "hotel_fee": 115
+    },
+    {
+      "id": 11,
+      "title": "Nhận tiền tiết kiệm",
+      "description": "Nhận $100.",
+      "action": "receive_money",
+      "amount": 100
+    },
+    {
+      "id": 12,
+      "title": "Về điểm xuất phát",
+      "description": "Tiến đến ô Bắt đầu và nhận $200.",
+      "action": "move_to",
+      "target": 0,
+      "collect_go": true
+    },
+    {
+      "id": 13,
+      "title": "Thưởng cuối năm",
+      "description": "Nhận $50.",
+      "action": "receive_money",
+      "amount": 50
+    },
+    {
+      "id": 14,
+      "title": "Đóng góp cộng đồng",
+      "description": "Thanh toán $25.",
+      "action": "pay_money",
+      "amount": 25
+    },
+    {
+      "id": 15,
+      "title": "Quà sinh nhật",
+      "description": "Nhận $10 từ ngân hàng.",
+      "action": "receive_money",
+      "amount": 10
+    },
+    {
+      "id": 16,
+      "title": "Bảo vệ",
+      "description": "Chọn tài sản của bạn để chặn một lần tấn công.",
+      "action": "protect_property"
+    },
+    {
+      "id": 17,
+      "title": "Tặng tài sản",
+      "description": "Chọn tài sản không có khách sạn và người nhận.",
+      "action": "gift_property"
+    },
+    {
+      "id": 18,
+      "title": "Lễ hội",
+      "description": "Tổ chức lễ hội trên tài sản của bạn (trừ bến xe), tiền thuê x3. Tổ chức lại cùng ô tăng theo mức x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6; đạt x6 vẫn được chọn; đổi ô thì lễ hội cũ kết thúc.",
+      "action": "festival"
+    },
+    {
+      "id": 19,
+      "title": "Sửa chữa khẩn cấp",
+      "description": "Khôi phục điện cho một tài sản của bạn.",
+      "action": "emergency_repair"
+    },
+    {
+      "id": 20,
+      "title": "Tài trợ xây dựng",
+      "description": "Nâng cấp miễn phí một cấp cho tài sản có 1 đến 3 nhà. Không nâng cấp thành khách sạn.",
+      "action": "building_grant"
+    },
+    {
+      "id": 21,
+      "title": "Phiếu giảm giá",
+      "description": "Giảm 50% tiền thuê dương tiếp theo.",
+      "action": "rent_coupon"
+    },
+    {
+      "id": 22,
+      "title": "Trợ cấp du lịch",
+      "description": "Nhận $300 nếu sở hữu ô lễ hội.",
+      "action": "tourism_grant"
+    },
+    {
+      "id": 23,
+      "title": "Vé miễn tiền thuê",
+      "description": "Miễn một lần trả tiền thuê. Ưu tiên trước phiếu giảm 50% và lạm phát.",
+      "action": "rent_pass"
+    },
+    {
+      "id": 24,
+      "title": "Lộc đầu năm",
+      "description": "Nhân đôi lần nhận thưởng Xuất phát tiếp theo. Cộng dồn với Tết Nguyên Đán.",
+      "action": "double_go"
+    },
+    {
+      "id": 25,
+      "title": "Phiếu xây dựng",
+      "description": "Giảm 50% cho lần xây nhà hoặc khách sạn có trả tiền tiếp theo. Áp dụng sau ưu đãi toàn bàn.",
+      "action": "build_coupon"
+    },
+    {
+      "id": 26,
+      "title": "Bảo hiểm công trình",
+      "description": "Chặn một lần động đất trên đất của bạn. Ưu tiên dùng lá chắn của ô trước.",
+      "action": "insurance"
+    },
+    {
+      "id": 27,
+      "action": "gold",
+      "title": "Khiên vàng",
+      "description": "Chặn 1 lần tấn công vào tài sản của bạn khi ô chưa có lá chắn riêng."
+    },
+    {
+      "id": 28,
+      "action": "cashback",
+      "title": "Thẻ hoàn tiền",
+      "description": "Hoàn 30% giá mua ô đất kế tiếp, tối đa $150."
+    },
+    {
+      "id": 29,
+      "action": "relief",
+      "title": "Quỹ cứu trợ",
+      "description": "Có dưới $300 nhận $250. Nếu không, nhận $50."
+    },
+    {
+      "id": 30,
+      "action": "magnet",
+      "title": "Nam châm tài lộc",
+      "description": "Mỗi lần thu được tiền thuê trong vòng này và vòng sau, ngân hàng tặng thêm $30."
+    },
+    {
+      "id": 31,
+      "action": "crew",
+      "title": "Đội sửa chữa",
+      "description": "Chọn một tài sản của bạn để xóa bão, mất điện hoặc đóng băng."
+    },
+    {
+      "id": 32,
+      "action": "sponsor",
+      "title": "Nhà tài trợ",
+      "description": "Miễn phí căn nhà đầu tiên trên một ô đất trống của bạn. Xây hai căn chỉ trả tiền căn thứ hai."
+    },
+    {
+      "id": 33,
+      "action": "savings",
+      "title": "Tiết kiệm ngân hàng",
+      "description": "Nhận lãi 10% tiền mặt, tối đa $200."
+    },
+    {
+      "id": 34,
+      "action": "lucky",
+      "title": "Lì xì may mắn",
+      "description": "Mở bao lì xì nhận $88, $168 hoặc $288."
+    },
+    {
+      "id": 35,
+      "action": "preserve",
+      "title": "Bảo toàn tài sản",
+      "description": "Lần thanh lý tới nhận thêm 15% giá trị tài sản bán, tổng tối đa 100%."
+    },
+    {
+      "id": 36,
+      "action": "delay",
+      "title": "Gia hạn thanh toán",
+      "description": "Ngân hàng ứng tối đa $300 tiền thuê kế tiếp. Tự trả dần bằng tiền mặt từ lượt sau."
+    },
+    {
+      "id": 37,
+      "action": "rescue",
+      "title": "Cơ hội thứ hai",
+      "description": "Nhận $300 một lần nếu vẫn thiếu tiền sau khi thanh lý hết tài sản."
+    }
   ]
 }

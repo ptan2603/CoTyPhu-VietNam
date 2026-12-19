@@ -1,163 +1,259 @@
 {
   "deck_name": "Cơ Hội",
-  "version": 5,
+  "version": 7,
   "cards": [
-	{
-	  "id": 0,
-	  "title": "Trở về điểm xuất phát",
-	  "description": "Tiến đến ô Bắt đầu và nhận $200.",
-	  "action": "move_to",
-	  "target": 0,
-	  "collect_go": true
-	},
-	{
-	  "id": 1,
-	  "title": "Đầu tư thành công",
-	  "description": "Nhận $150 từ ngân hàng.",
-	  "action": "receive_money",
-	  "amount": 150
-	},
-	{
-	  "id": 2,
-	  "title": "Vi phạm giao thông",
-	  "description": "Nộp phạt $15.",
-	  "action": "pay_money",
-	  "amount": 15
-	},
-	{
-	  "id": 3,
-	  "title": "Tham quan Nguyễn Huệ",
-	  "description": "Tiến đến ô Nguyễn Huệ.",
-	  "action": "move_to",
-	  "target": 39,
-	  "collect_go": true
-	},
-	{
-	  "id": 4,
-	  "title": "Đi tù",
-	  "description": "Đi thẳng vào tù. Không nhận tiền qua ô Bắt đầu.",
-	  "action": "go_to_jail"
-	},
-	{
-	  "id": 5,
-	  "title": "Thẻ miễn tù",
-	  "description": "Nhận một thẻ miễn tù.",
-	  "action": "get_out_of_jail"
-	},
-	{
-	  "id": 6,
-	  "title": "Lùi lại",
-	  "description": "Lùi lại 3 ô.",
-	  "action": "move_relative",
-	  "steps": -3
-	},
-	{
-	  "id": 7,
-	  "title": "Sửa chữa bất động sản",
-	  "description": "Trả $25 cho mỗi nhà và $100 cho mỗi khách sạn.",
-	  "action": "repair",
-	  "house_fee": 25,
-	  "hotel_fee": 100
-	},
-	{
-	  "id": 8,
-	  "title": "Thưởng kinh doanh",
-	  "description": "Nhận $100.",
-	  "action": "receive_money",
-	  "amount": 100
-	},
-	{
-	  "id": 9,
-	  "title": "Chi phí quảng cáo",
-	  "description": "Thanh toán $50.",
-	  "action": "pay_money",
-	  "amount": 50
-	},
-	{
-	  "id": 10,
-	  "title": "Chuyến xe Miền Đông",
-	  "description": "Tiến đến Bến xe Miền Đông.",
-	  "action": "move_to",
-	  "target": 15,
-	  "collect_go": true
-	},
-	{
-	  "id": 11,
-	  "title": "Ghé đường Hoàng Văn Thụ",
-	  "description": "Tiến đến ô Hoàng Văn Thụ.",
-	  "action": "move_to",
-	  "target": 11,
-	  "collect_go": true
-	},
-	{
-	  "id": 12,
-	  "title": "Nhận cổ tức",
-	  "description": "Nhận $50.",
-	  "action": "receive_money",
-	  "amount": 50
-	},
-	{
-	  "id": 13,
-	  "title": "Chi phí vận chuyển",
-	  "description": "Thanh toán $30.",
-	  "action": "pay_money",
-	  "amount": 30
-	},
-	{
-	  "id": 14,
-	  "title": "Hợp đồng mới",
-	  "description": "Nhận $200.",
-	  "action": "receive_money",
-	  "amount": 200
-	},
-	{
-	  "id": 15,
-	  "title": "Phí bảo trì",
-	  "description": "Thanh toán $75.",
-	  "action": "pay_money",
-	  "amount": 75
-	},
-	{
-	  "id": 16,
-	  "title": "Cúp điện",
-	  "description": "Chọn tài sản đối thủ: miễn tiền thuê trong 3 vòng.",
-	  "action": "power_outage"
-	},
-	{
-	  "id": 17,
-	  "title": "Động đất",
-	  "description": "Chọn bất động sản đối thủ để giảm một nhà. Nếu chỉ còn một nhà, mất quyền sở hữu. Không áp dụng cho khách sạn.",
-	  "action": "earthquake"
-	},
-	{
-	  "id": 18,
-	  "title": "Lễ hội",
-	  "description": "Tổ chức lễ hội trên tài sản của bạn (trừ bến xe), tiền thuê x3. Tổ chức lại cùng ô tăng theo mức x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6; đạt x6 vẫn được chọn; đổi ô thì lễ hội cũ kết thúc.",
-	  "action": "festival"
-	},
-	{
-	  "id": 19,
-	  "title": "Tham dự lễ hội",
-	  "description": "Di chuyển đến ô lễ hội, kể cả của mình. Miễn tiền thuê nếu là tài sản của mình hoặc đang cúp điện.",
-	  "action": "visit_festival"
-	},
-	{
-	  "id": 20,
-	  "title": "Mưa bão",
-	  "description": "Giảm 50% tiền thuê của một tài sản đối thủ trong 2 vòng.",
-	  "action": "storm"
-	},
-	{
-	  "id": 21,
-	  "title": "Hủy lễ hội",
-	  "description": "Hủy lễ hội của đối thủ nếu không có lá chắn.",
-	  "action": "cancel_festival"
-	},
-	{
-	  "id": 22,
-	  "title": "Lạm phát",
-	  "description": "Khoản phí bắt buộc tiếp theo của bạn bị nhân đôi. Không áp dụng khi mua hoặc nâng cấp tài sản.",
-	  "action": "inflation"
-	}
+    {
+      "id": 0,
+      "title": "Trở về điểm xuất phát",
+      "description": "Tiến đến ô Bắt đầu và nhận $200.",
+      "action": "move_to",
+      "target": 0,
+      "collect_go": true
+    },
+    {
+      "id": 1,
+      "title": "Đầu tư thành công",
+      "description": "Nhận $150 từ ngân hàng.",
+      "action": "receive_money",
+      "amount": 150
+    },
+    {
+      "id": 2,
+      "title": "Vi phạm giao thông",
+      "description": "Nộp phạt $15.",
+      "action": "pay_money",
+      "amount": 15
+    },
+    {
+      "id": 3,
+      "title": "Tham quan Nguyễn Huệ",
+      "description": "Tiến đến ô Nguyễn Huệ.",
+      "action": "move_to",
+      "target": 39,
+      "collect_go": true
+    },
+    {
+      "id": 4,
+      "title": "Đi tù",
+      "description": "Đi thẳng vào tù. Không nhận tiền qua ô Bắt đầu.",
+      "action": "go_to_jail"
+    },
+    {
+      "id": 5,
+      "title": "Thẻ miễn tù",
+      "description": "Nhận một thẻ miễn tù.",
+      "action": "get_out_of_jail"
+    },
+    {
+      "id": 6,
+      "title": "Lùi lại",
+      "description": "Lùi lại 3 ô.",
+      "action": "move_relative",
+      "steps": -3
+    },
+    {
+      "id": 7,
+      "title": "Sửa chữa bất động sản",
+      "description": "Trả $25 cho mỗi nhà và $100 cho mỗi khách sạn.",
+      "action": "repair",
+      "house_fee": 25,
+      "hotel_fee": 100
+    },
+    {
+      "id": 8,
+      "title": "Thưởng kinh doanh",
+      "description": "Nhận $100.",
+      "action": "receive_money",
+      "amount": 100
+    },
+    {
+      "id": 9,
+      "title": "Chi phí quảng cáo",
+      "description": "Thanh toán $50.",
+      "action": "pay_money",
+      "amount": 50
+    },
+    {
+      "id": 10,
+      "title": "Chuyến xe Miền Đông",
+      "description": "Tiến đến Bến xe Miền Đông.",
+      "action": "move_to",
+      "target": 15,
+      "collect_go": true
+    },
+    {
+      "id": 11,
+      "title": "Ghé đường Hoàng Văn Thụ",
+      "description": "Tiến đến ô Hoàng Văn Thụ.",
+      "action": "move_to",
+      "target": 11,
+      "collect_go": true
+    },
+    {
+      "id": 12,
+      "title": "Nhận cổ tức",
+      "description": "Nhận $50.",
+      "action": "receive_money",
+      "amount": 50
+    },
+    {
+      "id": 13,
+      "title": "Chi phí vận chuyển",
+      "description": "Thanh toán $30.",
+      "action": "pay_money",
+      "amount": 30
+    },
+    {
+      "id": 14,
+      "title": "Hợp đồng mới",
+      "description": "Nhận $200.",
+      "action": "receive_money",
+      "amount": 200
+    },
+    {
+      "id": 15,
+      "title": "Phí bảo trì",
+      "description": "Thanh toán $75.",
+      "action": "pay_money",
+      "amount": 75
+    },
+    {
+      "id": 16,
+      "title": "Cúp điện",
+      "description": "Chọn tài sản đối thủ: miễn tiền thuê trong 3 vòng.",
+      "action": "power_outage"
+    },
+    {
+      "id": 17,
+      "title": "Động đất",
+      "description": "Chọn bất động sản đối thủ để giảm một nhà. Nếu chỉ còn một nhà, mất quyền sở hữu. Không áp dụng cho khách sạn.",
+      "action": "earthquake"
+    },
+    {
+      "id": 18,
+      "title": "Lễ hội",
+      "description": "Tổ chức lễ hội trên tài sản của bạn (trừ bến xe), tiền thuê x3. Tổ chức lại cùng ô tăng theo mức x3.5, x4, x4.3, x4.5, x5.3, x5.5, x6; đạt x6 vẫn được chọn; đổi ô thì lễ hội cũ kết thúc.",
+      "action": "festival"
+    },
+    {
+      "id": 19,
+      "title": "Tham dự lễ hội",
+      "description": "Di chuyển đến ô lễ hội, kể cả của mình. Miễn tiền thuê nếu là tài sản của mình hoặc đang cúp điện.",
+      "action": "visit_festival"
+    },
+    {
+      "id": 20,
+      "title": "Mưa bão",
+      "description": "Giảm 50% tiền thuê của một tài sản đối thủ trong 2 vòng.",
+      "action": "storm"
+    },
+    {
+      "id": 21,
+      "title": "Hủy lễ hội",
+      "description": "Hủy lễ hội của đối thủ nếu không có lá chắn.",
+      "action": "cancel_festival"
+    },
+    {
+      "id": 22,
+      "title": "Lạm phát",
+      "description": "Khoản phí bắt buộc tiếp theo của bạn bị nhân đôi. Không áp dụng khi mua hoặc nâng cấp tài sản.",
+      "action": "inflation"
+    },
+    {
+      "id": 23,
+      "title": "Vé dịch chuyển",
+      "description": "Chọn một ô đất, bến xe hoặc công ty. Đến thẳng ô đó và xử lý như thường, không nhận thưởng Xuất phát.",
+      "action": "teleport"
+    },
+    {
+      "id": 24,
+      "title": "Đổi chỗ bất ngờ",
+      "description": "Đổi chỗ với một đối thủ ngẫu nhiên ngoài tù. Không nhận thưởng hay xử lý ô đến.",
+      "action": "swap"
+    },
+    {
+      "id": 25,
+      "title": "Đóng băng tài sản",
+      "description": "Chọn một tài sản đối thủ. Ô đó ngừng thu tiền thuê trong vòng này và vòng sau. Lá chắn có thể chặn.",
+      "action": "freeze"
+    },
+    {
+      "id": 26,
+      "title": "Cổ tức đầu tư",
+      "description": "Nhận $30 cho mỗi tài sản đang sở hữu, tối đa $300.",
+      "action": "dividend"
+    },
+    {
+      "id": 27,
+      "action": "luck_roll",
+      "title": "Thử vận may",
+      "description": "Gieo thêm 1 xúc xắc. Nhận $50 cho mỗi điểm."
+    },
+    {
+      "id": 28,
+      "action": "rewind",
+      "title": "Quay ngược thời gian",
+      "description": "Về vị trí trước lần tung vừa rồi. Không kích hoạt lại ô đó."
+    },
+    {
+      "id": 29,
+      "action": "taxi",
+      "title": "Taxi công nghệ",
+      "description": "Chọn tiến hoặc lùi 1–4 ô. Xử lý ô đến, không nhận thưởng Xuất phát."
+    },
+    {
+      "id": 30,
+      "action": "damage",
+      "title": "Sự cố công trình",
+      "description": "Một công trình ngẫu nhiên của bạn giảm 1 cấp. Đất vẫn thuộc về bạn."
+    },
+    {
+      "id": 31,
+      "action": "box",
+      "title": "Hộp quà bí ẩn",
+      "description": "Chọn một trong ba hộp. Bên trong là $50, $150 hoặc $300."
+    },
+    {
+      "id": 32,
+      "action": "invest",
+      "title": "Đầu tư mạo hiểm",
+      "description": "Góp $100. Có 50% cơ hội nhận $250, nếu không sẽ mất vốn. Bạn có thể bỏ qua."
+    },
+    {
+      "id": 33,
+      "action": "traffic",
+      "title": "Kẹt xe",
+      "description": "Lần di chuyển kế tiếp chỉ tung 1 xúc xắc. Không áp dụng khi thử ra tù."
+    },
+    {
+      "id": 34,
+      "action": "flight",
+      "title": "Chuyến bay miễn phí",
+      "description": "Bay đến một ô đất chưa có chủ ngẫu nhiên để mua. Không nhận thưởng Xuất phát."
+    },
+    {
+      "id": 35,
+      "action": "violation",
+      "title": "Sai phạm xây dựng",
+      "description": "Nộp $25 cho mỗi cấp công trình đang sở hữu, tối đa $200."
+    },
+    {
+      "id": 36,
+      "action": "lottery",
+      "title": "Trúng vé số",
+      "description": "Nhận ngẫu nhiên từ $100 đến $500."
+    },
+    {
+      "id": 37,
+      "action": "squall",
+      "title": "Thiên tai bất ngờ",
+      "description": "Ba ô đất ngẫu nhiên chịu bão, giảm 50% tiền thuê trong 2 vòng."
+    },
+    {
+      "id": 38,
+      "action": "reverse",
+      "title": "Vận may đảo chiều",
+      "description": "Nhận chắc $100 hoặc gieo xúc xắc. Điểm 1–2 nhận $0, 3–4 nhận $200, 5–6 nhận $400."
+    }
   ]
 }

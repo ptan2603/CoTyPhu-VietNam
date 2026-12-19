@@ -1,7 +1,7 @@
 extends RefCounted
 
-const FILE := "user://offline_records_v1.json"
-const BACKUP := "user://offline_records_v1.bak"
+const FILE := "user://offline_records_v3.json"
+const BACKUP := "user://offline_records_v3.bak"
 const HISTORY_LIMIT := 30
 const MAX_FILE_BYTES := 8 * 1024 * 1024
 const PROFILE_ID := "local-player"
@@ -51,10 +51,10 @@ static func load_records() -> Dictionary:
 	# Migrate only the matches still in the v1.5.1 history. The lifetime ledger
 	# is independent of the display list and survives the 30-match trim.
 	for entry in data["history"]:
-		_count_match(data, entry["id"], entry["players"])
+		_count_match(data, entry["id"], entry["players"],entry.get("mode","")=="Đồng đội")
 	return data
 
-static func _count_match(data: Dictionary, id: String, players: Array) -> void:
+static func _count_match(data: Dictionary, id: String, players: Array, team:bool=false) -> void:
 	var recorded: Dictionary = data["recorded_matches"]
 	if id.is_empty() or recorded.has(id):
 		return
@@ -70,8 +70,8 @@ static func _count_match(data: Dictionary, id: String, players: Array) -> void:
 		return
 	var stats: Dictionary = data["profile_stats"]
 	stats["played"] = int(stats["played"]) + 1
-	if int(my_row.get("rank", 0)) == 1 and not bool(my_row.get("bankrupt", false)):
-		var key := "wins" if winners == 1 else "ties"
+	if int(my_row.get("rank", 0)) == 1 and (team or not bool(my_row.get("bankrupt", false))):
+		var key := "wins" if team or winners == 1 else "ties"
 		stats[key] = int(stats[key]) + 1
 
 static func stats_summary(data: Dictionary) -> Dictionary:
@@ -130,7 +130,7 @@ static func record_match(id: String, profile_id: String, rows: Array[Dictionary]
 		var seat := int(row["id"])
 		results.append({"name": row["name"], "rank": row["rank"], "cash": row["cash"], "total": row["total"],
 			"bankrupt": row["bankrupt"], "bot": seat in bot_seats, "profile": profile_id if seat == 0 and seat not in bot_seats else ""})
-	_count_match(data, id, results)
+	_count_match(data, id, results,mode=="Đồng đội")
 	history.push_front({"id": id, "ended_at": int(Time.get_unix_time_from_system()), "mode": mode,
 		"reason": reason, "rounds": rounds, "duration": int(elapsed), "players": results})
 	if history.size() > HISTORY_LIMIT:

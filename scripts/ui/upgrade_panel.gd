@@ -1,6 +1,7 @@
 
 class_name UpgradePanel
 extends Control
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const PropertyUI = preload("res://scripts/ui/property_panel.gd")
@@ -30,6 +31,8 @@ var skip_button: Button
 
 var decision_pending: bool = false
 
+
+var title: Label
 
 func _ready() -> void:
 	create_interface()
@@ -106,7 +109,7 @@ func create_interface() -> void:
 
 	margin.add_child(content)
 
-	var title := Label.new()
+	title = Label.new()
 
 	title.text = "NÂNG CẤP BẤT ĐỘNG SẢN"
 
@@ -251,6 +254,8 @@ func show_upgrade(
 	double_rent: int = 0
 ) -> void:
 
+	var style := Catalog.estate_id(player.estate_id,current_level)
+	title.text = "NÂNG CẤP BẤT ĐỘNG SẢN" + ("    •    " + Catalog.ESTATE_NAMES[style] if style>=0 else "")
 	property_name_label.text = str(
 		tile.get("name", "Bất động sản")
 	)
@@ -277,7 +282,7 @@ func show_upgrade(
 	bonus_label.visible = has_color_bonus
 
 	bonus_label.text = \
-		"Bonus đủ nhóm màu: x2 tiền thuê"
+		"Bonus đủ nhóm màu: ×%s tiền thuê" % str(Rules.active.bonus/10.0)
 
 	cost_label.text = \
 		"Chi phí nâng cấp: $%d" % cost
@@ -298,13 +303,16 @@ func show_upgrade(
 
 	upgrade_button.disabled = maxed or not build_error.is_empty()
 	double_button.visible = current_level == 0
-	double_button.text = "Lên nhà phố ($%d)" % (cost * 2)
-	double_button.disabled = not build_error.is_empty() or cost <= 0 or not player.can_afford(cost * 2)
+	var pair:=cost*2
+	if cost==0 and current_level==0:
+		pair=preload("res://scripts/core/city_events.gd").construction(int(tile.get("house_price",0)),player.player_id)
+	double_button.text = "Lên nhà phố ($%d)" % pair
+	double_button.disabled = not build_error.is_empty() or pair <= 0 or not player.can_afford(pair)
 	if current_level == 0:
 		next_level_label.text += " hoặc nhà phố"
 		next_rent_label.text = "Nhà nhỏ $%d  •  Nhà phố $%d" % [next_rent, double_rent]
 	PropertyUI.show_stages(track, current_level, cost, current_level + 1 if not upgrade_button.disabled else -1,
-		2 if double_button.visible and not double_button.disabled else -1)
+		2 if double_button.visible and not double_button.disabled else -1, player.estate_id,pair)
 
 	cost_label.visible = not maxed
 	remaining_label.visible = not maxed
@@ -335,8 +343,8 @@ func show_upgrade(
 	show()
 
 
-static func stage_art(level: int) -> Texture2D:
-	return Catalog.CARDS[level] if level >= 0 and level <= BuildingManager.HOTEL_LEVEL else null
+static func stage_art(level: int, character: int = -1) -> Texture2D:
+	return Catalog.estate_card(character,level) if level >= 0 and level <= BuildingManager.HOTEL_LEVEL else null
 
 func get_level_name(level: int) -> String:
 	return Catalog.STAGES[clampi(level, 0, BuildingManager.HOTEL_LEVEL)]

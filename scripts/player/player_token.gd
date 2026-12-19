@@ -47,12 +47,12 @@ func fit_group(count: int, in_jail_tile: bool = false) -> void:
 	number_label.position.y = label_height + body.position.y
 	number_label.pixel_size = 0.0034 if count <= 2 else 0.0030
 
-func start_step(direction: Vector3) -> void:
+func start_step(direction: Vector3, fast := false) -> void:
 	if direction.length_squared() < 0.0001:
 		return
 	travelling = true
 	face_target = atan2(direction.x, direction.z)
-	actor.marching = true
+	actor.begin_step(fast)
 
 func finish_walk() -> void:
 	travelling = false
@@ -63,9 +63,13 @@ func finish_walk() -> void:
 func _process(delta: float) -> void:
 	if not visible or not is_instance_valid(actor):
 		return
-	number_label.position.y = label_height + body.position.y + actor.position.y - actor.floor_y
-	var yaw := rotate_toward(actor.rotation.y, face_target, delta * (31.0 if travelling else 12.0))
-	actor.rotation.y = wrapf(yaw, -PI, PI)
+	var height := label_height + body.position.y + actor.position.y - actor.floor_y
+	if not is_equal_approx(number_label.position.y,height):
+		number_label.position.y = height
+	var current := actor.rotation.y
+	if not is_zero_approx(angle_difference(current,face_target)):
+		var yaw := rotate_toward(current,face_target,delta * (31.0 if travelling else 12.0))
+		actor.rotation.y = wrapf(yaw,-PI,PI)
 
 func set_active(enabled: bool) -> void:
 	if enabled and not active and visible:
@@ -76,6 +80,6 @@ func set_active(enabled: bool) -> void:
 
 func set_hop(progress: float) -> void:
 	actor.stride(progress)
-	var height := sin(clampf(progress, 0.0, 1.0) * PI) * 0.12
+	var height := sin(clampf(progress, 0.0, 1.0) * PI) * (0.14 if actor.running else 0.075)
 	body.position.y = height
 	number_label.position.y = label_height + height

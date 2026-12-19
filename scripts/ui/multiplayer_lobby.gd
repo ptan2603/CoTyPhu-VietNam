@@ -1,5 +1,6 @@
 
 extends Control
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const RoomSocialPanel = preload("res://scripts/ui/room_social_panel.gd")
@@ -8,6 +9,9 @@ const Branding = preload("res://scripts/ui/branding.gd")
 @export_file("*.tscn") var game_scene: String = ""
 var ready_button: Button
 var mode_select: OptionButton
+var rule_button: Button
+var rule_panel: Control
+var previous_fast := {}
 var minutes_input: SpinBox
 var money_input: SpinBox
 var color_select: OptionButton
@@ -79,6 +83,12 @@ func _ready() -> void:
 	)
 
 
+	if get_tree().has_meta("open_online_slot"):
+		var id := str(get_tree().get_meta("open_online_slot"))
+		get_tree().remove_meta("open_online_slot")
+		_host_slot.call_deferred(id)
+
+const Architecture = preload("res://scripts/pho_hoi/architecture.gd")
 const Stage = preload("res://scripts/pho_hoi/lobby_stage.gd")
 const CANVAS := Vector2(1200,674)
 const MINT := UI.NIGHT_MINT
@@ -99,6 +109,8 @@ var preferred := -1
 var preview_index := 0
 var ready_summary: Label
 var connection_badge: Label
+var network_button:Button
+var network_view:Control
 var room_note: Label
 var pick_hint: Label
 var _notice_time := 0
@@ -163,7 +175,16 @@ func create_interface() -> void:
 	_place(emblem,lotus,1,1,46,46)
 	_label(header,"PHỐ HỘI",78,0,137,66,25,GOLD)
 	heading = _label(header,"Chơi cùng bạn bè",224,0,422,66,25)
-	connection_badge = _label(header,"",664,0,328,66,18,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
+	connection_badge = _label(header,"",560,0,266,66,17,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
+	network_view=preload("res://scripts/ui/network_panel.gd").new()
+	var layer:=CanvasLayer.new()
+	layer.layer=40
+	add_child(layer)
+	layer.add_child(network_view)
+	network_view.hide()
+	network_button=_action(header,"Kết nối",843,10,155,46,func():
+		network_view.refresh()
+		network_view.show())
 	back_button = _action(header,"Quay lại",1018,10,166,46,_return_to_menu)
 	leave_button = _action(header,"Rời phòng",1018,10,166,46,_on_leave_pressed)
 	_build_stage()
@@ -193,11 +214,8 @@ func _build_stage() -> void:
 	stage_title = _label(panel,"",10,37,354,41,29,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
 	stage = Stage.new()
 	stage.name = "CharacterPreview"
-	_place(panel,stage,10,80,354,322)
-	_label(panel,"Kéo để xoay  •  Nhấn để vẫy tay",6,405,362,30,17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	_action(panel,"Vẫy tay",16,449,102,46,func(): stage.actor.gesture())
-	_action(panel,"Ăn mừng",126,449,116,46,func(): stage.actor.gesture(true))
-	_action(panel,"Đặt lại",250,449,108,46,stage.face_front).tooltip_text = "Đưa nhân vật về góc nhìn ban đầu"
+	_place(panel,stage,10,78,354,310)
+	stage.install_tabs(stage_title, _style_selected)
 
 func _build_setup() -> void:
 	setup_panel = _panel(lobby_shell,390,82,810,512)
@@ -223,7 +241,7 @@ func _build_setup() -> void:
 		if not join_button.disabled:
 			_on_join_pressed())
 	join_button = _action(guest,"Tham gia phòng",18,132,338,50,_on_join_pressed)
-	_label(setup_panel,"Chọn trước nhân vật",26,307,408,40,22,GOLD)
+	_label(setup_panel,"Chọn trước nhân vật",26,307,242,40,22,GOLD)
 	pick_hint = _label(setup_panel,"",450,307,334,40,17,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in Catalog.NAMES.size():
 		var face := _action(setup_panel,"",26+i*96,356,86,89,_browse.bind(i))
@@ -253,14 +271,18 @@ func _build_room() -> void:
 		color_select.add_item(NetworkManager.TOKEN_COLOR_NAMES[index],index)
 	color_select.item_selected.connect(_on_color_selected)
 	_place(room_controls,color_select,92,114,238,45)
-	_label(room_controls,"Thiết lập trận",18,179,312,35,21,GOLD)
+	_label(room_controls,"Thiết lập",18,174,120,40,20,GOLD)
+	rule_button=_action(room_controls,"Xem luật",143,170,187,43,_open_rules)
+	rule_button.add_theme_font_size_override("font_size",16)
 	mode_select = OptionButton.new()
-	mode_select.add_item("Sinh tồn",0)
-	mode_select.add_item("Tính giờ",1)
+	for i in Rules.NAMES.size():
+		mode_select.add_item("Tính giờ" if i==1 else Rules.NAMES[i],i)
+	mode_select.fit_to_longest_item=false
 	mode_select.add_theme_font_size_override("font_size",17)
 	mode_select.item_selected.connect(func(_index: int): _config_changed())
 	_place(room_controls,mode_select,18,222,312,46)
 	minutes_input = SpinBox.new()
+	minutes_input.get_line_edit().focus_exited.connect(minutes_input.apply)
 	minutes_input.min_value = 1
 	minutes_input.max_value = 180
 	minutes_input.value = 60
@@ -270,6 +292,7 @@ func _build_room() -> void:
 	_place(room_controls,minutes_input,216,222,114,46)
 	_label(room_controls,"Vốn ban đầu",18,278,148,46,18,MUTED)
 	money_input = SpinBox.new()
+	money_input.get_line_edit().focus_exited.connect(money_input.apply)
 	money_input.min_value = NetworkManager.MIN_STARTING_MONEY
 	money_input.max_value = NetworkManager.MAX_STARTING_MONEY
 	money_input.value = NetworkManager.DEFAULT_STARTING_MONEY
@@ -351,7 +374,8 @@ func _refresh_preview() -> void:
 	var color := NetworkManager.TOKEN_COLORS[color_id]
 	var other := registered and viewed_id != self_id
 	stage.display(index,color)
-	stage_title.text = Catalog.NAMES[index]
+	var editable := not other and not NetworkManager.lobby_config_locked and not NetworkManager.is_connecting and not NetworkManager.match_started
+	stage.refresh_tabs(bool(data.get("classic",false)) if registered else Architecture.online(),editable)
 	stage_tag.text = "XEM TRƯỚC  •  3D"
 	stage_tag.add_theme_color_override("font_color",MINT)
 	if registered:
@@ -406,6 +430,12 @@ func _refresh_status() -> void:
 			msg = "Đang chờ người chơi xác nhận sẵn sàng."
 	elif NetworkManager.local_registered():
 		msg = "Đã sẵn sàng. Đang chờ chủ phòng bắt đầu." if NetworkManager.players[multiplayer.get_unique_id()].get("ready",false) else "Chọn nhân vật và màu rồi bấm Sẵn sàng."
+	if NetworkManager.local_registered() and not NetworkManager.lobby_config_locked:
+		var error:=Rules.error(NetworkManager.match_mode,NetworkManager.match_starting_money,NetworkManager.players.size(),NetworkManager.match_rules)
+		if not error.is_empty(): msg=error
+		elif NetworkManager.match_mode>=2:
+			msg=Rules.describe(NetworkManager.match_mode,NetworkManager.match_rules,NetworkManager.match_minutes)+"  •  "+msg
+	if NetworkManager.local_registered(): msg=preload("res://scripts/board/destinations.gd").CHOICES[NetworkManager.match_rules.get("city",0)]+"   •   "+msg
 	_status(msg)
 
 func update_buttons() -> void:
@@ -431,17 +461,25 @@ func update_buttons() -> void:
 	leave_button.visible = busy
 	leave_button.text = "Hủy kết nối" if not joined else ("Hủy tạo phòng" if host and NetworkManager.tunnel.address.is_empty() else "Rời phòng")
 	heading.text = ("Phòng khôi phục" if locked else "Phòng chờ") if joined else "Chơi cùng bạn bè"
-	connection_badge.text = ("Chủ phòng" if host else "Đã kết nối") if joined else ("Đang kết nối…" if busy else "Online   •   2–6 người")
+	network_button.visible=joined
+	if not joined: network_view.hide()
+	connection_badge.position.x=560 if joined else 631
+	connection_badge.size.x=266 if joined else 361
+	connection_badge.text = (("Chủ phòng" if host else "Đã kết nối") if joined else ("Đang kết nối…" if busy else "Online   •   2–6 người"))+"   •   v"+NetworkManager.version
 	room_chat_button.visible = registered
 	if not registered and is_instance_valid(room_social) and room_social.visible:
 		_close_room_chat()
 	status_label.size.x = 718 if joined else 1156
 	start_button.visible = joined and host
 	ready_button.visible = joined and not host
-	start_button.disabled = not NetworkManager.can_start_match() or NetworkManager.tunnel.address.is_empty()
+	start_button.disabled = not NetworkManager.can_start_match() or NetworkManager.tunnel.address.is_empty() or NetworkManager.tunnel.degraded
 	start_button.text = "Tiếp tục trận đã lưu" if locked else "Bắt đầu trận"
 	ready_button.disabled = not registered or host
 	ready_button.text = "Hủy sẵn sàng" if bool(local.get("ready",false)) else "Sẵn sàng"
+	rule_button.text="Luật & bản đồ" if host and not locked else "Xem luật & bản đồ"
+	rule_button.tooltip_text="Bản đồ  ·  "+preload("res://scripts/board/destinations.gd").CHOICES[NetworkManager.match_rules.get("city",0)]
+	rule_button.disabled=not registered
+	if is_instance_valid(rule_panel) and not registered: rule_panel.close()
 	mode_select.disabled = not host or locked
 	var timed := NetworkManager.match_mode == 1
 	minutes_input.visible = timed
@@ -450,7 +488,7 @@ func update_buttons() -> void:
 	money_input.editable = host and not locked
 	invite_panel.visible = host
 	room_note.visible = not host
-	room_note.text = "Phòng mở lại trận đã lưu. Màu và nhân vật của bạn được giữ nguyên." if locked else "Chủ phòng đặt luật và vốn. Khi bạn đổi màu hoặc nhân vật, hãy bấm Sẵn sàng lại."
+	room_note.text = "Phòng mở lại trận đã lưu. Màu và nhân vật của bạn được giữ nguyên." if locked else "Chủ phòng đặt luật và vốn. Khi đổi màu, nhà hoặc nhân vật, hãy bấm Sẵn sàng lại."
 	_refresh_color_select()
 	character_button.disabled = not registered or locked
 	if registered:
@@ -475,6 +513,9 @@ func _resume_preview() -> void:
 		stage.pause_preview(false)
 
 func refresh_players() -> void:
+	if is_instance_valid(rule_panel):
+		rule_panel.total=NetworkManager.players.size()
+		rule_panel._update()
 	latency_labels.clear()
 	seat_buttons.clear()
 	for child in players_list.get_children():
@@ -483,6 +524,27 @@ func refresh_players() -> void:
 	var ids := NetworkManager.players.keys()
 	ids.sort()
 	var ready := 0
+	var names:Array=NetworkManager.players.get(1,{}).get("restore_names",[])
+	if not names.is_empty() and NetworkManager.lobby_config_locked:
+		for seat in names.size():
+			var peer_id:=-1
+			for id in ids:
+				if NetworkManager.players[id].get("saved_seat",-1)==seat: peer_id=id
+			if peer_id>=0:
+				var row:Dictionary=NetworkManager.players[peer_id]
+				_player_row(peer_id,row)
+				if peer_id==1 or row.ready: ready+=1
+			else:
+				var missing:=Panel.new()
+				missing.custom_minimum_size.y=61
+				missing.add_theme_stylebox_override("panel",UI.night_panel(Color("#102631"),12,Color("#635744"),0))
+				players_list.add_child(missing)
+				_label(missing,"Ghế %d   •   %s"%[seat+1,names[seat]],15,0,241,61,17,GOLD)
+				_label(missing,"Chờ vào lại",258,0,137,61,16,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+		player_count_label.text="Đã vào  %d/%d"%[ids.size(),names.size()]
+		ready_summary.text="%d/%d sẵn sàng"%[ready,names.size()]
+		update_buttons()
+		return
 	for id in ids:
 		var data: Dictionary = NetworkManager.players[id]
 		if data.get("ready",false) or data.get("is_host",false):
@@ -516,6 +578,9 @@ func _player_row(id: int, data: Dictionary) -> void:
 	var chosen := int(data.get("character_id",0))
 	var me := NetworkManager.local_registered() and id == multiplayer.get_unique_id()
 	var player_name := str(data.get("name",""))
+	if NetworkManager.match_mode==Rules.Mode.TEAMS:
+		var seat:int=data.get("team_seat",NetworkManager.build_seat_map().get(id,0))
+		player_name="[%s] "%Rules.team(seat)+player_name
 	button.tooltip_text = player_name + "  •  " + Catalog.NAMES[chosen] + "  •  " + NetworkManager.TOKEN_COLOR_NAMES[ci]
 	var marker := _panel(button,7,10,5,41,tint,Color.TRANSPARENT)
 	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -548,10 +613,42 @@ func _on_color_selected(index: int) -> void:
 	_refresh_color_select()
 
 
+func _open_rules() -> void:
+	if is_instance_valid(rule_panel) or not NetworkManager.local_registered(): return
+	rule_panel=preload("res://scripts/ui/rules_panel.gd").new()
+	rule_panel.applied.connect(_apply_rules)
+	rule_panel.dismissed.connect(_return_from_rules)
+	stage.pause_preview(true)
+	lobby_shell.hide()
+	rule_panel.open(self,NetworkManager.match_mode,NetworkManager.match_minutes,NetworkManager.match_starting_money,NetworkManager.match_rules,NetworkManager.players.size(),true,not NetworkManager.is_host or NetworkManager.lobby_config_locked)
+
+func _apply_rules(m:int,minutes:int,cash:int,r:Dictionary) -> void:
+	previous_fast.clear()
+	NetworkManager.set_match_config(m,minutes,cash,r)
+
+func _return_from_rules() -> void:
+	rule_panel=null
+	lobby_shell.show()
+	stage.pause_preview(false)
+	if rule_button.is_visible_in_tree(): rule_button.grab_focus()
+
 func _config_changed() -> void:
-	NetworkManager.set_match_config(mode_select.get_selected_id(), int(minutes_input.value), int(money_input.value))
+	var m:=mode_select.get_selected_id()
+	var cash:=int(money_input.value)
+	var r:=NetworkManager.match_rules.duplicate()
+	if m!=NetworkManager.match_mode:
+		if m==Rules.Mode.FAST:
+			previous_fast={"cash":cash,"action":r.action,"end":r.end,"rounds":r.rounds}
+			cash=3000
+			r=Rules.preset(m,r)
+		elif NetworkManager.match_mode==Rules.Mode.FAST:
+			for key in ["action","end","rounds"]: r[key]=previous_fast.get(key,Rules.BASE[key])
+			cash=previous_fast.get("cash",1500)
+	NetworkManager.set_match_config(m,int(minutes_input.value),cash,r)
 
 func refresh_config() -> void:
+	if is_instance_valid(rule_panel) and rule_panel.readonly:
+		rule_panel.load_state(NetworkManager.match_mode,NetworkManager.match_minutes,NetworkManager.match_starting_money,NetworkManager.match_rules)
 	mode_select.select(NetworkManager.match_mode)
 	minutes_input.set_value_no_signal(NetworkManager.match_minutes)
 	money_input.set_value_no_signal(NetworkManager.match_starting_money)
@@ -578,6 +675,11 @@ func _close_room_chat() -> void:
 		room_chat_button.grab_focus()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(network_view) and network_view.visible:
+		if event.is_action_pressed("ui_cancel"):
+			network_view.close()
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(room_social) and room_social.visible and event.is_action_pressed("ui_cancel"):
 		_close_room_chat()
 		get_viewport().set_input_as_handled()
@@ -628,9 +730,32 @@ func _on_online_pressed() -> void:
 	NetworkManager.host_online(name_input.text)
 
 
+var save_browser: Control
+
 func _on_restore_pressed() -> void:
+	if is_instance_valid(save_browser): return
+	save_browser = preload("res://scripts/ui/save_browser.gd").new()
+	save_browser.lobby_only = true
+	save_browser.online = true
+	stage.pause_preview(true)
+	save_browser.closed.connect(func():
+		save_browser = null
+		stage.pause_preview(false)
+		if is_instance_valid(restore_button):
+			restore_button.visible = NetworkManager.has_saved_online())
+	save_browser.chosen.connect(func(_online: bool, id: String):
+		save_browser.close()
+		_host_slot(id))
+	add_child(save_browser)
+
+func _host_slot(id: String) -> void:
+	var row := preload("res://scripts/core/save_slots.gd").fetch(true,id)
+	if row.is_empty():
+		notice_label.text = "Không tìm thấy bản lưu Online trên máy này."
+		return
 	notice_label.text = ""
-	NetworkManager.host_saved_online(name_input.text)
+	name_input.text = row.data.roster[0].name
+	NetworkManager.host_online(name_input.text,row.data)
 
 
 func _refresh_tunnel() -> void:
@@ -645,5 +770,13 @@ func _refresh_tunnel() -> void:
 	else:
 		leave_button.tooltip_text = ""
 	tunnel_label.tooltip_text = url
-	notice_label.text = "" if url.is_empty() else "Chỉ gửi riêng cho bạn bè"
+	notice_label.text = "" if url.is_empty() else "Cloudflare   •   "+NetworkManager.tunnel.health()
 	update_buttons()
+
+func _style_selected(classic: bool) -> void:
+	if NetworkManager.lobby_config_locked or NetworkManager.is_connecting or NetworkManager.match_started: return
+	if NetworkManager.local_registered():
+		if viewed_id != multiplayer.get_unique_id(): return
+		NetworkManager.select_estate(classic)
+	Architecture.remember("online",classic)
+	_refresh_preview()

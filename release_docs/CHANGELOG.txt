@@ -1,4 +1,131 @@
-﻿v2.5.0   •   Phố Hội   •   Sảnh bạn bè
+﻿v4.7.0   •   Cập nhật game trên Windows
+• Kiểm tra GitHub khi mở menu chính. Xem ghi chú, theo dõi tiến độ, hủy tải và thử lại.
+• Kiểm tra kích thước, SHA-256, chữ ký phát hành và từng tệp trước khi mở game.
+• Giữ nguyên thư mục gốc và dữ liệu người chơi. Chờ menu mới phản hồi trước khi chuyển phiên bản.
+• Không đổi luật chơi, bản đồ, nhân vật, mô hình, định dạng lưu hay cơ chế kết nối lại.
+
+v4.6.0   •   Multiplayer nâng cao
+• Kiểm tra phiên bản trước khi nhận ghế. Nút Kết nối ở phòng chờ, phím N và Menu trong trận.
+• Đo độ trễ và dao động theo từng người. Theo dõi nhật ký và tiến trình Cloudflare trên máy chủ phòng.
+• Chờ khách 20 giây, sau đó AI chơi thay. Tự nối lại 3 phút, có thể thử tiếp thủ công trong cùng phiên.
+• Tự lưu khi có gián đoạn ở trạng thái an toàn. Hiển thị đúng ghế còn thiếu khi mở bản lưu.
+• Bàn mô phỏng F6 tại res://release_docs/KET_NOI_46.tscn. Giữ định dạng lưu và luật của v4.5.0.
+
+v4.5.0   •   Hội chợ đèn lồng và thẻ mới
+• Chọn một trong năm bản đồ hoặc Ngẫu nhiên. Chủ phòng bốc một lần, bản lưu giữ kết quả.
+• 12 sự kiện chung và 5 sự kiện riêng theo địa điểm. Ba Hội chợ Phố Hội tồn tại đến hết trận và nhân với Lễ hội.
+• Thêm 12 thẻ Cơ Hội và 11 thẻ Khí Vận. Hỗ trợ thẻ có nhiều lựa chọn, hiệu ứng theo vòng, xúc xắc đơn và khoản ứng tiền thuê.
+• Dùng F6 với res://release_docs/SU_KIEN_45.tscn để xem các ví dụ. Cả phòng cần dùng v4.5.0.
+
+v4.4.0   •   Tương tác trên bàn cờ
+• Thêm bảng Biểu cảm với 8 động tác nhân vật, 8 câu nói nhanh và bong bóng theo người gửi. Dùng phím E để mở nhanh.
+• Tùy chọn hiện đầy đủ, giữ bong bóng tĩnh hoặc tắt trên từng máy. Có thể ẩn riêng tin tự nhập trên bàn.
+• Chat phòng và bảng biểu cảm dùng chung giới hạn 1,6 giây. Tối đa ba bong bóng cùng lúc. Tin không đi vào bản lưu.
+• Giữ nguyên luật chơi, bộ đếm thời gian, kết quả xúc xắc, nhân vật và công trình.
+
+v4.3.0   •   Xúc xắc 3D
+• Hai viên ngà voi và ngọc bích có viền vàng, bóng đổ, chuyển động nảy và âm thanh va chạm. Khi ra đôi, khung kết quả chuyển màu vàng.
+• Chọn tốc độ trong Cài đặt → Xúc xắc. Nhấn Space hoặc bấm vào xúc xắc để bỏ qua hoạt ảnh. Chủ phòng vẫn quyết định kết quả và thời điểm di chuyển Online.
+• Giữ nguyên luật, công trình, nhân vật và định dạng lưu trận của v4.2.0.
+
+v4.2.0   •   Chọn công trình và hoạt ảnh nhân vật
+• Hoàn thiện 8 bộ độc quyền cùng bộ Phố Hội, mỗi bộ có 5 cấp. Nới khoảng cách ở hai góc bàn.
+• Xem và xoay mô hình trong sảnh. Giữ kiểu nhà theo ghế trong bản lưu, đồng bộ qua chủ phòng. Tất cả máy Online cần dùng v4.2.0.
+• Thêm phản ứng mua đất, xây nhà và bị phạt. Cập nhật bước chạy, tư thế chờ, biểu cảm và hiệu ứng riêng cho 8 nhân vật.
+• Giữ nguyên giá mua, tiền thuê, luật chơi và quyết định AI.
+
+v4.1.0   •   Kiến trúc theo nhân vật
+• Thêm 15 mô hình 3D và ảnh minh họa cho Bé Dứa, Bạn Khỉ, Gojo từ cọc đất đến khách sạn.
+• Tăng bề ngang đế công trình, nâng cọc, điều chỉnh độ bóng và giữ bảng giá rõ hơn ở hai góc.
+• Sửa trạng thái nút xem thử. Bổ sung phòng xem 3D và hai chế độ bàn cờ trong CONG_TRINH_41.tscn.
+• Không thay đổi công thức tính tiền, mã nhân vật, giao thức mạng hay định dạng bản lưu.
+
+v4.0.0   •   Bàn cờ Phố Hội
+• Tô cả mặt và cạnh của 22 ô đất theo 8 nhóm. Bỏ dải nhỏ dưới công trình. Giữ màu chủ đất trên viền bảng giá.
+• Tăng độ rõ của chữ và số. Lễ hội, mưa bão, bảo vệ và mất điện dùng biểu tượng và bảng giá riêng.
+• Thêm chân vát, gợn nước và sắc hoàng hôn khi chuyển ngày đêm. Giữ nguyên năm bản đồ và luật chơi.
+• Tiếp tục dùng dữ liệu v3.8.0. Bản thử bàn cờ trong Godot nằm ở release_docs/BAN_CO_40.tscn.
+
+v3.8.0   •   Dàn nhân vật mới
+• Bé Dứa, Bạn Khỉ, Gojo, Mèo Chớp, Nữ Hoàng Nile, Sao Băng, Stitch và Thuyền Trưởng Sọ.
+• Tám mô hình 3D và chân dung mới, bỏ phân trang trong sảnh. Dùng chung bộ nhân vật ở menu, trong trận, kết quả và lịch sử.
+• Tách bản lưu và lịch sử khỏi v3.7.0. Chủ phòng và khách cùng cập nhật v3.8.0.
+
+v3.7.0   •   Tối ưu và ổn định   •   Chặng 8/8
+• Chỉ giữ thông tin tóm tắt của các bản lưu đã kiểm tra. Danh sách phân trang theo nhóm bốn trận và kiểm tra lại tệp trước khi xác nhận.
+• Tái sử dụng dữ liệu lịch sử đã kiểm tra cho huy hiệu và xếp hạng ở cuối trận. Giữ nguyên định dạng bản lưu, huy hiệu và giao thức v3.6.0.
+• Tách phần chuyển động khỏi khung người chơi và bảng sự kiện. Thêm bài đo 60 giây HIEU_NANG_37.tscn trong Godot.
+
+v3.6.0   •   Sổ tay Phố Hội   •   Chặng 7/8
+• Thêm 8 huy hiệu, bộ lọc và liên kết về trận đầu tiên đạt mốc. Giữ biểu đồ tài sản.
+• Ghi các khoản lớn nhất theo trận, bản đồ và loại giao dịch. Xem Dấu ấn sau trận.
+• Sao chép dữ liệu v3.5 một lần, giữ bản gốc, hỗ trợ đọc lịch sử cũ. Cảnh thử riêng SO_TAY_36.tscn.
+
+v3.5.0   •   Âm sắc Việt Nam   •   Chặng 6/8
+• Năm bản âm nền stereo theo địa điểm và thanh Âm thanh bản đồ độc lập.
+• Sáu sự kiện thành phố có tín hiệu hình ảnh và âm thanh riêng. Thêm hiệu ứng cho xúc xắc đôi, Xuất phát và hai bộ thẻ. Mua đất và nâng cấp có âm báo riêng.
+• Giữ giao thức phòng và định dạng bản lưu v3.4.0. Không thay đổi luật chơi, RNG hay thời gian mỗi lượt.
+
+v3.4.0   •   Sân khấu nhân vật   •   Chặng 5/8
+• Thêm Cô Ba, Họa Sĩ, Thủy Thủ và Rái Cá. Giữ nguyên 8 mã nhân vật cũ.
+• Chọn nhanh theo trang. Mỗi nhân vật có điệu mừng chiến thắng riêng.
+• Đi bộ, chạy, nhận và mất tiền, vào tù, đủ nhóm màu và cúi chào khi phá sản.
+• Sao chép bản lưu và lịch sử trận một lần. Cả phòng cần dùng v3.4.0.
+
+v3.3.0   •   Hành trình Việt Nam   •   Chặng 4/8
+• Phố Hội, Sài Gòn, Hà Nội, Đà Nẵng và Miền Tây. Mô hình 3D, xe, thuyền, cây, đèn và ánh sáng theo vòng.
+• Tùy chọn được chia sẻ trong phòng, lưu cùng trận và bộ luật yêu thích. Tên ba thẻ di chuyển cập nhật theo bản đồ.
+• Tách bản lưu sang saves_v33. Bản cũ được sao chép một lần. Yêu cầu v3.3.0 cho cả phòng.
+
+v3.2.0   •   Phố Hội   •   Sáu phong cách AI Offline
+• Chọn riêng cho từng máy hoặc để Ngẫu nhiên. Mở lại trận giữ nguyên phong cách.
+• Máy cân nhắc tiền dự phòng, bộ màu, điều kiện thắng, sự kiện, xây nhà, nhà tù, mục tiêu thẻ và tài sản bán. Xem quyết định ở Nhật ký.
+• Giữ giao thức phòng v3.1.0 và thư mục saves_v31. Giữ nguyên luật chơi và cách tung xúc xắc.
+
+v3.1.0   •   Phố Hội   •   Sự kiện toàn bàn và thẻ mới
+• Sáu sự kiện, bảng hiệu ứng động, số vòng còn lại và tùy chọn trong luật phòng.
+• Bốn thẻ Cơ Hội và bốn thẻ Khí Vận mới. Theo dõi thẻ còn giữ của ghế đang chơi.
+• Lưu trạng thái sự kiện và thẻ khi chơi Offline, Online và khi kết nối lại. Bản lưu cũ được sao chép riêng. Cả phòng cần dùng v3.1.0.
+
+v3.0.0   •   Phố Hội   •   Luật chơi tùy chỉnh
+• 7 chế độ, 4 nhóm thiết lập và một bộ luật yêu thích trên mỗi máy.
+• Chủ phòng áp dụng luật. Khách xem trước và xác nhận lại khi thay đổi.
+• Bỏ thẻ Tặng tài sản. Không có giao dịch hay đấu giá.
+• Bản lưu v3 giữ thiết lập và sử dụng thư mục riêng. Lần đầu mở v3 sẽ sao chép dữ liệu v2.9.1. Giữ nguyên bản v2 để chơi cùng nhóm chưa nâng cấp.
+• Bản v2 và v3 không thể tham gia chung một phòng.
+
+v2.9.1   •   Phố Hội   •   Sảnh Offline
+• Dùng bố cục hai cột và khung xem nhân vật 3D như sảnh Online.
+• Chọn ghế rồi bấm chân dung. Xem từng người và máy với màu riêng.
+• Điều chỉnh số ghế và số máy bằng nút − và +. Xem lại thiết lập ở thanh dưới trước khi vào trận.
+• Mở danh sách trận Offline ngay từ sảnh và trở lại mà vẫn giữ thiết lập.
+
+v2.9.0   •   Phố Hội   •   Hiệu năng và ổn định
+- Giữ nguyên các ô không đổi khi chọn đất bán hoặc dùng thẻ. Dùng lại hình học của bảng giá, viền và lớp tối. Màu và chữ trên từng ô vẫn độc lập.
+- Cập nhật giá, hiệu ứng và thẻ người chơi khi có thay đổi liên quan. Giảm thao tác mỗi khung hình khi nhân vật đứng yên. Giữ nguyên tốc độ đi và hiệu ứng tung xúc xắc.
+- Màn hình bản lưu chỉ giữ dữ liệu chi tiết của mục đang chọn sau khi tải danh sách. Chọn mục khác sẽ đọc lại bản lưu từ ổ đĩa.
+- Gom các phản hồi ping gần nhau trước khi gửi bảng độ trễ. Hủy hoạt ảnh xúc xắc cũ khi khôi phục kết nối. Giữ nguyên nhịp đồng bộ trận và thời gian chờ.
+- Thêm cảnh đo 60 giây HIEU_NANG_29.tscn cho Godot. Giữ nguyên luật, AI, dữ liệu lưu và giao thức phòng.
+
+v2.8.0   •   Phố Hội   •   Giao diện trong trận
+- Thẻ 2–6 chỗ, chân dung, số ghế, viền lượt và biến động số dư. Chuyển thanh công cụ và nút hành động ra khỏi các ô góc.
+- Thay dãy thông báo xếp chồng bằng một thông báo và Nhật ký 20 sự kiện tại máy. Esc đóng nhật ký. Đồng hồ vẫn chạy.
+- Xúc xắc xoay theo kết quả đã có, hiện tổng và báo đôi. Vòng đếm giờ trên hai nút dùng bộ đếm của trận.
+- Thêm cảnh xem thử HUD_28.tscn. Giữ nguyên bàn cờ, luật, AI, mạng và cấu trúc bản lưu.
+
+v2.7.0   •   Phố Hội   •   Bàn cờ dưới trăng
+- Cầu mái ngói, đèn lồng, trăng, sóng nước và đường viền đồng được dựng bằng hình khối 3D.
+- Làm lại 40 ô, dải màu nhóm, bảng giá, viền chủ đất, ô góc và viền chọn.
+- Giữ Shift và trỏ vào ô để xem chữ lớn. Giữ nguyên góc nhìn, vị trí và vùng bấm.
+- Đồng bộ số phiên bản trong menu và Credits với dự án. Đọc tiếp bản lưu v2.6.0.
+
+v2.6.0   •   Phố Hội   •   Menu chính và quản lý trận đã lưu
+- Menu hai cột, nhân vật 3D, hồ sơ và nút mở nhanh trận gần nhất.
+- Danh sách Offline và Online có hình xem trước, vòng, lượt, thời gian, nhân vật, tiền và tổng tài sản.
+- Lưu nhiều bản, đặt tên, đổi tên, xác nhận ghi đè và xóa. Tự lưu riêng từ vòng 2.
+- Giữ bản gốc v2.5, đọc dự phòng khi tệp chính bị hỏng. Giữ nguyên luật, giao thức và định danh trận.
+
+v2.5.0   •   Phố Hội   •   Sảnh bạn bè
 - Xem trước 8 nhân vật 3D, xoay mẫu, vẫy tay, ăn mừng và chọn trước khi vào phòng.
 - Tách khu vực tạo phòng và tham gia. Khi đã kết nối, sảnh hiển thị từng người, trạng thái sẵn sàng, màu và độ trễ.
 - Xem nhân vật của bạn bè ngay tại sảnh. Chỉ dùng một mô hình xem trước và tạm dừng khi mở chat hoặc bảng chọn.

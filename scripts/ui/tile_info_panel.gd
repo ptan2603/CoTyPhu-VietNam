@@ -200,7 +200,10 @@ func _add_stage(level: int, caption: String) -> void:
 	var caption_label := _label(caption, 14, UI.NIGHT_MUTED)
 	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(caption_label)
-	var asset := UpgradeArt.stage_art(level)
+	var seat := properties.get_owner_id(inspected_id)
+	if seat < 0: seat = properties.player_manager.active_player_index
+	var person: PlayerData = properties.player_manager.get_player(seat)
+	var asset := UpgradeArt.stage_art(level,person.estate_id if person != null else -1)
 	if asset != null:
 		var image := TextureRect.new()
 		image.name = "StageImage"

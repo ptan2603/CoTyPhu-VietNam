@@ -70,18 +70,19 @@ func _ready() -> void:
 	_label("Kéo để xoay  •  Nhấn mẫu để chào", 38, 582, 380, 16, UI.NIGHT_MUTED, true)
 	for i in Catalog.NAMES.size():
 		var x := 456 + i % 4 * 161
-		var y := 92 + (i >> 2) * 193
-		var tile := _button("", x, y, 149, 181, _preview.bind(i))
+		var y := 88 + (i >> 2) * 199
+		var tile := _button("", x, y, 149, 188, _preview.bind(i))
 		tile.add_theme_stylebox_override("hover", UI.night_panel(Color("#38545D"), 15, UI.GOLD, 0))
 		tile.add_theme_stylebox_override("disabled", UI.night_panel(Color("#111D29"), 15, Color.TRANSPARENT, 0))
-		var icon := Catalog.portrait(i, 123)
+		var icon := Catalog.portrait(i, 135)
 		tile.add_child(icon)
-		icon.position = Vector2(13, 7)
-		var title := _label(Catalog.NAMES[i], 0, 0, 149, 16, UI.NIGHT_TEXT, true)
+		icon.position = Vector2(7, 5)
+		var title := _label(Catalog.NAMES[i], 0, 0, 149, 15, UI.NIGHT_TEXT, true)
 		title.reparent(tile, false)
-		title.position = Vector2(0, 132)
+		title.position = Vector2(0, 142)
+		title.size = Vector2(149, 33)
 		tiles.append(tile)
-	hint = _label("", 458, 487, 632, 17, UI.NIGHT_MUTED)
+	hint = _label("", 458, 495, 632, 17, UI.NIGHT_MUTED)
 	if not online and humans > 1:
 		_button("‹  Ghế trước", 455, 562, 146, 58, _seat.bind(-1))
 		_button("Ghế sau  ›", 610, 562, 142, 58, _seat.bind(1))

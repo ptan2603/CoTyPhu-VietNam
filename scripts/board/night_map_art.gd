@@ -29,19 +29,6 @@ void fragment() {
 }
 """
 
-const TEMPLE := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
-uniform sampler2D source: source_color, filter_linear, repeat_disable;
-void fragment() {
-	vec3 pixel = texture(source, (vec2(536.0, 249.0) + UV * vec2(235.0, 77.0)) / vec2(1296.0, 694.0)).rgb;
-	float warmth = smoothstep(0.012, 0.075, pixel.r - pixel.b);
-	vec2 edge = smoothstep(vec2(0.0), vec2(0.06), UV) * (1.0 - smoothstep(vec2(0.94), vec2(1.0), UV));
-	ALBEDO = pixel;
-	ALPHA = edge.x * edge.y * warmth;
-}
-"""
-
 static func _material(code: String) -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = code
@@ -67,24 +54,6 @@ static func install_backdrop(game: Node, world: WorldEnvironment) -> void:
 	world.environment.background_mode = Environment.BG_CANVAS
 	world.environment.background_canvas_max_layer = -10
 	world.environment.background_color = Color("#101923")
-
-static func add_temple(parent: Node3D) -> void:
-	var temple := MeshInstance3D.new()
-	temple.name = "HoiAnTempleArtwork"
-	var plane := QuadMesh.new()
-	plane.size = Vector2(4.35, 1.43)
-	temple.mesh = plane
-	temple.position = Vector3(0, 0.31, -1.50)
-	temple.material_override = _material(TEMPLE)
-	temple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(temple)
-	_face_camera.call_deferred(temple)
-
-static func _face_camera(mesh: MeshInstance3D) -> void:
-	if is_instance_valid(mesh) and mesh.is_inside_tree():
-		var camera := mesh.get_viewport().get_camera_3d()
-		if is_instance_valid(camera):
-			mesh.global_basis = camera.global_basis.orthonormalized()
 
 static func add_lotus_lanterns(parent: Node3D) -> void:
 	for i in range(6):

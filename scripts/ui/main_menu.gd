@@ -1,4 +1,5 @@
 extends Control
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 const Records = preload("res://scripts/core/offline_records.gd")
@@ -11,18 +12,24 @@ const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
 
 @export_file("*.tscn") var game_scene: String = ""
 @export_file("*.tscn") var lobby_scene: String = ""
-var setup: VBoxContainer
-var count: SpinBox
+const OfflineLobby = preload("res://scripts/ui/offline_lobby.gd")
+var setup: OfflineLobby
+var count: Range
 var mode: OptionButton
 var minutes: SpinBox
 var starting_money: SpinBox
-var bot_count: SpinBox
+var bot_count: Range
 var bot_difficulty: OptionButton
 var bot_note: Label
 var status: Label
 var info_panel: Control
 var records_panel: Control
-var menu_scroll: ScrollContainer
+const Home = preload("res://scripts/ui/pho_hoi_home.gd")
+const Browser = preload("res://scripts/ui/save_browser.gd")
+const Slots = preload("res://scripts/core/save_slots.gd")
+var menu_scroll: Control
+var home: Home
+var browser: Browser
 var selections: Array[int] = []
 const CastCatalog = preload("res://scripts/pho_hoi/catalog.gd")
 var character_button: Button
@@ -33,121 +40,85 @@ func _ready() -> void:
 	theme = UI.night()
 	Settings.apply(Settings.load_values())
 	Branding.add_background(self)
-	var scroll := ScrollContainer.new()
-	menu_scroll = scroll
-	add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UI.night_panel(UI.NIGHT_SURFACE, 18, Color.TRANSPARENT, 18))
-	center.add_child(panel)
-	var root := VBoxContainer.new()
-	root.custom_minimum_size.x = 340
-	root.add_theme_constant_override("separation", 10)
-	panel.add_child(root)
-	Branding.add_logo(root, 170)
-	var actions := VBoxContainer.new()
-	root.add_child(actions)
-	var can_resume := OFFLINE_SAVE.exists()
-	if can_resume:
-		UI.night_action(add_button(actions, "TIẾP TỤC OFFLINE", resume_offline))
-	var offline := add_button(actions, "CHƠI OFFLINE", func():
-		actions.hide()
-		setup.show())
-	if not can_resume:
-		UI.night_action(offline)
-	add_button(actions, "MULTIPLAYER ONLINE", open_lobby)
-	add_button(actions, "THỐNG KÊ & XẾP HẠNG", open_records)
-	add_button(actions, "CÀI ĐẶT", open_settings)
-	add_button(actions, "HƯỚNG DẪN CHƠI", open_guide)
-	add_button(actions, "CREDITS", open_credits)
-	setup = VBoxContainer.new()
-	root.add_child(setup)
-	add_label(setup, "Tổng số ghế (người và máy)")
-	count = SpinBox.new()
-	count.min_value = 2
-	count.max_value = 6
-	count.value = 4
-	setup.add_child(count)
-	var bot_row := HBoxContainer.new()
-	bot_row.add_theme_constant_override("separation", 14)
-	setup.add_child(bot_row)
-	var bot_slots := VBoxContainer.new()
-	bot_slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bot_row.add_child(bot_slots)
-	add_label(bot_slots, "Số máy")
-	bot_count = SpinBox.new()
-	bot_count.min_value = 0
-	bot_count.max_value = int(count.value) - 1
-	bot_slots.add_child(bot_count)
-	var bot_level := VBoxContainer.new()
-	bot_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bot_row.add_child(bot_level)
-	add_label(bot_level, "Độ khó chung")
-	bot_difficulty = OptionButton.new()
-	for label in ["Dễ", "Vừa", "Khó"]:
-		bot_difficulty.add_item(label)
-	bot_difficulty.select(1)
-	bot_level.add_child(bot_difficulty)
-	bot_note = Label.new()
-	bot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	setup.add_child(bot_note)
+	menu_scroll = Control.new()
+	add_child(menu_scroll)
+	menu_scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	setup = OfflineLobby.new()
+	setup.hide()
+	menu_scroll.add_child(setup)
+	count = setup.count
+	bot_count = setup.bots
+	bot_note = setup.bot_note
+	bot_difficulty = setup.difficulty
+	minutes = setup.minutes
+	mode = setup.mode
+	starting_money = setup.funds
+	character_button = setup.group_button
+	status = setup.summary
 	count.value_changed.connect(func(total: float):
 		bot_count.max_value = int(total) - 1
 		_refresh_bot_settings())
 	bot_count.value_changed.connect(func(_value: float): _refresh_bot_settings())
 	_refresh_bot_settings()
-	add_label(setup, "Chế độ chơi")
-	mode = OptionButton.new()
-	mode.add_item("Sinh tồn", 0)
-	mode.add_item("Giới hạn thời gian", 1)
-	setup.add_child(mode)
-	add_label(setup, "Thời gian (phút, chỉ áp dụng chế độ giới hạn)")
-	minutes = SpinBox.new()
-	minutes.min_value = 1
-	minutes.max_value = 180
-	minutes.value = 60
-	minutes.editable = false
-	setup.add_child(minutes)
-	add_label(setup, "Tiền khởi đầu mỗi người ($)")
-	starting_money = SpinBox.new()
-	starting_money.min_value = NetworkManager.MIN_STARTING_MONEY
-	starting_money.max_value = NetworkManager.MAX_STARTING_MONEY
-	starting_money.step = 1
-	starting_money.value = NetworkManager.DEFAULT_STARTING_MONEY
-	setup.add_child(starting_money)
-	mode.item_selected.connect(func(index: int): minutes.editable = index == 1)
-	character_button = add_button(setup, "Chọn nhân vật", _choose_character)
-	_refresh_bot_settings()
-	UI.night_action(add_button(setup, "BẮT ĐẦU", open_game))
-	add_button(setup, "QUAY LẠI", func():
-		setup.hide()
-		actions.show())
-	setup.hide()
-	if not OS.has_feature("web"):
-		add_button(actions, "THOÁT GAME", func(): get_tree().quit())
-	status = Label.new()
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(status)
+	home = Home.new()
+	menu_scroll.add_child(home)
 	if get_tree().has_meta("offline_restore_error"):
-		status.text = str(get_tree().get_meta("offline_restore_error"))
+		home.note.text = str(get_tree().get_meta("offline_restore_error"))
 		get_tree().remove_meta("offline_restore_error")
-	add_label(root, "v2.5.0")
+
+func open_setup() -> void:
+	home.hide()
+	setup.viewed = 0
+	setup.show()
+
+func close_setup() -> void:
+	setup.hide()
+	setup.release_stage()
+	home.refresh()
+	home.show()
+	home.offline.grab_focus()
+
+func open_saves() -> void:
+	if is_instance_valid(browser): return
+	browser = Browser.new()
+	var from_setup := setup.visible
+	browser.online = false if from_setup else home.latest.get("online",false)
+	menu_scroll.hide()
+	browser.closed.connect(func():
+		browser = null
+		home.refresh()
+		menu_scroll.show()
+		if from_setup: setup.saves.grab_focus()
+		else: home.save_button.grab_focus())
+	browser.chosen.connect(open_slot)
+	add_child(browser)
+
+func open_slot(online: bool, id: String) -> void:
+	var row := Slots.fetch(online,id)
+	if row.is_empty():
+		if is_instance_valid(browser): browser.close()
+		home.refresh()
+		var note := setup.summary if setup.visible else home.note
+		note.text = "Không đọc được bản lưu. Hãy chọn một trận khác."
+		return
+	if online:
+		if not is_instance_valid(browser):
+			open_saves()
+			browser._reload(true,id)
+			browser._resume()
+			return
+		get_tree().set_meta("open_online_slot",id)
+		open_lobby()
+	else:
+		resume_offline(row.data)
 
 func _refresh_bot_settings() -> void:
 	var machines := int(bot_count.value)
-	if is_instance_valid(character_button):
-		var people := int(count.value) - machines
-		selections = CastCatalog.assign_seats(selections.slice(0, people), int(count.value))
-		character_button.text = "Chọn nhân vật  ·  " + CastCatalog.NAMES[selections[0]]
-		character_button.icon = CastCatalog.FACES[selections[0]]
-		character_button.add_theme_constant_override("icon_max_width", 30)
+	var people := int(count.value) - machines
+	selections = CastCatalog.assign_seats(selections.slice(0, people), int(count.value))
 	bot_difficulty.disabled = machines == 0
-	bot_note.text = "%d người • %d máy" % [int(count.value) - machines, machines]
-
+	bot_note.text = "%d người • %d máy" % [people, machines]
+	setup.refresh()
 
 func add_label(parent: VBoxContainer, value: String) -> void:
 	var label := Label.new()
@@ -167,27 +138,37 @@ func _choose_character() -> void:
 	if is_instance_valid(picker):
 		return
 	picker = preload("res://scripts/pho_hoi/picker.gd").new()
+	setup.pause_for_picker(true)
+	picker.tree_exited.connect(_resume_setup)
 	picker.confirmed.connect(func(value: Array[int]):
 		selections = value
 		_refresh_bot_settings())
-	picker.open_offline(self, selections, int(count.value), int(count.value - bot_count.value))
+	var humans := int(count.value - bot_count.value)
+	picker.open_offline(self, selections, int(count.value), humans)
+	if setup.visible and setup.viewed > 0 and setup.viewed < humans:
+		picker._seat(setup.viewed)
+
+func _resume_setup() -> void:
+	if is_inside_tree() and is_instance_valid(setup) and not is_queued_for_deletion():
+		setup.pause_for_picker(false)
 
 func open_game() -> void:
+	if not Rules.error(mode.selected,int(starting_money.value),int(count.value),setup.rules).is_empty(): return
 	if not valid_scene(game_scene):
 		return
 	if NetworkManager.is_connected or NetworkManager.is_connecting:
 		NetworkManager.disconnect_game()
 	var local_name: String = Records.load_records()["profile_name"]
-	get_tree().set_meta("offline_setup", {"characters": selections.duplicate(), "profile_name": local_name, "profile_id": Records.PROFILE_ID, "count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value), "starting_money": int(starting_money.value), "bot_count": int(bot_count.value), "bot_difficulty": bot_difficulty.selected})
+	get_tree().set_meta("offline_setup", {"rules":setup.rules.duplicate(),"classic_seats": setup.classic_seats.slice(0,int(count.value)), "characters": selections.duplicate(), "profile_name": local_name, "profile_id": Records.PROFILE_ID, "count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value), "starting_money": int(starting_money.value), "bot_count": int(bot_count.value), "bot_difficulty": bot_difficulty.selected, "bot_styles":setup.personas.slice(0,int(bot_count.value))})
 	var error := get_tree().change_scene_to_file(game_scene)
 	if error != OK:
 		get_tree().remove_meta("offline_setup")
 		status.text = "Không tải được game: %s" % error
 
-func resume_offline() -> void:
+func resume_offline(saved: Dictionary = {}) -> void:
 	if not valid_scene(game_scene):
 		return
-	var saved := OFFLINE_SAVE.load_match()
+	if saved.is_empty(): saved = OFFLINE_SAVE.load_match()
 	if saved.is_empty():
 		status.text = "Không đọc được bản lưu Offline. Bạn vẫn có thể bắt đầu trận mới."
 		return
@@ -210,7 +191,9 @@ func open_lobby() -> void:
 	NetworkManager.main_scene_path = game_scene
 	var error := get_tree().change_scene_to_file(lobby_scene)
 	if error != OK:
-		status.text = "Không tải được Lobby: %s" % error
+		get_tree().remove_meta("open_online_slot")
+		if is_instance_valid(browser): browser.close()
+		home.note.text = "Không tải được phòng chờ (%d)." % error
 
 func valid_scene(path: String) -> bool:
 	if path.is_empty() or path == scene_file_path or not ResourceLoader.exists(path, "PackedScene"):
@@ -231,10 +214,14 @@ func close_records() -> void:
 		records_panel.hide()
 		records_panel.queue_free()
 		records_panel = null
+		home.refresh()
 		menu_scroll.show()
 
 func open_settings() -> void:
 	var panel := SettingsPanel.new()
+	home.hide()
+	panel.tree_exited.connect(func():
+		if is_inside_tree(): home.show())
 	add_child(panel)
 
 func open_guide() -> void:
@@ -246,6 +233,7 @@ func open_credits() -> void:
 func open_info(heading: String) -> void:
 	if is_instance_valid(info_panel):
 		return
+	home.hide()
 	info_panel = PanelContainer.new()
 	add_child(info_panel)
 	info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -256,7 +244,7 @@ func open_info(heading: String) -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v2.5.0"
+	title.text = "CẨM NANG TỶ PHÚ" if heading != "CREDITS" else "CREDITS  /  v" + str(ProjectSettings.get_setting("application/config/version"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color("#E5C77F"))
@@ -344,8 +332,13 @@ func close_info() -> void:
 	if is_instance_valid(info_panel):
 		info_panel.queue_free()
 		info_panel = null
+		home.show()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if setup.is_visible_in_tree() and not is_instance_valid(picker) and not is_instance_valid(browser) and event.is_action_pressed("ui_cancel"):
+		close_setup()
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(records_panel) and event.is_action_pressed("ui_cancel"):
 		close_records()
 		get_viewport().set_input_as_handled()

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PATH = "user://settings.cfg"
-const DEFAULTS = {"master": 100, "music": 80, "sfx": 80, "events": 80, "night_fx": true, "resolution": 3, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false, "sharp_render": true, "map_brightness": 100, "render_quality": 100, "msaa": 1}
+const DEFAULTS = {"master": 100, "music": 80, "ambience": 48, "sfx": 80, "events": 80, "night_fx": true, "resolution": 3, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false, "sharp_render": true, "map_brightness": 100, "render_quality": 100, "msaa": 1, "dice_mode": 0, "social_mode": 0, "social_text": true}
 const FPS_LIMITS = [0, 30, 60, 120]
 const SIZES = [Vector2i(1024, 600), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 
@@ -15,7 +15,9 @@ static func load_values() -> Dictionary:
 				values[key] = value
 		if not config.has_section_key("settings", "events"):
 			values["events"] = values["sfx"]
-	for key in ["master", "music", "sfx", "events"]:
+		if not config.has_section_key("settings", "ambience"):
+			values["ambience"] = mini(DEFAULTS.ambience,values.music)
+	for key in ["master", "music", "sfx", "events", "ambience"]:
 		values[key] = clampi(int(values[key]), 0, 100)
 	values["resolution"] = clampi(int(values["resolution"]), 0, SIZES.size() - 1)
 	values["rotation"] = clampi(int(values["rotation"]), 20, 180)
@@ -24,6 +26,8 @@ static func load_values() -> Dictionary:
 	values["map_brightness"] = clampi(int(values["map_brightness"]), 50, 150)
 	values["render_quality"] = clampi(int(values["render_quality"]), 75, 200)
 	values["msaa"] = clampi(int(values["msaa"]), 0, 3)
+	values["dice_mode"] = clampi(int(values["dice_mode"]),0,2)
+	values["social_mode"] = clampi(int(values["social_mode"]),0,2)
 	return values
 
 static func save_values(values: Dictionary) -> Error:
@@ -33,12 +37,12 @@ static func save_values(values: Dictionary) -> Error:
 	return config.save(PATH)
 
 static func apply_audio(values: Dictionary) -> void:
-	for bus in ["Music", "SFX", "Events"]:
+	for bus in ["Music", "SFX", "Events", "Ambience"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
-	for key in ["master", "music", "sfx", "events"]:
-		var bus: int = AudioServer.get_bus_index({"master": "Master", "music": "Music", "sfx": "SFX", "events": "Events"}[key])
+	for key in ["master", "music", "sfx", "events", "ambience"]:
+		var bus: int = AudioServer.get_bus_index({"master": "Master", "music": "Music", "sfx": "SFX", "events": "Events", "ambience": "Ambience"}[key])
 		var volume: float = float(values.get(key, values["sfx"])) / 100.0
 		AudioServer.set_bus_mute(bus, volume <= 0.0)
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.0001)))
@@ -72,6 +76,9 @@ static func update_render_quality() -> void:
 	window.scaling_3d_scale = scale_value
 
 static func apply_graphics(values: Dictionary) -> void:
+	Engine.set_meta("ctp_social_mode",clampi(int(values.get("social_mode",0)),0,2))
+	Engine.set_meta("ctp_social_text",bool(values.get("social_text",true)))
+	Engine.set_meta("ctp_dice_mode",clampi(int(values.get("dice_mode",0)),0,2))
 	Engine.set_meta("ctp_night_fx", bool(values.get("night_fx", true)))
 	Engine.set_meta("ctp_map_brightness", int(values.get("map_brightness", 100)))
 	Engine.set_meta("ctp_render_quality", int(values.get("render_quality", 100)))

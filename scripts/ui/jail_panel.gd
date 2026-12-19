@@ -1,6 +1,7 @@
 
 class_name JailPanel
 extends Control
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 signal roll_requested
 signal pay_requested
@@ -141,7 +142,7 @@ func create_interface() -> void:
 	var instruction := Label.new()
 
 	instruction.text = \
-		"Tung đôi hoặc đến lần thử thứ 3 sẽ ra tù miễn phí.\nMỗi lượt được thử một lần."
+		"Tung đôi hoặc đến lần thử thứ "+str(Rules.active.jail)+" sẽ ra tù miễn phí.\nMỗi lượt được thử một lần."
 
 	instruction.autowrap_mode = \
 		TextServer.AUTOWRAP_WORD_SMART
@@ -198,7 +199,7 @@ func show_jail(player: PlayerData, fine: int = 50) -> void:
 		"Tiền hiện tại: $%d" % player.money
 
 	attempts_label.text = \
-		"Số lần thử ra tù: %d/3" % player.jail_turns
+		"Số lần thử ra tù: %d/%d" % [player.jail_turns,Rules.active.jail]
 
 	cards_label.text = \
 		"Thẻ miễn tù: %d" % player.jail_free_cards

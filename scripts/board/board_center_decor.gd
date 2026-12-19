@@ -2,35 +2,28 @@ extends RefCounted
 ## Visual-only centerpiece. Card draws and piles are still owned by CardManager.
 
 const NightMapArt = preload("res://scripts/board/night_map_art.gd")
-const FELT := Color("#17333A")
+const River = preload("res://scripts/board/river_inlay.gd")
+const Postcard=preload("res://scripts/board/postcard.gd")
+const Atlas=preload("res://scripts/board/destinations.gd")
+const Rules=preload("res://scripts/core/match_rules.gd")
 const WARM_METAL := Color("#B99162")
 const PAPER := Color("#F3DFBD")
 const PLINTH := Color("#1A403B")
 const IVORY := Color("#F5F1E8")
 
 static func build(board: Node3D, inner_size: float) -> void:
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2.ONE * (inner_size - 0.04)
-	var center := _mesh(board, "CenterArea", floor_mesh, Vector3(0, 0.041, 0), FELT)
-	center.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Narrow, inset trim; existing tile and brick perimeters stay untouched.
-	var edge := inner_size * 0.5 - 0.21
-	var full := edge * 2.0 + 0.021
-	var trim := Node3D.new()
-	trim.name = "CenterInlay"
-	board.add_child(trim)
-	for side in [-1.0, 1.0]:
-		_box(trim, "HorizontalTrim", Vector3(full, 0.008, 0.025), Vector3(0, 0.051, side*edge), WARM_METAL)
-		_box(trim, "VerticalTrim", Vector3(0.025, 0.008, full), Vector3(side*edge, 0.050, 0), WARM_METAL)
-
+	var city:int=Rules.active.get("city",0)
+	River.new().basin(board,inner_size,city)
 	var root := Node3D.new()
 	root.name = "BoardDecoration"
 	root.rotation_degrees.y = -45.0
 	board.add_child(root)
-	NightMapArt.add_temple(root)
-	NightMapArt.add_lotus_lanterns(root)
-	preload("res://scripts/pho_hoi/night_fx.gd").new().decorate(root)
-	_label(root, "Title", "CỜ TỶ PHÚ", Vector3(0, 0.059, 0.22), 0.0063, IVORY, 94)
+	Postcard.new().install(root,city,Rules.active.get("hour",0))
+	River.new().flourishes(root)
+	if city in [0,2,4]:
+		NightMapArt.add_lotus_lanterns(root)
+		preload("res://scripts/pho_hoi/night_fx.gd").new().decorate(root)
+	_label(root, "Title", "CỜ TỶ PHÚ" if city==0 else Atlas.NAMES[city].to_upper(), Vector3(0, 0.059, 0.22), 0.0065, Color("#FFE6AD"), 97)
 	_chance(root)
 	_fortune(root)
 

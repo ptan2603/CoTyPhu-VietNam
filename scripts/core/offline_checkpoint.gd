@@ -1,6 +1,11 @@
 extends RefCounted
+const Styles = preload("res://scripts/core/bot_styles.gd")
+const City = preload("res://scripts/core/city_events.gd")
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const FILE := "user://offline_match_v1.save"
+const ORIGINAL := FILE
+const Slots = preload("res://scripts/core/save_slots.gd")
 const BACKUP := "user://offline_match_v1.bak"
 const LIMIT := 1024 * 1024
 
@@ -12,12 +17,13 @@ static func capture(game: Node) -> Dictionary:
 	for player in players.players:
 		rows.append(player.to_dictionary())
 	return {
+		"highlights": game.journal.logbook.capture(Rules.active.city),
 		"version": 1, "match_id": game.offline_match_id, "asset_curve": game.journal.curve.duplicate(true),
-		"setup": {"characters": players.character_ids.duplicate(), "profile_name": players.offline_profile_name, "profile_id": players.offline_profile_id, "count": players.get_player_count(), "starting_money": players.starting_money,
-			"bot_count": players.offline_bot_seats.size(), "bot_difficulty": players.offline_bot_difficulty,
+		"setup": {"rules":Rules.active.duplicate(), "classic_seats": players.players.map(func(player): return player.classic_estate), "characters": players.character_ids.duplicate(), "profile_name": players.offline_profile_name, "profile_id": players.offline_profile_id, "count": players.get_player_count(), "starting_money": players.starting_money,
+			"bot_styles": players.offline_bot_styles.duplicate(), "bot_count": players.offline_bot_seats.size(), "bot_difficulty": players.offline_bot_difficulty,
 			"mode": int(turns.game_mode), "minutes": turns.time_limit_minutes},
 		"players": rows, "active": players.active_player_index,
-		"turn": turns.turn_number, "round": turns.round_number, "first_seat": turns.first_turn_seat,
+		"turn": turns.turn_number, "round": turns.round_number, "city":City.capture(), "first_seat": turns.first_turn_seat,
 		"end_turn": turns.can_end_turn(), "elapsed": turns.elapsed_seconds,
 		"time_expired": turns.time_expired, "doubles": turns.consecutive_doubles,
 		"rolled_double": turns.rolled_double,
@@ -56,8 +62,10 @@ static func apply(game: Node, d: Dictionary) -> bool:
 	var properties = game.property_manager
 	var buildings = game.building_manager
 	var chance := _restore_deck(d["chance_ids"], game.card_manager.chance_cards)
-	var fortune := _restore_deck(d["fortune_ids"], game.card_manager.fortune_cards)
-	if chance.size() != d["chance_ids"].size() or fortune.size() != d["fortune_ids"].size():
+	# In v2, fortune card 17 let the active player give land to a chosen player.
+	var remaining:Array=d["fortune_ids"].filter(func(card_id): return card_id!=17)
+	var fortune := _restore_deck(remaining, game.card_manager.fortune_cards)
+	if chance.size() != d["chance_ids"].size() or fortune.size() != remaining.size():
 		return false
 	if d["players"].size() != pm.get_player_count():
 		return false
@@ -73,6 +81,7 @@ static func apply(game: Node, d: Dictionary) -> bool:
 		player.jail_free_cards = row["jail_free_cards"]
 		player.is_bankrupt = row["is_bankrupt"]
 		player.stats.merge(row["stats"], true)
+		player.owned_properties.clear()
 	properties.property_owners = d["owners"].duplicate()
 	buildings.building_levels = d["buildings"].duplicate()
 	for tile in properties.property_owners:
@@ -90,6 +99,7 @@ static func apply(game: Node, d: Dictionary) -> bool:
 	game.card_manager.chance_deck.assign(chance)
 	game.card_manager.fortune_deck.assign(fortune)
 	turns.turn_number = d["turn"]
+	City.restore(d.get("city",{}),d["round"])
 	turns.round_number = d["round"]
 	turns.first_turn_seat = int(d.get("first_seat", 0))
 	turns.elapsed_seconds = d["elapsed"]
@@ -111,11 +121,10 @@ static func apply(game: Node, d: Dictionary) -> bool:
 	return true
 
 static func exists() -> bool:
-	return FileAccess.file_exists(FILE) or FileAccess.file_exists(BACKUP)
+	return not Slots.latest(false).is_empty()
 
 static func load_match() -> Dictionary:
-	var data := _read(FILE)
-	return data if not data.is_empty() else _read(BACKUP)
+	return Slots.latest(false).get("data",{})
 
 static func _read(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -131,33 +140,8 @@ static func _read(path: String) -> Dictionary:
 	var data: Variant = bytes_to_var(payload)
 	return data if data is Dictionary and _valid(data) else {}
 
-static func save_match(data: Dictionary) -> Error:
-	if not _valid(data):
-		return ERR_INVALID_DATA
-	var temp := FILE + ".tmp"
-	var file := FileAccess.open(temp, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-	file.store_var(data, false)
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error != OK or _read(temp).is_empty():
-		DirAccess.remove_absolute(temp)
-		return error if error != OK else ERR_FILE_CORRUPT
-	if FileAccess.file_exists(FILE):
-		if not _read(FILE).is_empty():
-			if FileAccess.file_exists(BACKUP):
-				error = DirAccess.remove_absolute(BACKUP)
-			if error == OK:
-				error = DirAccess.rename_absolute(FILE, BACKUP)
-		else:
-			error = DirAccess.remove_absolute(FILE)
-	if error == OK:
-		error = DirAccess.rename_absolute(temp, FILE)
-	if error != OK:
-		DirAccess.remove_absolute(temp)
-	return error
+static func save_match(data: Dictionary, title: String = "", id: String = "", auto: bool = false, picture: PackedByteArray = PackedByteArray()) -> Error:
+	return Slots.put(false,data,title,id,auto,picture)
 
 static func _int(v: Variant, low: int, high: int) -> bool:
 	return v is int and v >= low and v <= high
@@ -176,13 +160,24 @@ static func _valid(d: Dictionary) -> bool:
 	var count: int = d["players"].size()
 	if not _int(count, 2, 6) or s.get("count") != count or not _int(s.get("bot_count"), 0, count - 1) or not _int(s.get("bot_difficulty"), 0, 2):
 		return false
-	if not _int(s.get("starting_money"), 100, 50000) or not _int(s.get("mode"), 0, 1) or not _int(s.get("minutes"), 1, 180):
+	if s.has("classic_seats"):
+		if not s.classic_seats is Array or s.classic_seats.size() != count: return false
+		for choice in s.classic_seats:
+			if not choice is bool: return false
+	if s.has("bot_styles") and not Styles.valid(s.bot_styles,s.bot_count): return false
+	if not _int(s.get("starting_money"), 100, 50000) or not _int(s.get("mode"), 0, Rules.NAMES.size()-1) or not _int(s.get("minutes"), 1, 180):
 		return false
+	var params: Variant = s.get("rules",Rules.BASE)
+	if not Rules.valid(params) or params.get("city",0)==5 or not Rules.error(s.mode,s.starting_money,count,params).is_empty(): return false
+	if d.has("city") and (not d.get("round") is int or not City.valid(d.city,d.round,count,params)): return false
 	if not _int(d.get("first_seat", 0), 0, count - 1) or not _int(d.get("active"), 0, count - 1) or not _int(d.get("doubles"), 0, 2):
 		return false
 	for key in ["turn", "round"]:
 		if not _int(d.get(key), 1, 1000000000):
 			return false
+	if d.has("highlights"):
+		if not preload("res://scripts/core/match_highlights.gd").valid(d.highlights,count,d.round): return false
+		if d.highlights.city!=params.get("city",0): return false
 	for key in ["end_turn", "rolled_double", "time_expired"]:
 		if not d.get(key) is bool:
 			return false
@@ -226,7 +221,7 @@ static func _valid(d: Dictionary) -> bool:
 				_:
 					if not v is bool:
 						return false
-	if not _int(d.get("festival"), -1, 39) or not (d.get("festival_multiplier") is float or d.get("festival_multiplier") is int) or not (float(d["festival_multiplier"]) >= 3.0 and float(d["festival_multiplier"]) <= 6.0):
+	if not _int(d.get("festival"), -1, 39) or not (d.get("festival_multiplier") is float or d.get("festival_multiplier") is int) or not (float(d["festival_multiplier"]) >= 3.0 and float(d["festival_multiplier"]) <= float(params.cap)):
 		return false
 	for key in ["chance_ids", "fortune_ids"]:
 		if not d.get(key) is Array or d[key].size() > 256:

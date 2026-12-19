@@ -1,6 +1,7 @@
 
 class_name CardManager
 extends Node
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 signal card_drawn(deck_type: String, card: Dictionary)
 
@@ -24,6 +25,17 @@ func _ready() -> void:
 func initialize_decks() -> void:
 	chance_cards = load_cards(CHANCE_PATH)
 	fortune_cards = load_cards(FORTUNE_PATH)
+	for pool in [chance_cards,fortune_cards]:
+		for i in range(pool.size()-1,-1,-1):
+			var action := str(pool[i].get("action",""))
+			if action=="move_to" and int(pool[i].get("target",0)) in [11,15,39] and BoardDataManager.city!=0:
+				var tile:=BoardDataManager.get_tile(int(pool[i].target))
+				pool[i].title=("Chuyến xe đến " if tile.type=="station" else "Tham quan ")+str(tile.name).trim_prefix("Bến xe ")
+				pool[i].description="Tiến đến %s."%tile.name
+			if not Rules.card_allowed(action):
+				pool.remove_at(i)
+			elif action=="festival":
+				pool[i]["description"]="Chọn tài sản của bạn, trừ bến xe. Tiền thuê từ ×3 đến ×%d khi tổ chức lại. Chọn ô khác sẽ chuyển lễ hội."%Rules.active.cap
 
 	refill_deck("chance")
 	refill_deck("fortune")

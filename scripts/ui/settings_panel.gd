@@ -40,6 +40,8 @@ func _ready() -> void:
 	tabs.add_theme_stylebox_override("panel", _tab_style(Color("#142B30"), Color("#536D64")))
 	var audio := _settings_tab(tabs, "Âm thanh")
 	var display_page := _settings_tab(tabs, "Màn hình & Map")
+	_dice_tab(_settings_tab(tabs, "Xúc xắc"))
+	_social_tab(_settings_tab(tabs, "Tương tác"))
 	var columns := BoxContainer.new()
 	columns.add_theme_constant_override("separation", 32)
 	display_page.add_child(columns)
@@ -55,14 +57,35 @@ func _ready() -> void:
 	_section(display, "HIỂN THỊ")
 	_section(map, "ĐỒ HỌA BÀN CỜ")
 	slider(audio, "master", "Âm lượng tổng (%)", 0, 100, 1)
-	slider(audio, "music", "Nhạc nền (%)", 0, 100, 1)
-	slider(audio, "sfx", "Thao tác và di chuyển (%)", 0, 100, 1)
-	slider(audio, "events", "Sự kiện và kết quả (%)", 0, 100, 1)
+	var mix := HBoxContainer.new()
+	mix.add_theme_constant_override("separation",32)
+	audio.add_child(mix)
+	var background := VBoxContainer.new()
+	var effects := VBoxContainer.new()
+	for group in [background,effects]:
+		group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		group.add_theme_constant_override("separation",10)
+		mix.add_child(group)
+	slider(background, "music", "Nhạc nền (%)", 0, 100, 1)
+	slider(background, "ambience", "Âm thanh bản đồ (%)", 0, 100, 1)
+	slider(effects, "sfx", "Thao tác và di chuyển (%)", 0, 100, 1)
+	slider(effects, "events", "Sự kiện và kết quả (%)", 0, 100, 1)
 	var listen := HBoxContainer.new()
 	listen.add_theme_constant_override("separation", 12)
 	audio.add_child(listen)
+	if not preview_in_match:
+		var sample := preload("res://scripts/audio/soundscape.gd").new()
+		add_child(sample)
+		var timer := Timer.new()
+		timer.one_shot = true
+		add_child(timer)
+		timer.timeout.connect(sample.fade_out)
+		button(listen,"THỬ BẢN ĐỒ",func():
+			sample.select(3)
+			timer.start(5.0)
+		).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(listen, "THỬ THAO TÁC", func(): AudioManager.play_sfx("dice_land")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button(listen, "THỬ SỰ KIỆN", func(): AudioManager.play_sfx("district")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(listen, "THỬ SỰ KIỆN", func(): AudioManager.play_sfx("ph_tet")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label(display, "Độ phân giải cửa sổ")
 	var resolution := OptionButton.new()
 	for size_value in Settings.SIZES:
@@ -104,8 +127,8 @@ func _ready() -> void:
 	msaa.item_selected.connect(func(_index: int): preview_graphics())
 	sharp_render.toggled.connect(func(_enabled: bool): preview_graphics())
 	var night_fx := CheckButton.new()
-	night_fx.text = "Hiệu ứng động Phố Hội"
-	night_fx.tooltip_text = "Tắt đèn hoa đăng chuyển động và hoạt ảnh sự kiện. Vẫn hiện biểu tượng, viền và tiền thuê."
+	night_fx.text = "Hiệu ứng động bàn cờ"
+	night_fx.tooltip_text = "Tắt chuyển động xe, thuyền, cây, hoa đăng và hoạt ảnh sự kiện. Vẫn hiện biểu tượng, viền và tiền thuê."
 	map.add_child(night_fx)
 	fields["night_fx"] = night_fx
 	night_fx.toggled.connect(func(_enabled: bool): preview_graphics())
@@ -124,6 +147,11 @@ func _ready() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
 	var fit_panel := func():
+		var compact := size.y < 800
+		root.get_child(0).visible = not compact
+		root.add_theme_constant_override("separation",7 if compact else 14)
+		audio.add_theme_constant_override("separation",6 if compact else 14)
+		for i in 2: audio.get_child(i).visible = not compact
 		panel.custom_minimum_size = Vector2(clampf(size.x - 32.0, 280.0, 1160.0), clampf(size.y - 28.0, 360.0, 920.0))
 		columns.vertical = size.x < 820.0
 		footer.vertical = size.x < 760.0
@@ -188,7 +216,7 @@ func slider(parent: VBoxContainer, key: String, title: String, low: float, high:
 	readout.text = str(item.value)
 	item.value_changed.connect(func(v: float):
 		readout.text = str(int(v))
-		if not populating and key in ["master", "music", "sfx", "events"]:
+		if not populating and key in ["master", "music", "sfx", "events", "ambience"]:
 			preview_audio()
 		elif not populating and key in ["map_brightness", "render_quality"]:
 			preview_graphics()
@@ -219,7 +247,7 @@ func populate(source: Dictionary) -> void:
 	populating = false
 
 func preview_audio() -> void:
-	for key in ["master", "music", "sfx", "events"]:
+	for key in ["master", "music", "sfx", "events", "ambience"]:
 		var field: HSlider = fields[key]
 		values[key] = int(field.value)
 	Settings.apply_audio(values)
@@ -276,3 +304,67 @@ func save() -> void:
 	audio_dirty = false
 	graphics_dirty = false
 	status.text = "Đã lưu và áp dụng cài đặt."
+
+func _dice_tab(page: VBoxContainer) -> void:
+	var row := BoxContainer.new()
+	row.size_flags_vertical = SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation",18)
+	page.add_child(row)
+	var controls := VBoxContainer.new()
+	controls.size_flags_horizontal = SIZE_EXPAND_FILL
+	controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	controls.add_theme_constant_override("separation",14)
+	row.add_child(controls)
+	_section(controls,"TỐC ĐỘ TUNG XÚC XẮC")
+	var choice := OptionButton.new()
+	for option in ["Điện ảnh   •   1,25 giây","Nhanh   •   0,54 giây","Tức thì"]:
+		choice.add_item(option)
+	controls.add_child(choice)
+	fields["dice_mode"] = choice
+	var sample := preload("res://scripts/ui/dice_showcase.gd").new()
+	sample.size_flags_horizontal = SIZE_EXPAND_FILL
+	sample.custom_minimum_size.y = 230
+	row.add_child(sample)
+	var fit := func(): row.vertical = size.x<820
+	resized.connect(fit)
+	fit.call()
+	page.visibility_changed.connect(func():
+		if page.is_visible_in_tree(): sample.roll(3,5,2,false)
+	)
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.text = "Trong trận, nhấn Space hoặc bấm vào xúc xắc để bỏ qua. Khi chơi Online, cả phòng vẫn di chuyển cùng lúc."
+	controls.add_child(hint)
+	var test := button(controls,"Tung thử",func():
+		sample.roll(5,5,choice.selected)
+	)
+	UI.night_action(test)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = "Khi tắt hiệu ứng động bàn cờ, game luôn hiện ngay kết quả."
+	page.add_child(note)
+
+func _social_tab(page:VBoxContainer) -> void:
+	page.alignment = BoxContainer.ALIGNMENT_CENTER
+	_section(page,"TƯƠNG TÁC TRÊN BÀN CỜ")
+	var mode := OptionButton.new()
+	for title in ["Bong bóng và động tác 3D","Chỉ bong bóng tĩnh","Tắt hiển thị trên bàn cờ"]:
+		mode.add_item(title)
+	page.add_child(mode)
+	fields["social_mode"] = mode
+	var text := CheckButton.new()
+	text.text = "Hiện tin nhắn tự nhập trong bong bóng"
+	page.add_child(text)
+	fields["social_text"] = text
+	var strip := HBoxContainer.new()
+	strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.add_theme_constant_override("separation",12)
+	page.add_child(strip)
+	for i in 8:
+		var icon := preload("res://scripts/ui/reaction_icon.gd").new(i)
+		icon.custom_minimum_size = Vector2(54,54)
+		strip.add_child(icon)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = "Bấm Biểu cảm hoặc phím E trong trận. Chọn 1–8 để gửi biểu cảm, Shift + 1–8 để gửi câu nhanh. Mỗi lần gửi cách nhau 1,6 giây.\n\nCài đặt chỉ áp dụng trên máy này. Bạn vẫn đọc được tin trong Chat phòng. Tắt hiệu ứng động bàn cờ sẽ giữ bong bóng tĩnh."
+	page.add_child(note)

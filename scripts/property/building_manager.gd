@@ -1,12 +1,14 @@
 
 class_name BuildingManager
 extends Node
+const City = preload("res://scripts/core/city_events.gd")
 
 const MAX_HOUSES: int = 3
 const HOTEL_LEVEL: int = MAX_HOUSES + 1
 const Catalog = preload("res://scripts/pho_hoi/catalog.gd")
 
 signal building_changed(tile_id: int)
+signal built_for(seat: int, tile: int, price: int)
 signal site_animated(point: Vector3, level: int, broken: bool)
 
 @onready var board = $"../Board"
@@ -98,9 +100,10 @@ func get_build_cost(tile_id: int, count: int = 1) -> int:
 		return 0
 
 	if level == MAX_HOUSES:
-		return int(tile.get("hotel_price", 0))
+		return City.construction(int(tile.get("hotel_price", 0)),property_manager.get_owner_id(tile_id))
 
-	return count * int(tile.get("house_price", 0))
+	if level==0 and City.has(property_manager.get_owner_id(tile_id),"sponsor"): count-=1
+	return count * City.construction(int(tile.get("house_price", 0)),property_manager.get_owner_id(tile_id))
 
 
 func is_build_phase() -> bool:
@@ -158,10 +161,11 @@ func get_build_error(
 
 	if level >= HOTEL_LEVEL:
 		return "Đã đạt cấp tối đa"
+	if count<1 or count>(2 if level==0 else 1): return "Số nhà không hợp lệ"
 
 	var cost: int = get_build_cost(tile_id, count)
 
-	if cost <= 0:
+	if cost <= 0 and not (level==0 and count==1 and City.has(player_id,"sponsor")):
 		return "Chưa có dữ liệu giá nâng cấp"
 
 	if not player.can_afford(cost):
@@ -185,13 +189,21 @@ func build(player_id: int, tile_id: int, count: int = 1) -> bool:
 
 	var cost: int = get_build_cost(tile_id, count)
 
-	if not player.remove_money(cost):
+	if cost>0 and not player.remove_money(cost):
 		return false
 
+	if get_level(tile_id)==0: City.spend(player_id,"sponsor")
+	if cost>0: City.spend(player.player_id,"build_coupon")
+	if City.kind==City.FLOAT:
+		var used:int=City.rebates.get(player_id,0)
+		var refund:=mini(150-used,floori(cost*0.2))
+		player.add_money(refund,false)
+		City.rebates[player_id]=used+refund
 	var new_level: int = \
 		get_level(tile_id) + count
 
 	building_levels[tile_id] = new_level
+	built_for.emit(player_id,tile_id,cost)
 	player.record_stat("built", count)
 	if new_level == HOTEL_LEVEL:
 		player.record_stat("hotels_built")
@@ -239,7 +251,7 @@ func update_building_model(tile_id: int, animate: bool = true) -> void:
 		return
 	var owner: PlayerData = player_manager.get_player(property_manager.get_owner_id(tile_id))
 	var stage := Catalog.building_id(kind, tile_id, get_level(tile_id))
-	var signature := "%d:%d:%s" % [owner.player_id, stage, owner.player_color.to_html()] if owner != null else ""
+	var signature := "%d:%d:%d:%s" % [owner.player_id, owner.estate_id, stage, owner.player_color.to_html()] if owner != null else ""
 	if signature == model_signatures.get(tile_id, "") and (owner == null or is_instance_valid(building_models.get(tile_id))):
 		return
 	var old := building_models.get(tile_id) as Node3D
@@ -270,15 +282,12 @@ func update_building_model(tile_id: int, animate: bool = true) -> void:
 	building_models.erase(tile_id)
 	model_signatures.erase(tile_id)
 	var tile := board.get_node_or_null("Tile_%02d" % tile_id) as Node3D
+	if tile != null: tile.set_meta("roof_height",0.0)
 	if tile != null and kind in ["station", "utility"]:
 		var icon := tile.get_node_or_null("TileIcon") as Node3D
 		if icon != null:
 			icon.visible = owner == null
-		if kind == "station":
-			var label := tile.get_node_or_null("TileLabel") as Label3D
-			if label != null:
-				var direction := -1.0 if tile_id > 10 and tile_id < 30 else 1.0
-				label.position.z = (-0.59 if owner == null else -0.06) * direction
+		# Both public services reserve a permanent rear bay for the icon or model.
 	if owner == null:
 		return
 	var root := Node3D.new()
@@ -288,15 +297,31 @@ func update_building_model(tile_id: int, animate: bool = true) -> void:
 	root.rotation_degrees.y = board.get_tile_rotation(tile_id)
 	building_models[tile_id] = root
 	model_signatures[tile_id] = signature
-	var prop := Catalog.model(Catalog.BUILDINGS[stage], owner.player_color)
+	var prop := Catalog.estate(owner.estate_id,stage,owner.player_color)
 	root.add_child(prop)
 	prop.name = "PhoHoi"
-	prop.set_meta("stage", stage)
 	var far := tile_id > 10 and tile_id < 30
 	prop.rotation_degrees.y = 180.0 if far else 0.0
-	prop.position = Vector3(0, 0.015, 0.68 if far else -0.68)
-	# The 2.65 × 2.07 base fits inside the rear strip of a 1.1 × 2.0 tile.
-	prop.scale = Vector3(0.325, 0.245 if stage == HOTEL_LEVEL else 0.27, 0.26)
+	prop.position = Vector3(0, 0.015, 0.693 if far else -0.693)
+	# Width 1.018, depth 0.60. Preserve a small gap between adjacent lots.
+	var height := 0.315
+	if stage == 0: height = 0.365
+	elif stage == HOTEL_LEVEL: height = 0.282
+	# At these two bends the next price is only 55 screen pixels above
+	# the foundation at 1080p. Keep the wider footprint and step down the roof.
+	if tile_id in [9,31]:
+		var caps := [0.270,0.278,0.237,0.210,0.19]
+		height = minf(height,caps[stage])
+		prop.position.z += 0.035
+		prop.position.x += (-0.030 if tile_id == 9 else 0.030)
+	# Give the two inner pairs a little more air at the camera-facing bends.
+	if tile_id in [8,32]:
+		prop.position.x += (0.030 if tile_id == 8 else -0.030)
+		prop.position.z -= 0.019
+	prop.scale = Vector3(0.384, height, 0.290)
+	if tile != null:
+		var roof: float = [2.43,2.24,2.856,3.492,4.172,1.71,1.99,2.20][stage]
+		tile.set_meta("roof_height",height*roof)
 	if not animate or previous == stage:
 		return
 	var final_scale := prop.scale

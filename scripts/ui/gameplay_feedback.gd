@@ -2,6 +2,11 @@ extends CanvasLayer
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
 
+const City := preload("res://scripts/core/city_events.gd")
+const Art := preload("res://scripts/ui/celebration.gd")
+const Rules := preload("res://scripts/core/match_rules.gd")
+var soundscape := preload("res://scripts/audio/soundscape.gd").new()
+var last_event := -1
 var game: Node
 var fx := preload("res://scripts/pho_hoi/board_fx.gd").new()
 var balances: Dictionary = {}
@@ -22,25 +27,19 @@ var completed_color_groups: Dictionary = {}
 var color_group_tiles: Dictionary = {}
 var turn_key: String = ""
 var observed_turn: int = 0
-var transition_banner: PanelContainer
-var banner_priority := 0
+var feed := preload("res://scripts/ui/match_feed.gd").new()
 var finished: bool = false
-var stack: VBoxContainer
 var elapsed: float = 0.0
 
 func setup(source: Node) -> void:
 	game = source
+	add_child(soundscape)
+	soundscape.select(Rules.active.city)
 	game.add_child(fx)
 	game.building_manager.site_animated.connect(fx.construction)
 	layer = 20
-	stack = VBoxContainer.new()
-	add_child(stack)
-	stack.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	stack.offset_left = -240
-	stack.offset_right = 240
-	stack.offset_top = 100
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_theme_constant_override("separation", 4)
+	add_child(feed)
+	feed.setup(game.player_hud)
 	for tile in range(40):
 		var data: Dictionary = BoardDataManager.get_tile(tile)
 		if data.get("type") != "property":
@@ -56,9 +55,6 @@ func setup(source: Node) -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(game):
 		return
-	stack.visible = not game.pause_menu.visible and not game.is_opening_draw()
-	if is_instance_valid(transition_banner):
-		transition_banner.visible = stack.visible and not game.game_over_panel.visible
 	if finished:
 		return
 	elapsed += delta
@@ -79,67 +75,10 @@ func turn_notice(message: String) -> void:
 	notice(text, UI.NIGHT_TEXT, 2.5)
 
 func notice(message: String, color: Color, hold: float = 1.5) -> void:
-	if not is_instance_valid(stack):
-		return
-	while stack.get_child_count() >= 4:
-		var old: Node = stack.get_child(0)
-		stack.remove_child(old)
-		old.queue_free()
-	var label := Label.new()
-	label.text = message
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 19)
-	label.add_theme_color_override("font_color", color)
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", UI.night_panel(UI.NIGHT_BG, 12, Color.TRANSPARENT, 8))
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(chip)
-	chip.add_child(label)
-	chip.modulate.a = 0.0
-	var tween := chip.create_tween()
-	tween.tween_property(chip, "modulate:a", 1.0, 0.12)
-	tween.tween_interval(hold)
-	tween.tween_property(chip, "modulate:a", 0.0, 0.35)
-	tween.tween_callback(chip.queue_free)
+	feed.record(message,color,hold)
 
 func match_banner(title: String, detail: String, tint: Color, priority: int) -> void:
-	if is_instance_valid(transition_banner):
-		if banner_priority > priority:
-			return
-		transition_banner.hide()
-		transition_banner.queue_free()
-	var banner := PanelContainer.new()
-	banner.name = "MatchTransitionBanner"
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.add_theme_stylebox_override("panel", UI.night_panel(UI.NIGHT_BG, 16, tint, 12))
-	add_child(banner)
-	banner.set_anchors_preset(Control.PRESET_CENTER)
-	banner.offset_left = -240
-	banner.offset_right = 240
-	banner.offset_top = -92
-	banner.offset_bottom = -16
-	var content := VBoxContainer.new()
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.add_child(content)
-	for i in range(2):
-		var label := Label.new()
-		label.text = title if i == 0 else detail
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size", 29 if i == 0 else 18)
-		label.add_theme_color_override("font_color", tint if i == 0 else UI.NIGHT_TEXT)
-		content.add_child(label)
-	transition_banner = banner
-	banner_priority = priority
-	banner.modulate.a = 0.0
-	var pulse := banner.create_tween()
-	pulse.tween_property(banner, "modulate:a", 1.0, 0.10)
-	pulse.tween_interval(1.8 if priority > 1 else 1.10)
-	pulse.tween_property(banner, "modulate:a", 0.0, 0.22)
-	pulse.tween_callback(banner.queue_free)
+	feed.record(title+"  ·  "+detail,tint,1.8 if priority>1 else 1.1,priority)
 
 func payment(payer: int, recipient: int, amount: int) -> void:
 	var tokens: Array = game.player_manager.tokens
@@ -151,12 +90,21 @@ func payment(payer: int, recipient: int, amount: int) -> void:
 func money_popup(id: int, amount: int, anchor: Variant = null) -> void:
 	if id >= game.player_manager.tokens.size():
 		return
+	game.get_node("UI/PlayersPanel").flash_cash(id,amount)
+	var player: PlayerData = game.player_manager.get_player(id)
+	if player:
+		feed.record("%s   %s$%d" % [player.player_name,"+" if amount > 0 else "−",absi(amount)],UI.NIGHT_MINT if amount > 0 else UI.NIGHT_DANGER,0)
 	var token: Node3D = game.player_manager.tokens[id]
 	if not is_instance_valid(token):
 		return
 	if token.visible:
 		var actor = game.player_manager.tokens[id].actor
-		actor.react(actor.GAIN if amount > 0 else actor.LOSS)
+		var reaction: int = actor.GAIN if amount > 0 else actor.LOSS
+		if amount < 0 and player:
+			var kind: String = BoardDataManager.get_tile(player.tile_position).get("type","")
+			if kind in ["tax","chance","fortune"] and not game.property_manager.has_owner(player.tile_position):
+				reaction = actor.PENALTY
+		actor.react(reaction)
 	var label := Label3D.new()
 	label.text = ("+" if amount > 0 else "-") + "$" + str(absi(amount))
 	label.modulate = Color("a5d6a7") if amount > 0 else Color("ff8a80")
@@ -178,8 +126,11 @@ func start_reward_popup(id: int, amount: int, new_balance: int = -1) -> void:
 	# show the same START reward again at the pawn's later position.
 	if new_balance >= 0:
 		reconcile_start_reward(id, new_balance)
-	money_popup(id, amount, game.board.to_global(game.board.get_tile_position(0)))
-	AudioManager.play_sfx("money_gain")
+	if amount<=0: return
+	var corner: Vector3 = game.board.to_global(game.board.get_tile_position(0))
+	money_popup(id, amount, corner)
+	fx.start_bonus(corner)
+	AudioManager.play_sfx("ph_start")
 
 
 func reconcile_start_reward(id: int, baseline: int) -> void:
@@ -202,22 +153,11 @@ func property_flash(tile: int, message: String, color: Color) -> void:
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(ring)
-	var label := Label3D.new()
-	label.text = message
-	label.font_size = 56
-	label.pixel_size = 0.006
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.modulate = color
-	label.outline_size = 12
-	label.outline_modulate = Color("14252e")
-	label.position.y = 0.65
-	root.add_child(label)
+	if message.begins_with("LỄ HỘI"):
+		notice(message+"  ·  "+str(BoardDataManager.get_tile(tile).get("name","")),color)
 	var tween := root.create_tween().set_parallel(true)
 	tween.tween_property(ring, "scale", Vector3(1.8, 1.0, 1.8), 0.8)
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.8)
-	tween.tween_property(label, "position:y", 1.25, 1.2)
-	tween.tween_property(label, "modulate:a", 0.0, 0.35).set_delay(0.85)
 	tween.chain().tween_callback(root.queue_free)
 
 func site_event(tile_id: int, action: String) -> void:
@@ -245,9 +185,16 @@ func _debt_cue(initial: bool) -> void:
 		AudioManager.play_sfx("debt_warning")
 
 func observe(initial: bool) -> void:
+	if initial or last_event!=City.kind:
+		last_event = City.kind
+		if not initial and last_event>=0 and last_event<Art.SOUNDS.size() and not finished:
+			AudioManager.play_sfx(Art.SOUNDS[last_event])
+			var ribbon := game.player_hud.get_node_or_null("CityRibbon") as Control
+			if ribbon: Art.new().burst(ribbon,last_event)
 	var gained := false
 	var lost := false
 	var built := false
+	var purchased := false
 	var special_sounds: Dictionary = {}
 	for id in range(game.player_manager.get_player_count()):
 		var p: PlayerData = game.player_manager.get_player(id)
@@ -264,6 +211,7 @@ func observe(initial: bool) -> void:
 		jailed[id] = p.is_in_jail
 		if not initial and p.is_bankrupt and not bool(bankrupt.get(id, false)):
 			special_sounds["bankruptcy"] = true
+			fx.farewell(game.player_manager.tokens[id],p)
 			notice(p.player_name + " — PHÁ SẢN", Color("ff8a80"))
 		balances[id] = p.money
 		bankrupt[id] = p.is_bankrupt
@@ -280,12 +228,17 @@ func observe(initial: bool) -> void:
 			if not initial:
 				if owner != old_owner and owner >= 0:
 					if old_owner < 0:
+						purchased = true
+						var buyer = game.player_manager.tokens[owner].actor
+						buyer.react(buyer.BUILD if level > 0 else buyer.PURCHASE)
 						built = built or level > 0
 						property_flash(tile, "ĐÃ MUA", Color("ffe082"))
 					var p: PlayerData = game.player_manager.get_player(owner)
 					notice(p.player_name + (" nhận " if old_owner >= 0 else " sở hữu ") + name_text, Color("e8d39c"))
 				elif owner >= 0 and level > old_level:
 					built = true
+					var builder = game.player_manager.tokens[owner].actor
+					builder.react(builder.BUILD)
 					property_flash(tile, "NÂNG CẤP", Color("a5d6a7"))
 					notice(name_text + " — " + game.building_manager.get_level_text(tile), Color("a5d6a7"))
 				elif old_owner >= 0 and owner < 0:
@@ -299,17 +252,19 @@ func observe(initial: bool) -> void:
 		AudioManager.play_sfx(str(sound_key))
 	if gained:
 		AudioManager.play_sfx("money_gain")
-	if lost:
-		AudioManager.play_sfx("money_loss")
 	if built:
-		AudioManager.play_sfx("building")
+		AudioManager.play_sfx("ph_upgrade")
+	elif purchased:
+		AudioManager.play_sfx("ph_purchase")
+	elif lost:
+		AudioManager.play_sfx("money_loss")
 	var active: PlayerData = game.player_manager.get_active_player()
 	if active != null:
 		var key: String = str(game.turn_manager.turn_number) + ":" + str(active.player_id)
 		if not initial and key != turn_key and game.turn_manager.current_state != TurnManager.TurnState.GAME_OVER and not game.is_opening_draw():
 			AudioManager.play_sfx("turn_change")
 			if observed_turn > 0 and game.turn_manager.turn_number == observed_turn + 1:
-				match_banner("KẾT THÚC LƯỢT", "Đến lượt " + active.player_name, UI.NIGHT_MINT, 1)
+				match_banner("Lượt %d" % game.turn_manager.turn_number, "Đến lượt " + active.player_name, UI.NIGHT_MINT, 1)
 		turn_key = key
 		observed_turn = game.turn_manager.turn_number
 
@@ -318,17 +273,18 @@ func victory(rows: Array[Dictionary]) -> void:
 		return
 	observe(false)
 	finished = true
+	soundscape.fade_out()
 	AudioManager.duck_music()
 	AudioManager.stop_cue("debt_warning")
 	var won_here := false
 	var names: PackedStringArray = []
 	for row in rows:
-		if int(row.get("rank", 0)) == 1 and not bool(row.get("bankrupt", false)):
+		if int(row.get("rank", 0)) == 1 and (row.has("team") or not bool(row.get("bankrupt", false))):
 			names.append(str(row.get("name", "")))
 			var seat := int(row.get("id", -1))
 			if seat >= 0 and seat < game.player_manager.tokens.size():
 				won_here = won_here or _local_seat(seat)
-				game.player_manager.tokens[seat].actor.gesture(true, 6.0)
+				game.player_manager.tokens[seat].actor.victory()
 	if not names.is_empty():
 		var fireworks := preload("res://scripts/pho_hoi/fireworks.gd").new()
 		fireworks.name = "VictoryFireworks"
@@ -362,6 +318,8 @@ func _refresh_color_bonus(initial: bool) -> void:
 				game.board.add_tile_outline(tile, "DistrictRim", tint.lerp(Color.WHITE, 0.12), 0.016)
 		if not initial and complete:
 			AudioManager.play_sfx("district")
+			var dancer = game.player_manager.tokens[owner].actor
+			dancer.react(dancer.DISTRICT)
 			for tile in tiles:
 				_play_group_glow(tile)
 			var player: PlayerData = game.player_manager.get_player(owner)

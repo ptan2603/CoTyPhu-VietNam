@@ -1,4 +1,5 @@
 extends Control
+const Rules = preload("res://scripts/core/match_rules.gd")
 signal closed
 
 const UI = preload("res://scripts/ui/ui_theme.gd")
@@ -10,7 +11,14 @@ const GOLD := Color("#f7c472")
 const MINT := Color("#7ce0c6")
 const SOFT := Color("#bcd0d9")
 const FIELD := Color("#14242f")
-const TABS := ["Tổng quan","Xếp hạng","Lịch sử","Thành tích","Hồ sơ & dữ liệu"]
+const Highlights := preload("res://scripts/core/match_highlights.gd")
+const Seal := preload("res://scripts/ui/medal_seal.gd")
+var medal_filter := 0
+var medal_page := 0
+var deal_filter := -1
+var individual_deals := false
+var demo := false
+const TABS := ["Tổng quan","Xếp hạng","Lịch sử","Thành tích","Hồ sơ & dữ liệu","Giao dịch"]
 var book := {}
 var mine := ""
 var scope := 0
@@ -32,8 +40,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UI.night()
-	mine = League.my_key()
-	book = League.load_book()
+	if not demo:
+		mine = League.my_key()
+		book = League.load_book()
 	if not book.get("matches",[]).is_empty():
 		scope = int(book.matches[0].scope)
 	frame = PanelContainer.new()
@@ -41,7 +50,7 @@ func _ready() -> void:
 	frame.add_theme_stylebox_override("panel",UI.night_panel(Color("#0e1b25"),24,Color("#627577"),26))
 	var box := _col(frame,16)
 	var head := _row(box,16)
-	_text(head,"PHỐ HỘI",23,GOLD)
+	_text(head,"DỮ LIỆU MẪU" if demo else "PHỐ HỘI",23,GOLD)
 	_text(head,"Thống kê & xếp hạng",32,UI.NIGHT_TEXT,true)
 	modes = OptionButton.new()
 	for item in League.SCOPES:
@@ -55,6 +64,7 @@ func _ready() -> void:
 	for i in TABS.size():
 		var b := _button(nav,TABS[i],_page.bind(i))
 		tabs.append(b)
+		if demo and i==4: b.hide()
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -130,6 +140,8 @@ func _change_scope(value: int) -> void:
 	modes.select(scope)
 	selected = mine
 	history_index = 0
+	medal_page = 0
+	individual_deals = false
 	games = book.get("matches",[]).filter(func(e): return e.scope == scope)
 	members = League.table(games,scope)
 	_page(page)
@@ -152,10 +164,16 @@ func _page(index: int) -> void:
 	status.text = "Lưu trên máy này    •    %d trận %s đã kết thúc    •    Chỉ tính kết quả chi tiết từ v2.3.0" % [games.size(),League.SCOPES[scope]]
 	if book.is_empty():
 		status.text = "Không đọc được tệp thống kê và bản dự phòng. Dữ liệu cũ được giữ nguyên."
+	if demo:
+		status.text = "Dữ liệu minh họa   •   1–3 đổi chế độ    /    A thành tích    /    G giao dịch    /    L lịch sử    /    F8 dừng"
 	if page == 4:
+		if demo: return
 		_profile()
 		return
 	if games.is_empty():
+		if page == 3:
+			_medals({})
+			return
 		var empty := _card(body)
 		var portraits := _row(empty,12)
 		portraits.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -163,14 +181,14 @@ func _page(index: int) -> void:
 			portraits.add_child(Catalog.portrait(i,112))
 		_text(empty,"Chưa có trận %s hoàn tất" % League.SCOPES[scope],28,GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_text(empty,"Chơi hết một trận hoặc nhập tệp kết quả của nhóm. Lịch sử Offline cũ nằm trong Hồ sơ & dữ liệu.",20,SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_button(empty,"Mở hồ sơ & dữ liệu",_page.bind(4)).size_flags_horizontal = SIZE_SHRINK_CENTER
-		if page == 3:
-			_medals({})
+		if not demo: _button(empty,"Mở hồ sơ & dữ liệu",_page.bind(4)).size_flags_horizontal = SIZE_SHRINK_CENTER
 		return
 	if page == 1:
 		_ranking()
 	elif page == 2:
 		_history()
+	elif page == 5:
+		_transactions(false)
 	else:
 		var current := _person()
 		if page == 0:
@@ -202,6 +220,7 @@ func _person() -> Dictionary:
 	return r
 
 func _pick(index: int) -> void:
+	medal_page=0
 	selected = members[index].key
 	_page(page if page != 1 else 0)
 
@@ -240,28 +259,115 @@ func _overview(r: Dictionary) -> void:
 			break
 	_text(recent,"Chọn một trận để xem biểu đồ tài sản và kết quả từng người.",17,SOFT)
 
+func _filter_medals(value: int) -> void:
+	medal_filter = value
+	_medal_page(0)
+
+func _medal_page(value: int) -> void:
+	medal_page = value
+	_page(3)
+
+func _linked_match(key: String) -> void:
+	for i in games.size():
+		if games[i].id==key:
+			_open_history(i)
+			return
+
 func _medals(r: Dictionary) -> void:
+	var unlocked: Dictionary = r.get("unlocks",{})
+	var line := _row(body)
+	_text(line,"%d / %d   HUY HIỆU" % [unlocked.size(),League.MEDALS.size()],21,GOLD,true)
+	var subset := []
+	for i in League.MEDALS.size():
+		if medal_filter==0 or (medal_filter==1 and unlocked.has(i)) or (medal_filter==2 and not unlocked.has(i)):
+			subset.append(i)
+	for i in 3:
+		var tab := _button(line,["Tất cả","Đã đạt","Đang theo đuổi"][i],_filter_medals.bind(i))
+		if medal_filter==i: UI.night_action(tab)
+	var pages := maxi(1,ceili(subset.size()/6.0))
+	medal_page = clampi(medal_page,0,pages-1)
+	_button(line,"‹",_medal_page.bind(medal_page-1)).disabled=medal_page==0
+	_text(line,"%d / %d" % [medal_page+1,pages],18,SOFT)
+	_button(line,"›",_medal_page.bind(medal_page+1)).disabled=medal_page+1>=pages
+	if subset.is_empty():
+		_text(body,"Bạn đã đạt đủ các mốc." if medal_filter==2 else "Chưa có huy hiệu ở chế độ này.",21,SOFT)
+		return
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation",14)
 	grid.add_theme_constant_override("v_separation",12)
 	body.add_child(grid)
-	for rule in League.MEDALS:
+	for i in subset.slice(medal_page*6,medal_page*6+6):
+		var rule: Array = League.MEDALS[i]
 		var count := int(r.get(rule[2],0))
-		var unlocked: bool = count >= rule[3]
-		var card := _card(grid, Color("#203e3c") if unlocked else FIELD)
-		var head := _row(card)
-		_text(head,rule[0],22,GOLD if unlocked else UI.NIGHT_TEXT,true)
-		_text(head,"Đã đạt" if unlocked else "%d / %d" % [count,rule[3]],18,MINT if unlocked else SOFT)
-		_text(card,"%s   ·   %d"%[rule[1],rule[3]],18,SOFT)
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size.y = 9
-		bar.show_percentage = false
-		bar.max_value = rule[3]
-		bar.value = count
-		bar.add_theme_stylebox_override("background",UI.night_panel(UI.NIGHT_BG,4,Color.TRANSPARENT,0))
-		bar.add_theme_stylebox_override("fill",UI.night_panel(GOLD if unlocked else MINT,4,Color.TRANSPARENT,0))
-		card.add_child(bar)
+		var done := unlocked.has(i)
+		var card := _card(grid,Color("1b3a3a") if done else FIELD)
+		card.custom_minimum_size.y=111
+		var row := _row(card,15)
+		row.add_child(Seal.new(i,done))
+		var box := _col(row,5)
+		box.size_flags_horizontal=SIZE_EXPAND_FILL
+		var head := _row(box)
+		_text(head,rule[0],22,GOLD if done else UI.NIGHT_TEXT,true)
+		_text(head,"Đã đạt" if done else ("×%s / ×6"%str(count/10.0) if i==12 else "%d / %d"%[count,rule[3]]),18,MINT if done else SOFT)
+		var caption: String = rule[1]+("   ·   %d"%rule[3] if i<8 else "")
+		_text(box,caption,18,SOFT,true)
+		if done:
+			var link := _button(box,"Xem trận    •    "+_stamp(int(unlocked[i].ended)),_linked_match.bind(unlocked[i].id))
+			link.custom_minimum_size.y=33
+			link.add_theme_font_size_override("font_size",16)
+			link.add_theme_color_override("font_color",MINT)
+		else:
+			var bar := ProgressBar.new()
+			bar.custom_minimum_size.y = 11
+			bar.show_percentage = false
+			bar.max_value = rule[3]
+			bar.value = count
+			bar.add_theme_stylebox_override("background",UI.night_panel(UI.NIGHT_BG,5,Color.TRANSPARENT,0))
+			bar.add_theme_stylebox_override("fill",UI.night_panel(MINT,5,Color.TRANSPARENT,0))
+			box.add_child(bar)
+	_text(body,"Mốc được tính riêng theo chế độ. Chọn ngày đạt để xem lại kết quả trận đó.",17,SOFT)
+
+func _deals_filter(value: int) -> void:
+	deal_filter = value
+	_page(page)
+
+func _open_deals(idx: int) -> void:
+	history_index=idx
+	individual_deals=true
+	_page(2)
+
+func _transactions(single: bool) -> void:
+	var line := _row(body)
+	_text(line,"GIAO DỊCH LỚN NHẤT   /   "+("TRẬN NÀY" if single else League.SCOPES[scope].to_upper()),20,GOLD,true)
+	for i in range(-1,4):
+		var filter := _button(line,"Tất cả" if i<0 else Highlights.TYPES[i],_deals_filter.bind(i))
+		if deal_filter==i: UI.night_action(filter)
+	var source := [games[history_index]] if single else games
+	var top := Highlights.best(source,deal_filter)
+	if top.is_empty():
+		var empty := _card(body)
+		var old: bool = single and not games[history_index].has("highlights")
+		_text(empty,"Bản cũ chưa ghi từng khoản giao dịch." if old else "Chưa ghi nhận giao dịch phù hợp.",23,GOLD)
+		_text(empty,"Từ v3.6, chủ phòng hoặc máy chơi Offline ghi các khoản thực trả trong trận.",18,SOFT)
+	for k in top.size():
+		var idx := int(top[k][0])
+		var d: Array = top[k][1]
+		var e: Dictionary = source[idx]
+		var box := _card(body,Color("1c3c40") if k==0 else FIELD)
+		var row := _row(box,16)
+		_text(row,"#%d"%(k+1),23,GOLD).custom_minimum_size.x=45
+		var amount := _text(row,"$%d"%int(d[5]),24,GOLD if k==0 else MINT)
+		amount.custom_minimum_size.x=136
+		var detail := _col(row,3)
+		detail.size_flags_horizontal=SIZE_EXPAND_FILL
+		_text(detail,Highlights.describe(e,d),20,UI.NIGHT_TEXT,true)
+		_text(detail,"%s   /   %s   •   %s   •   %s"%[Highlights.TYPES[int(d[0])],Highlights.place(e),Rules.NAMES[int(e.mode)],_stamp(int(e.ended))],17,SOFT,true)
+		if not single: _button(row,"Xem trận",_open_deals.bind(idx))
+	var help := "Tối đa 5 khoản cao nhất cho mỗi bộ lọc. Thanh lý được tính riêng từng tài sản."
+	if single and games[history_index].get("highlights",{}).get("partial",false):
+		help = "Trận này mở từ bản lưu cũ. Chỉ có giao dịch kể từ lúc tiếp tục bằng v3.6."
+	_text(body,help,17,SOFT)
 
 func _ranking() -> void:
 	_text(body,"Xếp theo số trận thắng, sau đó đến tỷ lệ thắng và tổng tài sản cao nhất khi kết thúc trận. Hòa hạng nhất tính riêng.",18,SOFT)
@@ -293,6 +399,7 @@ func _ranking() -> void:
 
 func _open_history(idx: int) -> void:
 	history_index = idx
+	individual_deals = false
 	_page(2)
 
 func _history() -> void:
@@ -302,16 +409,21 @@ func _history() -> void:
 	picker.fit_to_longest_item = false
 	picker.size_flags_horizontal = SIZE_EXPAND_FILL
 	for item in games:
-		picker.add_item("%s    •    %s    •    %d vòng    •    %s" % [_stamp(item.ended),"Sinh tồn" if item.mode==0 else "Giới hạn thời gian",item.rounds,_duration(item.seconds)])
+		picker.add_item("%s   •   %s   •   %s   •   %d vòng   •   %s" % [_stamp(item.ended),Highlights.place(item),Rules.NAMES[int(item.mode)],item.rounds,_duration(item.seconds)])
 	picker.select(history_index)
-	picker.item_selected.connect(_open_history)
+	picker.item_selected.connect(_open_deals if individual_deals else _open_history)
 	head.add_child(picker)
-	_button(head,"Mới hơn",_open_history.bind(history_index-1)).disabled = history_index==0
-	_button(head,"Cũ hơn",_open_history.bind(history_index+1)).disabled = history_index+1==games.size()
+	_button(head,"Biểu đồ & kết quả" if individual_deals else "Giao dịch",_open_history.bind(history_index) if individual_deals else _open_deals.bind(history_index))
+	var navigate := _open_deals if individual_deals else _open_history
+	_button(head,"Mới hơn",navigate.bind(history_index-1)).disabled = history_index==0
+	_button(head,"Cũ hơn",navigate.bind(history_index+1)).disabled = history_index+1==games.size()
+	if individual_deals:
+		_transactions(true)
+		return
 	var plot := _card(body)
 	_text(plot,"TỔNG TÀI SẢN   •   Chọn nhân vật và rê chuột lên biểu đồ để xem từng vòng",18,GOLD)
 	Chart.add_to(plot,entry)
-	var reasons := {"survival":"Sinh tồn","time_limit":"Hết thời gian","station_monopoly":"Độc quyền bến xe","other":"Kết thúc"}
+	var reasons := Rules.REASONS
 	_text(body,"KẾT QUẢ    /    " + str(reasons[entry.reason]),18,MINT)
 	for row in entry.rows:
 		var line := _row(body,14)

@@ -18,6 +18,20 @@ var deck_label: Label
 var title_label: Label
 var description_label: Label
 var confirm_button: Button
+var deck_title:=""
+var choice:=0
+var options:=GridContainer.new()
+const Market=preload("res://scripts/cards/market_cards.gd")
+const Art=preload("res://scripts/ui/celebration.gd")
+
+func enable_choice(enabled:bool)->void:
+	confirm_button.disabled=not enabled
+	for b in options.get_children(): b.disabled=not enabled
+
+func _choose(index:int)->void:
+	if not visible or confirm_button.disabled: return
+	choice=index
+	_on_confirm_pressed()
 
 
 # Original vector illustration, drawn directly in Godot so it stays sharp
@@ -51,11 +65,18 @@ class CardMedallion extends Control:
 			_diamond(c + Vector2(side * radius * 0.58, -radius * 0.36), 5.0, tint)
 			_diamond(c + Vector2(side * radius * 0.57, radius * 0.38), 3.0, tint)
 		match action:
-			"receive_money", "pay_money", "tourism_grant", "rent_coupon":
+			"box":
+				draw_rect(Rect2(c+Vector2(-26,-7),Vector2(52,34)),tint)
+				draw_rect(Rect2(c+Vector2(-30,-15),Vector2(60,12)),outline)
+				draw_rect(Rect2(c+Vector2(-4,-15),Vector2(8,42)),ink)
+				for s in [-1,1]:
+					draw_arc(c+Vector2(10*s,-23),10,0,TAU,24,outline,4,true)
+				_diamond(c+Vector2(0,-16),7,FOIL)
+			"relief","savings","lottery","invest","cashback","lucky","magnet","preserve","delay","receive_money", "pay_money", "tourism_grant", "rent_coupon", "dividend", "double_go", "rent_pass":
 				_coin(c, radius, outline)
-			"move_to", "move_relative", "visit_festival":
+			"rewind","taxi","flight","traffic","move_to", "move_relative", "visit_festival", "teleport", "swap":
 				_compass(c, radius, outline)
-			"protect_property", "repair", "emergency_repair", "building_grant", "gift_property":
+			"gold","damage","crew","sponsor","violation","protect_property", "repair", "emergency_repair", "building_grant", "gift_property", "build_coupon", "insurance":
 				_roof(c, radius, outline)
 			_:
 				_lantern(c, radius, outline)
@@ -178,6 +199,7 @@ func create_interface() -> void:
 	description_label.custom_minimum_size.y = 22
 	rules_content.add_child(description_label)
 
+	content.add_child(options)
 	confirm_button = Button.new()
 	confirm_button.text = "XÁC NHẬN"
 	confirm_button.custom_minimum_size.y = 44
@@ -197,21 +219,44 @@ func _make_label(font_size: int, color: Color, wrap: bool = false) -> Label:
 
 
 func show_card(deck_type: String, card: Dictionary, bot_name: String = "") -> void:
+	if card.get("action")=="move_to" and int(card.get("target",-1))==0:
+		card=card.duplicate()
+		card.description="Về ô Xuất phát và nhận thưởng theo luật hiện tại."
 	var chance := deck_type == "chance"
 	var deck_ink := CHANCE_INK if chance else FORTUNE_INK
 	var deck_tint := CHANCE_LIGHT if chance else FORTUNE_LIGHT
 	deck_label.text = "CƠ HỘI" if chance else "KHÍ VẬN"
 	if not bot_name.is_empty():
 		deck_label.text += "  •  " + bot_name
+	deck_title=deck_label.text
 	card_style.border_color = deck_tint
 	name_style.bg_color = deck_ink
 	name_style.border_color = deck_tint
 	artwork.set_card(deck_ink, deck_tint, str(card.get("action", "")))
 	title_label.text = str(card.get("title", ""))
 	description_label.text = str(card.get("description", ""))
+	choice=0
+	for b in options.get_children():
+		options.remove_child(b)
+		b.queue_free()
+	var picks:Array=Market.CHOICES.get(str(card.get("action","")),[])
+	options.visible=not picks.is_empty() and bot_name.is_empty()
+	options.columns=clampi(picks.size(),1,4)
+	for i in picks.size():
+		var b:=Button.new()
+		b.text=picks[i]
+		b.custom_minimum_size.y=42
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		UI.night_action(b)
+		b.pressed.connect(_choose.bind(i))
+		options.add_child(b)
+	if not bot_name.is_empty() and not picks.is_empty(): choice=randi_range(0,picks.size()-1)
 	confirm_button.disabled = false
-	confirm_button.visible = bot_name.is_empty()
+	confirm_button.visible = bot_name.is_empty() and picks.is_empty()
 	show()
+	for old in artwork.get_children(): old.queue_free()
+	Art.new().burst(artwork,Art.CHANCE if chance else Art.FORTUNE)
+	if options.visible: options.get_child(0).grab_focus()
 	if confirm_button.visible:
 		confirm_button.grab_focus()
 

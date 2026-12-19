@@ -7,6 +7,9 @@ signal data_changed
 var player_id: int = 0
 var player_name: String = ""
 var character_id: int = 0
+var classic_estate := false
+var estate_id: int:
+	get: return -1 if classic_estate else character_id
 var player_color: Color = Color.WHITE
 
 var money: int = 1500

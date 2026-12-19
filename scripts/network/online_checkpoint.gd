@@ -1,6 +1,10 @@
 extends RefCounted
+const City = preload("res://scripts/core/city_events.gd")
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 const SAVE := "user://online_match_v1.save"
+const ORIGINAL := SAVE
+const Slots = preload("res://scripts/core/save_slots.gd")
 const BACKUP := "user://online_match_v1.bak"
 const PROFILE := "user://online_player_v1.id"
 const VERSION := 1
@@ -28,57 +32,23 @@ static func get_profile() -> String:
 
 
 static func has_file() -> bool:
-	return FileAccess.file_exists(SAVE) or FileAccess.file_exists(BACKUP)
-
+	return not Slots.latest(true).is_empty()
 
 static func load_match() -> Dictionary:
-	var data := _read(SAVE)
-	return data if not data.is_empty() else _read(BACKUP)
-
+	return Slots.latest(true).get("data",{})
 
 static func _read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null or f.get_length() < 4 or f.get_length() > MAX_BYTES:
 		return {}
 	var value: Variant = f.get_var(false)
-	return value if f.get_error() == OK and value is Dictionary and _valid(value) else {}
+	if f.get_error() != OK or not value is Dictionary or not _valid(value): return {}
+	preload("res://scripts/pho_hoi/identity.gd").update_roster(value.roster, "character_id")
+	return value
 
 
-static func save_match(data: Dictionary) -> Error:
-	if not _valid(data):
-		return ERR_INVALID_DATA
-	var tmp := SAVE + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		return FileAccess.get_open_error()
-	f.store_var(data, false)
-	f.flush()
-	var error := f.get_error()
-	f.close()
-	if error != OK or _read(tmp).is_empty():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
-		return error if error != OK else ERR_FILE_CORRUPT
-	var dest := ProjectSettings.globalize_path(SAVE)
-	var backup := ProjectSettings.globalize_path(BACKUP)
-	var staging := ProjectSettings.globalize_path(tmp)
-	if FileAccess.file_exists(SAVE):
-		if not _read(SAVE).is_empty():
-			if FileAccess.file_exists(BACKUP):
-				error = DirAccess.remove_absolute(backup)
-				if error != OK:
-					DirAccess.remove_absolute(staging)
-					return error
-			error = DirAccess.rename_absolute(dest, backup)
-		else:
-			error = DirAccess.remove_absolute(dest)
-		if error != OK:
-			DirAccess.remove_absolute(staging)
-			return error
-	error = DirAccess.rename_absolute(staging, dest)
-	if error != OK and FileAccess.file_exists(BACKUP):
-		DirAccess.rename_absolute(backup, dest)
-	return error
-
+static func save_match(data: Dictionary, title: String = "", id: String = "", auto: bool = false, picture: PackedByteArray = PackedByteArray()) -> Error:
+	return Slots.put(true,data,title,id,auto,picture)
 
 static func _valid(data: Dictionary) -> bool:
 	if data.get("version") != VERSION or not data.get("roster") is Array or not data.get("snapshot") is Dictionary:
@@ -101,7 +71,7 @@ static func _valid(data: Dictionary) -> bool:
 				return false
 	if not snap.get("players") is Array or snap["players"].size() != roster.size() or not snap.get("results") is Array:
 		return false
-	if snap.get("mode") not in [0, 1] or not _int_between(snap.get("time_limit_minutes"), 1, 180) or not _int_between(snap.get("active_player_id"), 0, roster.size() - 1):
+	if not _int_between(snap.get("mode"),0,Rules.NAMES.size()-1) or not _int_between(snap.get("time_limit_minutes"), 1, 180) or not _int_between(snap.get("active_player_id"), 0, roster.size() - 1):
 		return false
 	for key in ["turn", "round", "doubles_count", "festival_tile", "action_revision"]:
 		if not snap.get(key) is int:
@@ -117,6 +87,13 @@ static func _valid(data: Dictionary) -> bool:
 		return false
 	if not _int_between(data.get("starting_money", 1500), 100, 50000):
 		return false
+	var params: Variant = snap.get("rules",Rules.BASE)
+	if not Rules.valid(params) or params.get("city",0)==5 or not Rules.error(snap.mode,data.get("starting_money",1500),roster.size(),params).is_empty(): return false
+	if snap.has("city") and (not snap.get("round") is int or not City.valid(snap.city,snap.round,roster.size(),params)): return false
+	if snap.has("highlights"):
+		if not preload("res://scripts/core/match_highlights.gd").valid(snap.highlights,roster.size(),snap.round): return false
+		if snap.highlights.city!=params.get("city",0): return false
+	if snap.festival_multiplier<3.0 or snap.festival_multiplier>params.cap: return false
 	var profiles: Dictionary = {}
 	var colors: Dictionary = {}
 	var characters: Dictionary = {}
@@ -129,8 +106,9 @@ static func _valid(data: Dictionary) -> bool:
 		if not _int_between(color, 0, 5) or colors.has(color):
 			return false
 		colors[color] = true
+		if member.has("classic") and not member.classic is bool: return false
 		var character: Variant = member.get("character_id", seat)
-		if not _int_between(character, 0, 7) or characters.has(character):
+		if not _int_between(character, 0, preload("res://scripts/pho_hoi/identity.gd").LEGACY_COUNT-1) or characters.has(character):
 			return false
 		characters[character] = true
 		if not row is Dictionary or row.get("player_id") != seat or row.get("player_name") != member["name"] or not _int_between(row.get("tile_position"), 0, 39):

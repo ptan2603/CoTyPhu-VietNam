@@ -1,8 +1,12 @@
 
 class_name PropertyManager
 extends Node
+const City = preload("res://scripts/core/city_events.gd")
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 signal ownership_changed(tile_id: int)
+signal purchased(seat: int, tile: int, price: int)
+signal sold(seat: int, tile: int, price: int)
 
 @onready var player_manager = $"../PlayerManager"
 @onready var board = $"../Board"
@@ -40,6 +44,12 @@ func is_purchasable(tile_id: int) -> bool:
 
 
 func get_price(tile_id: int) -> int:
+	var base:=get_list_price(tile_id)
+	if City.kind==City.SHOP and BoardDataManager.get_tile(tile_id).get("type")=="property":
+		return ceili(base*0.8)
+	return base
+
+func get_list_price(tile_id: int) -> int:
 	var tile: Dictionary = \
 		BoardDataManager.get_tile(tile_id)
 
@@ -61,7 +71,7 @@ func get_rent_at_level(tile_id: int, level: int) -> int:
 	var base: int = _get_rent_at_level_base(tile_id, level)
 	var effects = get_node_or_null("../PropertyEffectManager")
 	if effects != null:
-		return floori(base * effects.rent_multiplier(tile_id) + 0.000001)
+		return floori(base * effects.rent_multiplier(tile_id,level) + 0.000001)
 	return base
 
 
@@ -93,7 +103,7 @@ func _get_rent_at_level_base(
 	else:
 		base_rent = maxi(
 			1,
-			int(get_price(tile_id) * 0.1)
+			int(get_list_price(tile_id) * 0.1)
 		)
 
 	if tile_type in ["station", "utility"]:
@@ -126,7 +136,7 @@ func _get_rent_at_level_base(
 	var owner_id: int = get_owner_id(tile_id)
 
 	if has_color_bonus(owner_id, tile_id):
-		rent *= 2
+		rent = roundi(rent * Rules.active.bonus / 10.0)
 
 	return rent
 
@@ -156,12 +166,16 @@ func buy_property(player_id: int, tile_id: int, level: int = 0) -> bool:
 	if not can_buy(player_id, tile_id, level):
 		return false
 	var player: PlayerData = player_manager.get_player(player_id)
-	if not player.remove_money(get_price(tile_id)):
+	var price := get_price(tile_id)
+	if not player.remove_money(price):
 		return false
 	property_owners[tile_id] = player_id
 	if str(BoardDataManager.get_tile(tile_id).get("type", "")) == "property":
 		player.property_purchase_count += 1
+		if City.kind==City.WALK: player.add_money(50)
+		if City.spend(player_id,"cashback"): player.add_money(mini(150,floori(price*0.3)),false)
 	player.add_property(tile_id)
+	purchased.emit(player_id,tile_id,price)
 	update_ownership_marker(tile_id)
 	ownership_changed.emit(tile_id)
 	return true
@@ -277,14 +291,16 @@ func get_asset_value(tile_id: int) -> int:
 		return 0
 	var tile: Dictionary = BoardDataManager.get_tile(tile_id)
 	var level: int = clampi(building_manager.get_level(tile_id), 0, BuildingManager.HOTEL_LEVEL)
-	var value: int = get_price(tile_id)
+	var value: int = get_list_price(tile_id)
 	value += mini(level, BuildingManager.MAX_HOUSES) * maxi(0, int(tile.get("house_price", 0)))
 	if level == BuildingManager.HOTEL_LEVEL:
 		value += maxi(0, int(tile.get("hotel_price", 0)))
 	return value
 
 func get_liquidation_value(tile_id: int) -> int:
-	return floori(get_asset_value(tile_id) * 0.7)
+	var rate:int=Rules.active.sale
+	if City.has(get_owner_id(tile_id),"preserve"): rate=mini(100,rate+15)
+	return floori(get_asset_value(tile_id) * rate / 100.0)
 
 func get_liquidatable_tiles(player_id: int) -> Array[int]:
 	var result: Array[int] = []
@@ -312,10 +328,12 @@ func liquidate_properties(player_id: int, tile_ids: Array[int]) -> int:
 		seen.append(tile_id)
 		total += get_liquidation_value(tile_id)
 	for tile_id in seen:
+		sold.emit(player_id,tile_id,get_liquidation_value(tile_id))
 		property_owners.erase(tile_id)
 		player.remove_property(tile_id)
 		update_ownership_marker(tile_id)
 		ownership_changed.emit(tile_id)
+	City.spend(player_id,"preserve")
 	player.record_stat("liquidated", seen.size())
 	player.add_money(total, false)
 	return total
@@ -354,6 +372,10 @@ func count_owned_type(player_id: int, tile_type: String) -> int:
 			count += 1
 	return count
 
+func get_prospective_rent(tile_id:int, player_id:int) -> int:
+	var base:=get_transport_utility_rent(tile_id,player_id,true)
+	return floori(base*City.rent(tile_id))
+
 func get_transport_utility_rent(tile_id: int, owner_id: int, prospective: bool = false) -> int:
 	var kind: String = str(BoardDataManager.get_tile(tile_id).get("type", ""))
 	var count: int = count_owned_type(owner_id, kind)
@@ -367,6 +389,7 @@ func get_transport_utility_rent(tile_id: int, owner_id: int, prospective: bool =
 	return 0
 
 func get_station_winner() -> int:
+	if not Rules.active.stations: return -1
 	for player in player_manager.players:
 		if not player.is_bankrupt and count_owned_type(player.player_id, "station") == 4:
 			return player.player_id

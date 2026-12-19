@@ -17,6 +17,7 @@ var summary: Label
 var buy_button: Button
 var skip_button: Button
 var stake: TextureRect
+var heading_action: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,7 +46,8 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	margin.add_child(content)
-	content.add_child(_stage_caption("MUA TÀI SẢN", 15, Color("#D8B477")))
+	heading_action = _stage_caption("MUA TÀI SẢN", 15, Color("#D8B477"))
+	content.add_child(heading_action)
 	heading = Label.new()
 	heading.add_theme_font_size_override("font_size", 27)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -90,12 +92,14 @@ func show_property(tile: Dictionary, player: PlayerData, manager: PropertyManage
 	current_tile = player.tile_position
 	heading.text = str(tile.get("name", ""))
 	var kind := str(tile.get("type", ""))
+	var style := Catalog.estate_id(player.estate_id,Catalog.building_id(kind,current_tile,0))
+	heading_action.text = "MUA TÀI SẢN" + ("    •    " + Catalog.ESTATE_NAMES[style] if style>=0 else "")
 	stake.visible = kind in ["station", "utility"]
-	stake.texture = Catalog.CARDS[Catalog.building_id(kind, current_tile, 0)]
+	stake.texture = Catalog.estate_card(player.estate_id,Catalog.building_id(kind, current_tile, 0))
 	var price: int = properties.get_price(current_tile)
 	var rent: int = properties.get_rent_at_level(current_tile, 0)
 	if kind in ["station", "utility"]:
-		rent = properties.get_transport_utility_rent(current_tile, player.player_id, true)
+		rent = properties.get_prospective_rent(current_tile, player.player_id)
 	details.text = "Giá mua: $%d\nTiền thuê: $%d\nTiền mặt: $%d" % [price, rent, player.money]
 	if kind == "property":
 		details.text += "\nChỉ mua đất. Xây nhà khi quay lại và dừng trên ô của bạn."
@@ -103,7 +107,7 @@ func show_property(tile: Dictionary, player: PlayerData, manager: PropertyManage
 	buy_button.disabled = not properties.can_buy(player.player_id, current_tile, 0)
 	track.visible = kind == "property"
 	if track.visible:
-		show_stages(track, -1, price, 0 if not buy_button.disabled else -1)
+		show_stages(track, -1, price, 0 if not buy_button.disabled else -1, -1, player.estate_id)
 	summary.text = "Sau khi mua: $%d" % (player.money - price) if not buy_button.disabled else "Chưa đủ điều kiện mua."
 	decision_pending = true
 	show()
@@ -133,7 +137,7 @@ static func construction_track(parent: BoxContainer) -> GridContainer:
 	return track
 
 
-static func show_stages(track: GridContainer, current: int, cost: int, primary: int, alternate: int = -1) -> void:
+static func show_stages(track: GridContainer, current: int, cost: int, primary: int, alternate: int = -1, character: int = -1, pair_price:int=-1) -> void:
 	for old in track.get_children():
 		track.remove_child(old)
 		old.queue_free()
@@ -154,7 +158,7 @@ static func show_stages(track: GridContainer, current: int, cost: int, primary: 
 		var name_line := _stage_caption(names[stage], 17, UI.NIGHT_TEXT)
 		column.add_child(name_line)
 		var diagram := TextureRect.new()
-		diagram.texture = Catalog.CARDS[stage]
+		diagram.texture = Catalog.estate_card(character,stage)
 		diagram.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		diagram.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		diagram.custom_minimum_size = Vector2(68, 76)
@@ -166,7 +170,7 @@ static func show_stages(track: GridContainer, current: int, cost: int, primary: 
 		var state := "Hiện tại" if is_current else ("Đã qua" if current > stage else "Chưa mở")
 		if is_choice:
 			var charges: int = 1 if current < 0 or stage == primary else stage - current
-			state = "$%d" % (cost * charges)
+			state = "$%d" % (pair_price if charges==2 and pair_price>=0 else cost*charges)
 		column.add_child(_stage_caption(state, 14, tint if is_current or is_choice else Color("#B9C5CD")))
 
 

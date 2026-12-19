@@ -1,6 +1,7 @@
 
 class_name TurnManager
 extends Node
+const Rules = preload("res://scripts/core/match_rules.gd")
 
 signal state_changed(new_state: int)
 signal game_finished(reason: String)
@@ -19,7 +20,7 @@ enum TurnState {
 @onready var player_manager = $"../PlayerManager"
 @onready var properties: PropertyManager = $"../PropertyManager"
 
-enum GameMode { SURVIVAL, TIMED }
+enum GameMode { SURVIVAL, TIMED, FAST, WEALTH, DISTRICTS, ROUNDS, TEAMS }
 
 @export var game_mode: GameMode = GameMode.SURVIVAL
 @export_range(1, 180, 1) var time_limit_minutes: int = 60
@@ -158,9 +159,9 @@ func register_dice(
 	dice_2: int
 ) -> bool:
 
-	rolled_double = dice_1 == dice_2
+	rolled_double = dice_1 == dice_2 and Rules.active.extra
 
-	if rolled_double:
+	if rolled_double and Rules.active.triple:
 		consecutive_doubles += 1
 	else:
 		consecutive_doubles = 0
@@ -185,12 +186,9 @@ func finish_action(
 	force_end: bool = false
 ) -> void:
 
-	if properties.get_station_winner() >= 0:
-		finish_game("station_monopoly")
-		return
-
-	if remaining_players() <= 1:
-		finish_game("survival")
+	var outcome := Rules.outcome(player_manager,properties)
+	if not outcome.is_empty():
+		finish_game(outcome.reason)
 		return
 
 	if force_end:
@@ -231,6 +229,9 @@ func end_turn() -> void:
 		next_index = (next_index + 1) % count
 
 		if next_index == first_turn_seat:
+			if Rules.round_over(round_number):
+				finish_game("round_limit")
+				return
 			if game_mode == GameMode.TIMED and time_expired:
 				finish_game("time_limit")
 				return

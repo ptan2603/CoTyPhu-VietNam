@@ -1,4 +1,4 @@
-﻿CỜ TỶ PHÚ VIỆT NAM — v2.5.0
+﻿CỜ TỶ PHÚ VIỆT NAM — v4.7.0
 
 Dự án game cá nhân Cờ Tỷ Phú Việt Nam.
 Công nghệ: Godot Engine, GDScript, WebSocket.
@@ -10,3 +10,15 @@ Ghi chú: thông tin tác giả từng âm thanh và giấy phép cụ thể c�
 
 DAY 30.1 — NSCT
 Tác giả: NSCT.
+
+Âm sắc Việt Nam v3.7.0 • Năm bản âm nền và mười hai âm báo được tổng hợp riêng bằng tín hiệu số cho dự án.
+
+Nhân vật 3D v3.8.0 • Dựng theo tám hình tham khảo do chủ dự án cung cấp. Gojo và Stitch là nhân vật của bên thứ ba.
+
+Kiến trúc v4.2.0 • 25 mô hình công trình mới và hình minh họa dựng bằng Blender. Hoạt ảnh và hiệu ứng chạy trong Godot.
+
+Xúc xắc v4.3.0 • Hai mô hình dựng bằng Blender, chuyển động trong Godot và bốn âm thanh tổng hợp riêng cho game.
+
+Tương tác v4.4.0 • Biểu tượng vẽ bằng mã vector và chuyển động trên mô hình 3D trong Godot.
+
+Hội chợ v4.5.0 • Biểu tượng đèn lồng, đồng xu, quà và hiệu ứng trên bàn được vẽ bằng SVG và GDScript.

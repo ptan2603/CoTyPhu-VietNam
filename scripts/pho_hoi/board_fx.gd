@@ -128,3 +128,31 @@ func clear() -> void:
 	for child in get_children():
 		child.hide()
 		child.queue_free()
+
+# The real token stays hidden. Only the local farewell is animated.
+func farewell(token: PlayerToken, player: PlayerData) -> void:
+	if not bool(Engine.get_meta("ctp_night_fx",true)): return
+	var root := _group("Farewell",token.global_position+Vector3.UP*0.05)
+	var guest := preload("res://scripts/pho_hoi/actor.gd").new()
+	root.add_child(guest)
+	guest.rotation.y = token.CAMERA_YAW
+	guest.scale = token.actor.scale
+	guest.setup(player.character_id,player.player_color,true)
+	guest.react(guest.BANKRUPT)
+	var fade := root.create_tween()
+	fade.tween_interval(0.70)
+	fade.tween_property(guest,"scale",Vector3.ONE*0.001,0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fade.tween_callback(root.queue_free)
+
+func start_bonus(point: Vector3) -> void:
+	if not bool(Engine.get_meta("ctp_night_fx",true)): return
+	var root := _group("StartBonus",point+Vector3.UP*.10)
+	var tween := root.create_tween().set_parallel(true)
+	var camera := get_viewport().get_camera_3d()
+	var right := camera.global_basis.x if camera else Vector3.RIGHT
+	for i in 5:
+		var coin := _coin(root)
+		coin.hide()
+		var drift := right*(i-2)*.28
+		tween.tween_method(_fly.bind(coin,drift,drift*.25,1.04-absf(i-2)*.14,i),0.0,1.0,.76).set_delay(i*.058)
+	tween.chain().tween_callback(root.queue_free)

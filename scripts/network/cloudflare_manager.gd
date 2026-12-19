@@ -14,12 +14,18 @@ var deadline: int = 0
 var next_poll: int = 0
 var log_path: String = ""
 var stopping: bool = false
+var log_offset:=0
+var log_tail:=""
+var degraded:=false
+var live_links:Dictionary={}
+var link_pattern:=RegEx.new()
 var pattern := RegEx.new()
 var rate_limit_pattern := RegEx.new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	link_pattern.compile("connIndex[=: ]+([0-9]+)")
 	pattern.compile("https://[a-z0-9-]+\\.trycloudflare\\.com")
 	rate_limit_pattern.compile("(?i)(too many requests|rate[ -]limit(?:ed|ing)?|(?:http(?: status)?(?: code)?|status(?: code)?|response code|returned|error code)[\\s:=\\\"]+429\\b|\\b429\\s+(?:too many|error))")
 
@@ -65,6 +71,7 @@ func _process(_delta: float) -> void:
 			changed.emit()
 		return
 	if running and not address.is_empty():
+		_watch_log()
 		return
 	var details := FileAccess.get_file_as_string(log_path) if FileAccess.file_exists(log_path) else ""
 	var rate_limited := address.is_empty() and rate_limit_pattern.search(details) != null
@@ -76,12 +83,51 @@ func _process(_delta: float) -> void:
 		return
 	var found := pattern.search(details)
 	if found != null and "Registered tunnel connection" in details:
+		_watch_log()
 		address = found.get_string().replace("https://", "wss://")
 		status = "Tunnel đã đăng ký. Hãy gửi địa chỉ cho bạn bè."
 		changed.emit()
 	elif now >= deadline:
 		_fail("Cloudflare không sẵn sàng sau 45 giây. Kiểm tra mạng rồi thử lại.")
 
+
+# Follow only new local log entries. Never contact the public URL or share raw logs.
+func _watch_log() -> void:
+	var f:=FileAccess.open(log_path,FileAccess.READ)
+	if not f: return
+	var length:=f.get_length()
+	if log_offset>length or length-log_offset>65536:
+		log_offset=maxi(0,length-65536)
+		log_tail=""
+		live_links.clear()
+	if length==log_offset: return
+	f.seek(log_offset)
+	var chunk:=log_tail+f.get_buffer(length-log_offset).get_string_from_utf8()
+	log_offset=f.get_position()
+	var lines:=chunk.split("
+")
+	log_tail=lines[lines.size()-1].right(1024)
+	var before:=degraded
+	for i in range(lines.size()-1): _observe(lines[i])
+	if before!=degraded and not address.is_empty():
+		status="Cloudflare đang nối lại…" if degraded else "Cloudflare đã kết nối lại."
+		changed.emit()
+
+func _observe(line:String)->void:
+	var found:=link_pattern.search(line)
+	var index:=found.get_string(1) if found else "0"
+	if "Registered tunnel connection" in line:
+		live_links[index]=true
+		degraded=false
+	elif "Connection terminated" in line or "Unregistered tunnel connection" in line or "Retrying connection in" in line or "Failed to serve tunnel connection" in line:
+		live_links.erase(index)
+		degraded=live_links.is_empty()
+
+func health()->String:
+	if stopping: return "Đang dừng"
+	if pid<=0: return "Chưa chạy" if status.is_empty() else "Đã dừng"
+	if address.is_empty(): return "Đang tạo"
+	return "Đang nối lại" if degraded else "Đã đăng ký"
 
 func _fail(reason: String, retry_delay_ms: int = 0) -> void:
 	var cleanup: Error = stop()
@@ -109,6 +155,10 @@ func stop() -> Error:
 
 func _clear_process() -> void:
 	pid = -1
+	degraded=false
+	live_links.clear()
+	log_offset=0
+	log_tail=""
 	stopping = false
 	next_poll = 0
 	log_path = ""

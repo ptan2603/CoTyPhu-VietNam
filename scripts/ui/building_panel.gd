@@ -11,6 +11,7 @@ var sell: Button
 var auto_button: Button
 var panel: PanelContainer
 var markers: Dictionary = {}
+var _last_layout: Array = []
 var choices: Dictionary = {}
 var selected: Array[int] = []
 var available: Array[int] = []
@@ -28,6 +29,7 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel = PanelContainer.new()
 	panel.custom_minimum_size.x = 440
+	panel.minimum_size_changed.connect(_invalidate_layout)
 	add_child(panel)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#152B30")
@@ -111,10 +113,17 @@ func _process(_delta: float) -> void:
 	if visible:
 		_layout_markers()
 
+func _invalidate_layout() -> void:
+	_last_layout.clear()
+
 func _layout_markers() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	# With the fixed board, projection usually changes only on resize.
+	var layout := [size,camera.get_camera_transform(),camera.get_camera_projection(),board.global_transform]
+	if layout == _last_layout: return
+	_last_layout = layout
 	panel.reset_size()
 	panel.position = (size - panel.size) * 0.5
 	panel.position.y -= 35.0
@@ -137,6 +146,7 @@ func _toggle(checked: bool, tile_id: int) -> void:
 	board.show_selection_visuals(available, selected)
 
 func _refresh() -> void:
+	_last_layout.clear()
 	var total: int = 0
 	for tile_id in available:
 		var checked := selected.has(tile_id)

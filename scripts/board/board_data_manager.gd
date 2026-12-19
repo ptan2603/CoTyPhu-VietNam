@@ -3,6 +3,9 @@ extends Node
 
 const DATA_PATH: String = "res://data/board_data.json"
 
+const Atlas=preload("res://scripts/board/destinations.gd")
+var original_names:Array[String]=[]
+var city:=0
 var board_data: Dictionary = {}
 var tiles: Array = []
 
@@ -62,10 +65,18 @@ func load_board_data() -> void:
 			return
 
 	tiles = raw_tiles
+	original_names.clear()
+	for tile in tiles: original_names.append(tile.name)
+	select_city(city)
 
 	print_verbose("Board data loaded successfully")
 	print_verbose("Total tiles: ", tiles.size())
 
+
+func select_city(index:int)->void:
+	city=index if index>=0 and index<Atlas.NAMES.size() else 0
+	for id in tiles.size():
+		tiles[id].name=Atlas.location(city,id,original_names[id])
 
 func get_tile(tile_id: int) -> Dictionary:
 	if tile_id < 0 or tile_id >= tiles.size():

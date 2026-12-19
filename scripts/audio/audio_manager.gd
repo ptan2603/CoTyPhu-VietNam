@@ -4,10 +4,11 @@ const Settings = preload("res://scripts/ui/game_settings.gd")
 const ROOT = "res://assets/audio/"
 const FADE_TIME = 0.6
 # Keep frequent clicks/steps quieter than gameplay cues, independent of the SFX slider.
-const EVENTS := ["festival", "power_outage", "shield", "river_storm", "quake", "shield_block",
+const EVENTS := ["ph_tet", "ph_boom", "ph_crisis", "ph_rain", "ph_works", "ph_market", "ph_start", "ph_double",
+	"festival", "power_outage", "shield", "river_storm", "quake", "shield_block",
 	"grid_repair", "district", "lanterns_out", "debt_warning", "victory", "match_loss", "bankruptcy", "jail"]
 const CUE_GAIN_DB := {"river_storm": -2.0, "quake": -3.0, "district": -2.0, "ui_click": -11.0, "token_move": -10.0, "money_gain": -3.0, "money_loss": -2.0, "turn_change": -2.0}
-const CUE_GAP_MS := {"ui_click": 100, "token_move": 85, "money_gain": 120, "money_loss": 120, "turn_change": 120}
+const CUE_GAP_MS := {"ph_purchase":180, "ph_upgrade":180, "ph_start":200, "ui_click": 100, "token_move": 85, "money_gain": 120, "money_loss": 120, "turn_change": 120}
 var music_player: AudioStreamPlayer
 var sfx_players: Array[AudioStreamPlayer] = []
 var streams: Dictionary = {}
@@ -85,6 +86,7 @@ func _start_music(key: String, stream: AudioStream) -> void:
 	music_player.play()
 
 func stop_music() -> void:
+	get_tree().call_group("map_audio","fade_out")
 	requested_music = ""
 	current_music = ""
 	if transition != null and transition.is_valid():

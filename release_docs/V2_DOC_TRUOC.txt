@@ -1,13 +1,175 @@
-﻿CỜ TỶ PHÚ VIỆT NAM   •   PHỐ HỘI   •   v2.5.0   •   NSCT
+﻿CỜ TỶ PHÚ VIỆT NAM   •   PHỐ HỘI   •   v4.7.0   •   NSCT
 
-CẬP NHẬT TỪ v2.4.0
-1. Đóng Godot, sao lưu dự án v2.4.0. Nếu muốn thử lại bản lưu cũ, sao lưu cả dữ liệu bằng Project → Open User Data Folder trước khi thử.
-2. Giải nén CoTyPhu_v2.5.0_patch.zip vào thư mục chứa project.godot. Cho phép ghi đè, giữ nguyên assets, data, scenes và tools.
-3. Mở dự án bằng bản Godot 4.7 đang dùng. Chờ nhập tài nguyên, nhấn F5, kiểm tra menu v2.5.0. Bản vá không yêu cầu xóa lịch sử hay tạo lại hồ sơ.
-4. Xuất lại game cho cả chủ phòng và khách. Giao thức phòng giữ nguyên từ v2.4.0. Mỗi máy cần bản v2.5.0 để thấy sảnh mới.
+CÀI BẢN VÁ LÊN MÃ NGUỒN v4.6.0
+1. Đóng Godot, sao lưu dự án v4.6.0. Giải nén bản vá vào thư mục chứa project.godot và ghi đè. Không cần xóa tệp.
+2. Mở res://release_docs/CAP_NHAT_47.tscn và nhấn F6. Phím 1–7 lần lượt hiển thị bản hiện tại, có bản mới, tải, xác minh, sẵn sàng, giữ bản cũ và lỗi mạng. F8 để dừng. v4.8.0 trong màn hình này là ví dụ. Mô phỏng không tải hay cài gì.
+3. F5 để kiểm tra menu. Trong Editor, nút Cập nhật chỉ dẫn tới trang phát hành. Tự cập nhật hoạt động trên bản Windows đã đóng gói.
+4. Kiểm tra bản lưu và cài đặt trước và sau khi chuyển phiên bản. Giữ bản sao lưu dự án riêng.
+
+PHÁT HÀNH CHO BẠN BÈ
+1. Kiểm tra công cụ gốc tools/cloudflare/cloudflared.exe. Cài Export Templates tương ứng Godot. Dùng thư mục build/windows và xuất Windows Desktop 64 bit, tắt Export With Debug, giữ CoTyPhu.exe và CoTyPhu.pck riêng.
+2. Chạy res://release_docs/DONG_GOI_47.tscn bằng F6. Nếu hai tệp đã có, hãy đảm bảo đúng phiên bản hiện tại rồi nhấn Ký và tạo ZIP. Nếu thiếu tệp, dùng Xuất Windows và ký. Công cụ xuất riêng khi thư mục có sẵn tệp để tránh ghi đè. Đường dẫn tính từ dự án đang mở trong Godot, độc lập với thư mục GitHub. Đợi kết quả trước khi bấm F8. Nếu cần dùng dòng lệnh, xem mục Xuất Windows 64 bit bên dưới. Công cụ dừng nếu đã có ZIP cùng tên.
+3. Sao lưu riêng %APPDATA%\CoTyPhu-Publisher\release.key. Lần đầu v4.7.0 sẽ tạo khóa ký trên máy đóng gói. Giữ nguyên khóa cho các bản sau, kể cả khi chuyển máy. Không gửi khóa cho người chơi, không đưa lên Git hoặc đặt vào dự án. Mất khóa sẽ cần phân phối lại bản cài gốc bằng tay. Chỉ khóa công khai update.pub nằm trong ZIP.
+4. Thử giải nén build/CoTyPhu_v4.7.0_Windows.zip vào thư mục mới, chạy CoTyPhu.exe, thử Offline và Online. Không tự nén lại, không đổi tên hay sửa tệp sau khi ký.
+5. Sau khi thử trên Windows, tại https://github.com/ptan2603/CoTyPhu-VietNam/releases tạo Release chính thức với tag v4.7.0 và chọn Latest. Đính kèm đúng CoTyPhu_v4.7.0_Windows.zip. Bản vá mã nguồn chỉ dùng cho bạn. Bản phát hành trên kho công khai ai cũng tải được.
+6. Với bản kế tiếp, cập nhật version và đường dẫn xuất rồi dùng lại công cụ ký. Tag phải theo dạng vX.Y.Z, tên gói CoTyPhu_vX.Y.Z_Windows.zip và nội dung phải khớp. Game kiểm tra trường digest SHA-256 của tài sản GitHub, giới hạn ZIP 384 MiB, giải nén 768 MiB. Khi thiếu digest hoặc tệp sai tên, game dừng và báo lỗi.
+7. Trước khi gửi bản kế tiếp, dùng bản gốc v4.7.0 để thử hủy tải, tải lại, mở bản mới, thoát và mở từ lối tắt cũ. Trên bản sao thử nghiệm, đổi tên PCK trong thư mục phiên bản mới để kiểm tra quay về bản trước.
+
+CẬP NHẬT TRÊN WINDOWS
+• Từ v4.6.0 trở về trước, hãy tải bản Windows v4.7.0 đã ký từ chủ dự án và giải nén toàn bộ vào thư mục riêng có quyền ghi. Giữ update.pub bên cạnh CoTyPhu.exe. Chỉ lấy gói đầu tiên từ nguồn tin cậy.
+• Mỗi lần mở bản đã đóng gói, game kiểm tra bản phát hành mới trên GitHub. Yêu cầu này chỉ lấy thông tin công khai. Game không gửi trận lưu, tên người chơi hay liên kết phòng. Mất mạng vẫn chơi Offline được.
+• Ở menu chính, nhấn Cập nhật hoặc Có bản mới. Xem ghi chú, bấm Tải bản mới, đợi xác minh rồi bấm Cài và mở lại. Hủy tải sẽ xóa tệp tải dở. Cần chỗ trống cho ZIP và thư mục bản mới.
+• Luôn dùng lối tắt đến CoTyPhu.exe ở thư mục gốc. Bản mới nằm trong PhienBan. Game giữ bản cũ, dùng lại dữ liệu user:// và chỉ chuyển phiên bản sau khi menu mới phản hồi. Nếu chữ ký sai, dừng và hỏi người phát hành. Không thay update.pub theo yêu cầu của người lạ.
+• Nếu không mở được phiên bản mới, chờ tối đa 45 giây để game trở về bản trước. Nếu gặp lỗi sau khi đã vào menu, đóng game rồi đổi tên PhienBan/active.txt thành active.bak để chạy bản gốc. Lỗi phát sinh sau khi vào menu cần quay lại thủ công.
+• Thống nhất cùng phiên bản trước khi chơi Online. Không cập nhật giữa trận.
+
+KẾT NỐI ONLINE
+• Chủ phòng và khách cần dùng cùng phiên bản. Mở Kết nối tại phòng chờ hoặc bấm N trong trận. Bạn cũng có thể vào Menu → Kết nối. Việc mở bảng để xem không dừng đồng hồ.
+• Chủ phòng đo độ trễ khứ hồi mỗi 3 giây. Tốt đến 150 ms, Vừa đến 300 ms, Yếu trên 300 ms. Dao động là trung bình độ chênh giữa các mẫu liên tiếp trong 6 mẫu gần nhất. Trong lúc chờ số liệu, bảng hiển thị dấu gạch ngang.
+• Nếu khách rớt mạng, giữ cửa sổ game mở. Sau khi phát hiện mất kết nối, game tạm dừng 20 giây. Chủ phòng có thể bấm Cho AI chơi thay ngay. Nếu nhiều người mất mạng, chờ cho đến khi ghế cuối cùng vào lại hoặc được AI tiếp quản.
+• AI mức Vừa có thể mua đất, xây nhà, chọn thẻ, xử lý tiền thuê, thanh lý tài sản và kết thúc lượt. Khi trở lại, bạn nhận đúng ghế với mọi thay đổi đã diễn ra. Phòng giữ ghế trong trận đang chạy. Nút Rời trận chủ động vẫn có thể kết thúc trận cho cả nhóm.
+• Máy khách tự thử kết nối lại trong 3 phút. Sau đó bấm Thử lại ngay để thử thêm 3 phút. Không đóng game hoặc vào lại từ sảnh nếu muốn lấy lại ghế đang chơi.
+• Nếu bị gián đoạn, máy chủ thử tự lưu vào thời điểm an toàn trước khi tung hoặc kết thúc lượt. Hai lần sao lưu do sự cố cách nhau ít nhất 30 giây. Xem tình trạng trong bảng Kết nối. Không ghi đè bản lưu thủ công.
+• Chủ phòng theo dõi tiến trình và nhật ký cloudflared trên máy Windows. Đã đăng ký cho biết chương trình đã báo tạo đường hầm. Đường truyền thực tế còn tùy từng máy. Game không tự đổi liên kết mời hoặc chuyển máy chủ.
+• Nếu chủ phòng phải đóng game hoặc Cloudflare đã dừng, lưu thủ công nếu còn có thể. Chủ phòng mở bản lưu Online gần nhất và gửi liên kết mới. Khách dùng đúng máy, hồ sơ cũ, kiểm tra ghế và bấm Sẵn sàng. Phòng cần đủ nhóm cũ. Những thao tác sau lần lưu cuối sẽ không được phục hồi.
+
+TƯƠNG TÁC TRÊN BÀN CỜ
+• Bấm Biểu cảm hoặc phím E. Chọn một nút hoặc dùng 1–8 cho biểu cảm, Shift + 1–8 cho câu nhanh. Nhấn Esc để đóng. Đồng hồ trận vẫn chạy.
+• Offline dùng ghế người đang đến lượt. Online gửi bằng chính ghế của bạn kể cả khi chờ lượt. Mỗi người gửi cách nhau ít nhất 1,6 giây, dùng chung cho cả Chat phòng.
+• Trên bàn hiện tối đa ba bong bóng gần nhất, mỗi người một bong bóng. Tin dài hiện rút gọn. Mở Chat để đọc đầy đủ. Những tin này không được ghi vào bản lưu.
+• Trong Cài đặt → Tương tác, chọn đầy đủ, bong bóng tĩnh hoặc tắt hiển thị. Có thể ẩn riêng tin tự nhập. Lưu và áp dụng để giữ lựa chọn trên máy này. Nếu tắt hiệu ứng động bàn cờ, bong bóng sẽ đứng yên.
+• Khi nhân vật di chuyển hoặc có phản ứng với sự kiện, động tác trong trận được ưu tiên. Bảng biểu cảm đóng khi tung xúc xắc hoặc khi có lựa chọn cần xử lý.
+
+XÚC XẮC 3D
+• Vào Cài đặt → Xúc xắc. Chọn Điện ảnh (1,25 giây), Nhanh (0,54 giây) hoặc Tức thì. Bấm Tung thử rồi Lưu và áp dụng. Tắt Hiệu ứng động bàn cờ sẽ ưu tiên hiện kết quả ngay.
+• Đọc mặt trên của từng viên. Khi hai mặt giống nhau, khung tổng điểm chuyển vàng. Quyền tung thêm tùy luật của trận.
+• Nhấn Space hoặc bấm vào xúc xắc đang xoay để xem ngay kết quả. Offline sẽ xử lý lượt ngay. Online chỉ rút ngắn hiệu ứng tại máy của bạn, cả phòng di chuyển theo chủ phòng.
+• Chỉnh âm va chạm ở Thao tác và di chuyển. Chỉnh tiếng báo đôi ở Sự kiện và kết quả.
+
+KIẾN TRÚC THEO NHÂN VẬT
+• Bé Dứa sở hữu Vườn Dứa, Bạn Khỉ sở hữu Xóm Nhà Cây và Gojo sở hữu Thành Vô Cực. Mèo Chớp có Trạm Sấm Chớp, Nữ Hoàng Nile có Cung Điện Nile, Sao Băng có Trạm Ngân Hà, Stitch có Vịnh Hawaii và Thuyền Trưởng Sọ có Pháo Đài Sọ.
+• Mở Công trình dưới mô hình trong sảnh. Chọn Độc quyền hoặc Phố Hội. Hai mũi tên đổi cấp xem trước. Kéo chuột để xoay. Chọn Nhân vật để trở lại.
+• Trận mới mặc định dùng Độc quyền. Lựa chọn được nhớ theo từng ghế Offline, kể cả ghế máy. Online có lựa chọn riêng cho máy này. Đổi kiểu nhà khi đang ở phòng chờ thì khách cần bấm Sẵn sàng lại.
+• Khi khôi phục trận, game dùng lựa chọn trong bản lưu. Trận v4.1.0 giữ các mẫu cũ. Trong phòng khôi phục, bạn chỉ có thể xem.
+• Các nhân vật có động tác khi nhận tiền, trả tiền thuê, mua đất, xây nhà, bị phạt, vào tù hoặc thắng trận. Tắt Hiệu ứng động bàn cờ để ẩn các hạt trang trí.
+• Khi đổi chủ, công trình đổi theo nhân vật mới. Màu ô thể hiện nhóm đất. Viền giá mang màu chủ đất. Hình minh họa khi mua và xây dùng màu mẫu.
+• Công trình riêng chỉ thay đổi hình thức. Giá, tiền thuê và cấp nhà giữ theo luật trận. Bến xe, điện và nước có mẫu chung.
+
+TỐI ƯU VÀ BẢO VỆ BẢN LƯU
+• Vào Trận đã lưu, chọn Offline hoặc Online. Mỗi trang có tối đa bốn trận, xếp mới nhất trước. Dùng Trước và Sau để đổi trang. Chọn một trận để xem bàn cờ và số tiền từng ghế.
+• Khi tệp thay đổi trong lúc xác nhận, game hủy thao tác và cập nhật danh sách. Hãy kiểm tra lại tên trận, vòng và lượt trước khi thao tác tiếp. Nếu thấy nhãn Dự phòng, hãy mở kiểm tra rồi lưu thành một bản mới.
+• v4.7.0 tiếp tục dùng dữ liệu của v3.8.0 trong user://saves_v38/ và pho_hoi_matches_v38.json. Giữ lại tệp gốc v3.7.0. Tránh mở hai cửa sổ cùng hồ sơ khi đang lưu.
+• Khi máy yếu, vào Cài đặt → Màn hình & Map và tắt Hiệu ứng động bàn cờ. Chỉ số FPS phản ánh tốc độ hiển thị, độ trễ mạng đo bằng mili giây.
+
+SỔ TAY PHỐ HỘI
+• Mở Thống kê & xếp hạng → Thành tích, chọn Online, Offline hoặc Đấu máy rồi chọn người chơi. Dùng ‹ và › để xem đủ 16 huy hiệu. Nhấn Xem trận để trở về kết quả ghi nhận mốc lần đầu.
+• Tám mốc mới gồm tổng tài sản cuối trận từ $10.000, đủ một nhóm màu, giữ cùng lúc bốn bến xe, xây khách sạn đầu tiên, lễ hội từ ×6, thắng mười trận liên tiếp, thắng khi không ai phá sản và mua đất giảm giá ba lần.
+• Tab Giao dịch hiển thị 5 khoản cao nhất theo chế độ và bộ lọc. Vào Lịch sử → Giao dịch để xem riêng một trận. Mỗi trận giữ tối đa 5 khoản mỗi loại gồm tiền thuê thực trả, mua đất, xây dựng và thanh lý từng tài sản. Khi kết thúc trận, bấm Dấu ấn để xem các khoản lớn và huy hiệu mới của hồ sơ trên máy này.
+• Với trận cũ, chỉ tính những mốc có dữ liệu xác nhận. Nếu tiếp tục bản lưu cũ, các khoản mới được ghi từ lúc chơi tiếp. Dùng v4.7.0 cho cả chủ phòng và khách để xem đầy đủ. Chia sẻ tệp thống kê mới với người dùng v3.6.0 trở lên.
+
+ÂM SẮC VIỆT NAM
+• Phố Hội có chuông gió, Sài Gòn có tiếng xe và chuông xe đạp, Hà Nội có chim hót và chuông xa, Đà Nẵng có sóng biển, Miền Tây có tiếng mái chèo.
+• Trong Cài đặt → Âm thanh, thanh Âm thanh bản đồ điều khiển âm nền địa điểm. Đặt 0 để tắt riêng. Mặc định 48%, giảm theo mức nhạc cũ ở lần nâng cấp nếu trước đó nhạc dưới 48%.
+• Thao tác và di chuyển điều chỉnh tiếng rút thẻ, mua đất và nâng cấp. Sự kiện và kết quả điều chỉnh âm báo sự kiện, tung đôi và nhận thưởng Xuất phát. Tắt Hiệu ứng động bàn cờ để giảm chuyển động.
+
+SÂN KHẤU NHÂN VẬT
+• Chọn một trong tám chân dung trên cùng một hàng. Bấm Ăn mừng để xem điệu mừng riêng.
+• Bé Dứa, Bạn Khỉ, Gojo, Mèo Chớp, Nữ Hoàng Nile, Sao Băng, Stitch và Thuyền Trưởng Sọ.
+• Trận cũ giữ vị trí nhân vật 1–8 theo thứ tự mới. Các vị trí 9–12 được gán nhân vật còn trống. Ảnh chụp trong bản lưu cũ giữ nguyên.
+• Nhân vật đi bộ khi di chuyển 1–5 ô và chạy từ 6 ô. Thời gian di chuyển mỗi ô giữ nguyên.
+
+HÀNH TRÌNH VIỆT NAM
+• Trong sảnh chọn Luật & bản đồ → Bản đồ 3D. Chọn một điểm đến hoặc Ngẫu nhiên. Chủ phòng bốc một lần khi bắt đầu. Mở lại trận dùng đúng kết quả ấy. Chọn ánh sáng rồi bấm Áp dụng. Mặc định đưa bạn về Phố Hội. Lưu yêu thích giữ cả bản đồ và ánh sáng.
+• Phố Hội giữ tên ô của bản gốc. Sài Gòn có chợ Bến Thành và xe chạy. Hà Nội có Tháp Rùa và hồ Gươm. Đà Nẵng có Cầu Rồng trên sông Hàn. Miền Tây có chợ nổi và thuyền trái cây. Địa danh trên bàn cờ được cách điệu cho trò chơi.
+• Theo vòng đổi giữa ngày và đêm ở đầu vòng 4, 7, 10… Phố Hội bắt đầu ban đêm. Các bản đồ khác bắt đầu ban ngày. Có thể chọn cố định Ban ngày hoặc Ban đêm. Tắt Hiệu ứng động bàn cờ trong Cài đặt nếu máy chậm.
+• Tên ô và thẻ di chuyển theo điểm đến. Giá, màu, số ô, luật, điều kiện thắng và xác suất xúc xắc giữ nguyên. Trong trận, giữ Shift rồi trỏ vào ô để đọc rõ tên.
+• Khi chơi Online, cả phòng phải dùng v4.7.0. Chủ phòng chọn bản đồ. Khách bấm Xem luật & bản đồ trước khi sẵn sàng. Khôi phục trận sẽ khóa đúng lựa chọn đã lưu.
+
+ĐẤU MÁY OFFLINE
+• Tăng Số máy lên 1–5, chừa ít nhất một ghế cho người. Chọn độ khó chung rồi bấm Phong cách AI. Chọn từng máy, chọn phong cách và bấm Áp dụng. Quay lại hoặc Esc để hủy.
+• Nhà đầu tư muốn mở rộng tài sản. Nhà chiến lược ưu tiên đủ bộ màu. Đại gia tích vốn xây nhà. Thương gia ưu tiên bến xe, điện nước và đợt giảm giá. Thận trọng giữ quỹ phòng rủi ro. Phá đám mua ô cuối đối thủ đang cần.
+• Có thể chọn trùng phong cách bằng tay. Các máy Ngẫu nhiên được chia các phong cách còn trống lúc vào trận. Bản lưu giữ kết quả này. Khi mở trận cũ chưa có phong cách, máy được phân theo thứ tự danh sách trên.
+• Dễ xây từng nhà. Vừa cân nhắc giá và hiệu ứng. Khó tính thêm rủi ro lượt tới và chọn tài sản bán để hạn chế thiệt hại. Xem Nhật ký trong trận để biết lý do cho các quyết định của máy.
+
+SỰ KIỆN TOÀN BÀN
+• Vào Luật & bản đồ → Tài sản để bật hoặc tắt sự kiện. Từ vòng 3, cứ ba vòng mở một sự kiện. Hiệu ứng kéo dài hai vòng, riêng thưởng và thuế được xử lý một lần ngay lúc mở. Thẻ bài hoạt động độc lập.
+• Tết Nguyên Đán nhân đôi thưởng Xuất phát. Ngày may mắn thưởng $100 khi tung đôi. Chia sẻ thịnh vượng tặng mỗi người $150. Hỗ trợ tài chính tặng $250 cho người có tổng tiền và tài sản thấp nhất, tính cả đồng hạng.
+• Kích cầu xây dựng giảm 25% chi phí xây. Ngày hội mua sắm giảm 20% giá mua đất. Mùa du lịch tăng 30% tiền thuê khách sạn. Tuần lễ giao thông nhân đôi tiền thuê bến xe. Thiếu hụt năng lượng nhân đôi tiền thuê điện và nước.
+• Siêu bão khóa tiền thuê 4 ô đất. Thuế tài sản thu $15 mỗi tài sản, tối đa $150 và không quá tiền mặt, không buộc thanh lý. Cơn mưa quà tặng đặt 5 hộp quà. Dừng đúng ô nhận $50, $100, $150 hoặc $200 một lần mỗi hộp.
+• Tắt Thiên tai sẽ loại Siêu bão và các thẻ liên quan. Tắt Thuế đặc biệt sẽ loại sự kiện Thuế tài sản. Đặt thưởng Xuất phát bằng 0 sẽ bỏ Tết và Lộc đầu năm.
+
+SỰ KIỆN RIÊNG
+• Phố Hội có 3 Hội chợ đèn lồng trên 3 ô đất khác nhau từ đầu trận mới khi bật sự kiện. Hội chợ nhân tiền thuê ×2,5 suốt trận. Lễ hội ở cùng ô nhân tiếp theo hệ số hiện tại, ví dụ ×2,5 và ×3 thành ×7,5. Trần Lễ hội chỉ giới hạn phần Lễ hội. Chuyển hoặc hủy Lễ hội và bán đất đều giữ nguyên các Hội chợ. Giữ Shift và trỏ vào ô để đọc.
+• Trên bốn bản đồ khác, vòng 6, 15, 24… dành cho sự kiện địa phương. Sài Gòn có Đêm phố đi bộ, tặng $50 mỗi lần mua đất. Hà Nội có Lễ hội Hồ Gươm, mỗi chủ đất nhận một lá chắn ở tài sản ngẫu nhiên chưa được bảo vệ. Đà Nẵng có Cầu Rồng phun lửa, đặt 5 đồng xu, dừng đúng ô nhận $100 mỗi xu. Miền Tây có Chợ nổi đầu mùa, hoàn 20% tiền xây, tối đa $150 một người mỗi vòng.
+• Bản lưu từ v4.4.0 giữ nguyên đất và thứ tự thẻ còn lại, không thêm Hội chợ giữa trận. Sự kiện cũ đã loại sẽ kết thúc khi nạp. Thẻ mới xuất hiện khi bộ được xáo lại.
+
+THẺ MỚI v4.5.0
+• Bấm lựa chọn trên thẻ. Hết giờ sẽ dùng lựa chọn đầu tiên. Mỗi người giữ tối đa một thẻ mỗi loại.
+
+CƠ HỘI
+• Thử vận may — Gieo thêm 1 xúc xắc. Nhận $50 cho mỗi điểm.
+• Quay ngược thời gian — Về vị trí trước lần tung vừa rồi. Không kích hoạt lại ô đó.
+• Taxi công nghệ — Chọn tiến hoặc lùi 1–4 ô. Xử lý ô đến, không nhận thưởng Xuất phát.
+• Sự cố công trình — Một công trình ngẫu nhiên của bạn giảm 1 cấp. Đất vẫn thuộc về bạn.
+• Hộp quà bí ẩn — Chọn một trong ba hộp. Bên trong là $50, $150 hoặc $300.
+• Đầu tư mạo hiểm — Góp $100. Có 50% cơ hội nhận $250, nếu không sẽ mất vốn. Bạn có thể bỏ qua.
+• Kẹt xe — Lần di chuyển kế tiếp chỉ tung 1 xúc xắc. Không áp dụng khi thử ra tù.
+• Chuyến bay miễn phí — Bay đến một ô đất chưa có chủ ngẫu nhiên để mua. Không nhận thưởng Xuất phát.
+• Sai phạm xây dựng — Nộp $25 cho mỗi cấp công trình đang sở hữu, tối đa $200.
+• Trúng vé số — Nhận ngẫu nhiên từ $100 đến $500.
+• Thiên tai bất ngờ — Ba ô đất ngẫu nhiên chịu bão, giảm 50% tiền thuê trong 2 vòng.
+• Vận may đảo chiều — Nhận chắc $100 hoặc gieo xúc xắc. Điểm 1–2 nhận $0, 3–4 nhận $200, 5–6 nhận $400.
+
+KHÍ VẬN
+• Khiên vàng — Chặn 1 lần tấn công vào tài sản của bạn khi ô chưa có lá chắn riêng.
+• Thẻ hoàn tiền — Hoàn 30% giá mua ô đất kế tiếp, tối đa $150.
+• Quỹ cứu trợ — Có dưới $300 nhận $250. Nếu không, nhận $50.
+• Nam châm tài lộc — Mỗi lần thu được tiền thuê trong vòng này và vòng sau, ngân hàng tặng thêm $30.
+• Đội sửa chữa — Chọn một tài sản của bạn để xóa bão, mất điện hoặc đóng băng.
+• Nhà tài trợ — Miễn phí căn nhà đầu tiên trên một ô đất trống của bạn. Xây hai căn chỉ trả tiền căn thứ hai.
+• Tiết kiệm ngân hàng — Nhận lãi 10% tiền mặt, tối đa $200.
+• Lì xì may mắn — Mở bao lì xì nhận $88, $168 hoặc $288.
+• Bảo toàn tài sản — Lần thanh lý tới nhận thêm 15% giá trị tài sản bán, tổng tối đa 100%.
+• Gia hạn thanh toán — Ngân hàng ứng tối đa $300 tiền thuê kế tiếp. Tự trả dần bằng tiền mặt từ lượt sau.
+• Cơ hội thứ hai — Nhận $300 một lần nếu vẫn thiếu tiền sau khi thanh lý hết tài sản.
+
+THẺ TỪ v3.1.0
+• Cơ Hội gồm Vé dịch chuyển (chọn ô đất, bến xe hoặc công ty, không nhận thưởng khi qua Xuất phát, vẫn xử lý ô đến), Đổi chỗ bất ngờ (ngẫu nhiên với đối thủ ngoài tù, không xử lý ô đến), Cổ tức đầu tư ($30 mỗi tài sản, tối đa $300) và Đóng băng tài sản (ngừng thu thuê đến hết vòng sau, dùng chung hiệu ứng mất điện, có thể sửa chữa hoặc chặn bằng lá chắn).
+• Khí Vận gồm Vé miễn tiền thuê (dùng trước giảm giá và lạm phát), Lộc đầu năm (×2 lần thưởng Xuất phát tiếp theo, ×4 khi có Tết), Phiếu xây dựng (giảm 50% lần xây trả phí tiếp theo, áp dụng sau Kích cầu, làm tròn lên từng nhà), Bảo hiểm công trình (chặn một lần động đất sau khi hết lá chắn). Mỗi loại giữ một thẻ, tự dùng khi đủ điều kiện.
+• Bản lưu cũ giữ nguyên thứ tự thẻ còn lại. Thẻ mới vào bộ bài sau khi xáo lại. Trận trước v3.1 tắt sự kiện toàn bàn. Khi vào menu lần đầu, v3.3 sao chép bản lưu từ user://saves_v31/ sang user://saves_v33/. Trận cũ dùng Phố Hội. Tệp gốc được giữ lại.
+
+ĐO HIỆU NĂNG TRÊN MÁY CHƠI
+• HIEU_NANG_37.tscn dùng dữ liệu mẫu trong bộ nhớ. Sau 2 giây chuẩn bị, cảnh tự chạy 4 phần, mỗi phần 15 giây. Bạn sẽ thấy 6 nhân vật, đổi các ô đang chọn, hiệu ứng thời tiết và tung xúc xắc. Cảnh thử không tham gia phòng và không lưu trận.
+• Giữ cửa sổ ở phía trước. Sau 60 giây, chụp kết quả rồi nhấn R để đo lại hoặc F8 để dừng. Cảnh thử chỉ nằm trong dự án Godot và được loại khỏi bản xuất Windows.
+• FPS là số khung hình trung bình mỗi giây. P95 là thời gian mà 95% khung hình đã hoàn thành trong khoảng đó hoặc nhanh hơn. P95 càng thấp càng tốt. Ví dụ, tốc độ 60 FPS đều tương ứng khoảng 16,7 ms cho một khung hình.
+• Cột Khung > 33 ms đếm số khung chậm trên tổng số khung. P95 càng thấp càng tốt khi so trên cùng máy. Kết quả khi không có màn hình không dùng để đánh giá FPS.
+• So sánh trên cùng máy, độ phân giải, chất lượng, VSync và mức giới hạn FPS. Thử 1024 × 600 và 1920 × 1080 nếu máy hỗ trợ. Chạy từng cấu hình hai lần. Nên đối chiếu với một trận thật bằng bản xuất Windows vì chạy F6 có thêm chi phí của trình biên tập.
+• Khi báo lỗi, ghi phiên bản Godot, độ phân giải, CPU/GPU, giới hạn FPS, ảnh kết quả và thao tác gây giật. Không gửi mã mời hoặc tệp hồ sơ.
+
+THEO DÕI TRẬN ĐẤU
+• Viền vàng đánh dấu người đang chơi. Màu quanh chân dung khớp với nhân vật. Hai thẻ số 5 và 6 nằm dưới hai thẻ trên cùng. Tiền nhận thêm có dấu +, tiền trả đi có dấu −.
+• Số trong vòng tròn là số giây còn lại của nút. Vòng tròn chuyển cam trong 3 giây cuối. Mặc định thời gian tự tung là 10 giây, tự kết thúc lượt là 5 giây khi đủ điều kiện.
+• Bấm Nhật ký để xem tối đa 20 sự kiện gần nhất trên máy này, mỗi trang 4 mục. Dùng Mới hơn hoặc Cũ hơn để đổi trang. Đóng bằng Esc hoặc Đóng. Thời gian vẫn chạy. Nhật ký tự ẩn khi tung hoặc khi cần chọn hành động.
+• Nhật ký tạm chỉ tồn tại trong phiên chơi và không được ghi vào bản lưu. Các máy có thể ghi nhận sự kiện khác nhau. Thống kê sau trận vẫn hoạt động như trước.
+• Trong Cài đặt → Màn hình & Map, tắt Hiệu ứng động bàn cờ để giảm chuyển động của xúc xắc, viền chân dung và số tiền. Kết quả và thời hạn giữ nguyên.
+
+BÀN CỜ PHỐ HỘI
+• Bảng màu kem là giá mua. Khi có chủ, bảng chuyển sang xanh đậm và hiện tiền thuê. Viền quanh bảng giá mang màu người chơi. Màu toàn ô cho biết nhóm đất, kể cả khi đã xây khách sạn.
+• Khi một người sở hữu đủ nhóm màu, từng ô trong nhóm có thêm viền màu kèm đường chỉ vàng. Con số trên ô đã tính hệ số nhóm và hiệu ứng hiện tại của đất.
+• Bảng vàng cho lễ hội, xanh lam cho mưa bão, xanh ngọc cho bảo vệ, tím than cho mất điện. Khi có nhiều hiệu ứng, xem thêm biểu tượng trên ô. Ưu tiên hiển thị mất điện, mưa bão, lễ hội rồi bảo vệ.
+• Giữ Shift và trỏ chuột vào ô để đọc rõ tên, giá hoặc số tiền thuê ở giữa bàn. Thả Shift để ẩn. Khi đang di chuyển, tung xúc xắc hoặc chọn trong hộp thoại, phần đọc ô sẽ tự ẩn. Đồng hồ vẫn chạy.
+• Cài đặt → Màn hình & Map cho phép chỉnh độ sáng, độ rõ và hiệu ứng. Camera vẫn cố định.
+
+TRẬN ĐÃ LƯU
+• Menu chính → Trận đã lưu. Chọn Offline hoặc Online, sau đó chọn một trận. Xem vòng, lượt, thời gian đã chơi, tiền mặt và tổng tài sản. Bấm Đổi tên để sửa nhãn hoặc Xóa để bỏ bản đã chọn. Esc quay lại từng bước.
+• Bấm Tiếp tục trận gần nhất để mở nhanh trận mới lưu nhất của cả hai chế độ. Đổi tên không thay đổi thứ tự. Trận Online cần xác nhận tạo phòng.
+• Trong trận, bấm Esc → Lưu trận → Lưu bản mới, nhập tên rồi xác nhận. Muốn thay một bản thủ công, chọn bản đó rồi bấm Ghi đè bản này. Chờ tung xúc xắc hoặc chờ kết thúc lượt là các thời điểm thích hợp để lưu.
+• Từ vòng 2, game tự lưu khi đã ổn định ở bước chờ tung xúc xắc. Mỗi trận có một bản tự lưu luân phiên, tách khỏi các bản thủ công. Mở lại bản cũ của cùng trận và chơi tiếp có thể thay bản tự lưu khi sang vòng mới.
+• Hình xem trước dùng ảnh bàn cờ khi lấy được khung hình phù hợp. Bản cũ và bản lưu thủ công Online dùng sơ đồ 40 ô theo quyền sở hữu, công trình và vị trí người chơi. Chấm màu là người chơi còn trong trận.
+• Chỉ máy chủ lưu trận Online. Đồng hồ Online vẫn chạy khi mở menu. Chủ phòng chọn Mở lại phòng, tạo phòng rồi gửi liên kết mới. Khách dùng lại đúng hồ sơ trên các máy cũ. Giữ tệp online_player_v1.id riêng trên từng máy.
 
 SẢNH PHỐ HỘI
-• Ở Multiplayer Online, bấm chân dung bất kỳ để xem thử và chọn trước một trong 8 nhân vật. Nếu không chọn, phòng tự xếp nhân vật còn trống.
+• Ở Chơi Online, bấm chân dung bất kỳ để xem thử và chọn trước một trong 8 nhân vật. Nếu không chọn, phòng tự xếp nhân vật còn trống.
 • Kéo ngang để xoay mô hình. Nhấn vào nhân vật để vẫy tay. Dùng Ăn mừng để xem hoạt ảnh và Đặt lại để quay về góc nhìn ban đầu. Chỉ bạn thấy các thao tác xem thử.
 • Khi vào phòng mới, nếu nhân vật bạn chọn trước đã có người dùng, bạn sẽ giữ nhân vật còn trống do chủ phòng cấp. Bấm Đổi trong mục Nhân vật của bạn để chọn lại.
 • Bấm tên một người trong danh sách để xem mẫu 3D và màu của họ. Bấm Về nhân vật của tôi hoặc Esc để trở lại. Khi người đang xem rời phòng, khung xem tự quay về nhân vật của bạn.
@@ -15,15 +177,16 @@ SẢNH PHỐ HỘI
 • Khi mở lại trận đã lưu, nhân vật và màu theo bản lưu. Bạn vẫn có thể xem từng người trong danh sách.
 
 XUẤT WINDOWS 64 BIT
-• Cài Export Templates đúng phiên bản Godot. Tạo thư mục trống build/windows_v2.5.0 rồi chọn Project → Export → Windows Desktop. Bỏ chọn Export With Debug và xuất build/windows_v2.5.0/CoTyPhu.exe.
+• Cài Export Templates đúng phiên bản Godot. Dùng thư mục build/windows rồi chọn Project → Export → Windows Desktop. Bỏ chọn Export With Debug và xuất build/windows/CoTyPhu.exe.
 • Giữ CoTyPhu.exe và CoTyPhu.pck cùng thư mục. Kiểm tra tệp gốc tools/cloudflare/cloudflared.exe trong dự án nếu cần tạo phòng qua Internet. Bản vá không chứa tệp này.
 • Để đóng gói sau khi xuất, mở PowerShell tại thư mục có project.godot. Thay đường dẫn .exe sau bằng đường dẫn Godot Editor của bạn rồi chạy
   & "D:\Godot\Godot_console.exe" --headless --path . --script res://release_docs/dong_goi.gd
-• Công cụ tạo build/CoTyPhu_v2.5.0_Windows.zip từ bản xuất vừa rồi, thêm công cụ Cloudflare và tài liệu. Công cụ kiểm tra nội dung từng tệp bằng SHA-256, in mã của cả ZIP và dừng nếu ZIP cũ còn tồn tại. Chỉ chạy trong thư mục xuất sạch, chứa đúng bản mới và các DLL của Godot.
-• Nếu đóng gói thủ công, chép tools/cloudflare/cloudflared.exe vào đúng đường dẫn tương đối bên cạnh game. Thêm HUONG_DAN.txt, LUAT_CHOI.txt, CREDITS.txt, CHANGELOG.txt rồi nén toàn bộ thư mục xuất. Giải nén sang thư mục mới để chạy thử.
+• Công cụ tạo build/CoTyPhu_v4.7.0_Windows.zip từ bản xuất vừa rồi, thêm công cụ Cloudflare và tài liệu. Công cụ kiểm tra nội dung từng tệp bằng SHA-256, in mã của cả ZIP và dừng nếu ZIP cũ còn tồn tại. Chỉ chạy trong thư mục xuất sạch, chứa đúng bản mới và các DLL của Godot.
+• Chỉ dùng ZIP do công cụ ký tạo ra để phát hành tự động.
 • Gửi bản Windows đã xuất cho người chơi. ZIP bản vá chỉ dành cho người quản lý mã nguồn.
 
 KIỂM TRA TRƯỚC KHI PHÁT HÀNH NỘI BỘ
+□ Lưu hai bản khác tên. Mở lại bản cũ hơn. Thử hủy và xác nhận đổi tên, ghi đè, xóa. Chơi đến vòng 2 và vòng 3, kiểm tra bản tự lưu riêng và ảnh xem trước.
 □ Thử chọn cùng một nhân vật trên hai máy. Khi vào phòng, mỗi máy phải nhận một mẫu riêng. Kiểm tra cả màu và tên sau khi đổi, rời phòng và trở lại.
 □ Mở Chat phòng rồi đóng, xoay nhân vật và thử đổi mẫu. So sánh nhân vật trong sảnh với nhân vật khi bắt đầu chơi.
 □ Cài đặt → Màn hình & Map → Hiển thị FPS trong trận. Thử cửa sổ 1024 × 600 và 1920 × 1080, mở menu, chọn nhân vật, thống kê, thanh lý và kết quả. Các nút phải bấm được.
@@ -32,7 +195,11 @@ KIỂM TRA TRƯỚC KHI PHÁT HÀNH NỘI BỘ
 □ Dùng hai máy Windows trở lên. Chủ phòng tạo phòng, khách vào qua đường dẫn mời, đổi nhân vật và sẵn sàng. Đóng kết nối mạng của một khách trong 5–10 giây giữa lượt, giữ game mở và kết nối lại. Kiểm tra đúng ghế, tiền, đồng hồ, nhân vật và nhà.
 □ Lưu, mở lại trên đúng nhóm máy. Kiểm tra lịch sử chỉ ghi một lần. Nếu vẫn đủ người, thử Chơi lại. Thử cho một khách rời bảng kết quả, chủ phòng phải đưa được những người còn lại về sảnh.
 □ Chạy liên tục 2–3 giờ. Ghi FPS, độ trễ trong game, bộ nhớ trong Task Manager, số người, vòng và thao tác khi gặp lỗi. Kiểm tra tiến trình tunnel của phòng đóng sau khi thoát.
-□ Chỉ sau khi thử trên máy thật, đưa mã nguồn đã kiểm tra lên kho riêng nếu cần. Kiểm tra git status, loại bản xuất, log, thông tin kết nối và dữ liệu cá nhân. Gắn thẻ v2.5.0 vào commit đã kiểm tra, đính kèm gói Windows cùng mã SHA-256 trong GitHub Releases nội bộ. Xem lại ghi chú về tài nguyên trong CREDITS.txt trước khi chia sẻ rộng hơn.
+□ Chơi thử 2 và 6 người ở 1024 × 600 và toàn màn hình. Kiểm tra ô Xuất phát, Lễ hội và hai góc bên cạnh. Bật FPS, thử tên dài, chế độ có giờ và kiểm tra số tiền khi trả tiền thuê.
+□ Để nút tung và kết thúc lượt tự đếm hết. Mở Nhật ký rồi bấm Esc, thử giữ Shift và trỏ vào ô. Chuyển sang Online, thử chat, xem ping, kiểm tra kết quả xúc xắc giữa hai máy và vào lại phòng.
+□ Thử chọn nhiều tài sản rồi bỏ chọn hoặc chọn tự động. Đóng và mở lại. Ô phải trở về đúng độ cao. Xem giá sau khi đổi chủ, đủ nhóm màu, đủ bến, hết bão, hết cúp điện và khi chuyển lễ hội.
+□ Mở Trận đã lưu, đổi qua lại hai thẻ và chọn một bản cũ. Khi kiểm tra kết nối lại, xác nhận nhân vật, số dư, giá đất, trạng thái chờ và thời gian còn lại giống trên máy chủ.
+□ Kiểm tra git status, loại khóa riêng, bản xuất, nhật ký và dữ liệu cá nhân. Xem CREDITS.txt và kiểm tra quyền phân phối trước khi chia sẻ công khai.
 
-QUAY LẠI BẢN CŨ
-Đóng game và Godot. Khôi phục thư mục v2.4.0 đã sao lưu và dùng lại cùng phiên bản cho cả nhóm. Giữ bản sao dữ liệu hiện tại trước khi phục hồi dữ liệu cũ.
+QUAY LẠI MÃ NGUỒN CŨ
+Đóng game và Godot rồi mở lại bản sao dự án v4.6.0. Đối với bản Windows, xem mục Cập nhật trên Windows ở đầu tài liệu.
