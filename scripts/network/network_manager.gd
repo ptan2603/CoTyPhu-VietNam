@@ -171,6 +171,8 @@ func _ready() -> void:
 		get_tree().set_meta("offline_restore_error","Chưa sao chép xong bản lưu cũ. Kiểm tra dung lượng và mở lại game.")
 	add_child(tunnel)
 	var scene_net := multiplayer as SceneMultiplayer
+	# All gameplay, chat and roster changes go through the host. No guest-to-guest relay.
+	scene_net.server_relay = false
 	scene_net.auth_callback = _authenticate_peer
 	scene_net.auth_timeout = 8.0
 	scene_net.peer_authenticating.connect(_on_peer_authenticating)
@@ -663,7 +665,15 @@ func _broadcast_recovery() -> void:
 		else:
 			waiting.append(match_seats[id])
 			until=maxi(until,missing_peers[id])
-	receive_recovery_pause.rpc(waiting,bots,maxi(0,until-Time.get_ticks_msec()))
+	# Other guests can already be closing within the same WebSocket poll.
+	var duration:=maxi(0,until-Time.get_ticks_msec())
+	if peer and peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
+		for id in multiplayer.get_peers():
+			if not match_seats.has(id) or missing_peers.has(id): continue
+			var socket:=peer.get_peer(id)
+			if socket and socket.get_ready_state()==WebSocketPeer.STATE_OPEN:
+				receive_recovery_pause.rpc_id(id,waiting,bots,duration)
+	receive_recovery_pause(waiting,bots,duration)
 
 func assist_now() -> void:
 	if not is_host or not match_started or not recovery_waiting or move_phase==6: return

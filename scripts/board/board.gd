@@ -40,6 +40,8 @@ var selection_shapes: Dictionary = {}
 var shade_shapes: Dictionary = {}
 var shade_material: StandardMaterial3D
 var selection_state: Dictionary = {}
+var selection_nodes: Dictionary = {}
+var selection_paint: StandardMaterial3D
 
 var tile_positions: Array[Vector3] = []
 
@@ -380,14 +382,12 @@ func add_tile_outline(tile_id: int, node_name: String, color: Color, height: flo
 	root.name = node_name
 	tile.add_child(root)
 	var dimensions: Vector3 = (tile.mesh as BoxMesh).size
+	_tile_frame(dimensions, height, color, node_name == "DistrictRim").mount(root,"Enamel")
+	return root
+
+func _tile_frame(dimensions:Vector3,height:float,color:Color,district:bool) -> Paint:
 	var rim := Paint.new()
 	var y := dimensions.y*0.5+height
-	var district := node_name == "DistrictRim"
-	var selection := node_name == "SelectionOutline"
-	var key := Vector4(dimensions.x,dimensions.z,y,1.0 if color == Color("70ff9a") else 0.0)
-	if selection and selection_shapes.has(key):
-		rim.mount(root,"Enamel",0.0,selection_shapes[key])
-		return root
 	var w := 0.063 if district else 0.075
 	rim.frame(dimensions.x,dimensions.z,0.119,y,w,color)
 	rim.join(rim.ring(dimensions.x,dimensions.z,0.119,y),rim.ring(dimensions.x,dimensions.z,0.119,y-0.058),color.darkened(0.18))
@@ -397,70 +397,72 @@ func add_tile_outline(tile_id: int, node_name: String, color: Color, height: flo
 		for i in 4:
 			var p := Vector3((dimensions.x*0.5-0.062)*(1 if i<2 else -1),y+0.005,(dimensions.z*0.5-0.062)*(1 if i%2==0 else -1))
 			rim.ellipse(p,0.071,0.071,Color("#FFF8C3"),4)
-	var art := rim.mount(root,"Enamel")
-	if selection: selection_shapes[key] = art.mesh
-	return root
+	return rim
 
-# State 0 = dimmed, 1 = available, 2 = selected. The dictionary is empty
-# outside a selection. Mesh caches are owned by the board, never by a save.
-func _remove_selection(tile: MeshInstance3D) -> void:
-	for key in ["SelectionOutline","SelectionShade"]:
-		var old := tile.get_node_or_null(key)
-		if old:
-			tile.remove_child(old)
-			old.queue_free()
-	if tile.has_meta("selection_y"):
-		tile.position.y = float(tile.get_meta("selection_y"))
-		tile.remove_meta("selection_y")
-
+# At most one reusable mesh per tile. Clearing the selection restores the exact
+# starting height, including when availability changes while a panel is open.
 func clear_selection_visuals() -> void:
 	for id in selection_state:
-		var tile := get_node_or_null("Tile_%02d" % id) as MeshInstance3D
-		if tile: _remove_selection(tile)
+		var node: MeshInstance3D = selection_nodes[id]
+		node.hide()
+		if selection_state[id] > 0:
+			var tile := node.get_parent() as MeshInstance3D
+			tile.position.y = float(node.get_meta("base_y"))
 	selection_state.clear()
 
-func _shade(tile: MeshInstance3D) -> void:
-	var dimensions: Vector3 = (tile.mesh as BoxMesh).size
-	if not shade_shapes.has(dimensions):
-		var box := BoxMesh.new()
-		box.size = Vector3(dimensions.x,0.005,dimensions.z)
-		shade_shapes[dimensions] = box
-	if shade_material == null:
-		shade_material = StandardMaterial3D.new()
-		shade_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		shade_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		shade_material.albedo_color = Color(0,0,0,0.48)
-	var shade := MeshInstance3D.new()
-	shade.name = "SelectionShade"
-	shade.mesh = shade_shapes[dimensions]
-	shade.position.y = dimensions.y*0.5+0.045
-	shade.material_override = shade_material
-	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tile.add_child(shade)
+func _selection_mesh(dim:Vector3, state:int) -> Mesh:
+	if state == 0:
+		if not shade_shapes.has(dim):
+			var box := BoxMesh.new()
+			box.size = Vector3(dim.x,0.005,dim.z)
+			shade_shapes[dim] = box
+		return shade_shapes[dim]
+	var key := Vector4(dim.x,dim.z,dim.y,float(state))
+	if not selection_shapes.has(key):
+		var color := Color("70ff9a") if state == 2 else Color("fff1a0")
+		selection_shapes[key] = _tile_frame(dim,0.065,color,false).build()
+	return selection_shapes[key]
+
+func _prepare_paints() -> void:
+	selection_paint = StandardMaterial3D.new()
+	selection_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	selection_paint.vertex_color_use_as_albedo = true
+	selection_paint.vertex_color_is_srgb = true
+	selection_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shade_material = StandardMaterial3D.new()
+	shade_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade_material.albedo_color = Color(0,0,0,0.48)
 
 func show_selection_visuals(ids: Array[int], selected: Array[int]) -> void:
-	for id in range(40):
+	if not selection_paint: _prepare_paints()
+	for id in 40:
 		var state := 0 if not ids.has(id) else (2 if selected.has(id) else 1)
 		var prior := int(selection_state.get(id,-1))
 		if prior == state: continue
-		var tile := get_node_or_null("Tile_%02d" % id) as MeshInstance3D
-		if tile == null: continue
-		selection_state[id] = state
-		var color := Color("70ff9a") if state == 2 else Color("fff1a0")
-		if prior > 0 and state > 0:
-			var art := tile.get_node_or_null("SelectionOutline/Enamel") as MeshInstance3D
-			var dim: Vector3 = (tile.mesh as BoxMesh).size
-			var key := Vector4(dim.x,dim.z,dim.y*0.5+0.065,float(state-1))
-			if art and selection_shapes.has(key):
-				art.mesh = selection_shapes[key]
-				continue
-		if prior >= 0: _remove_selection(tile)
-		if state == 0:
-			_shade(tile)
-		else:
-			tile.set_meta("selection_y",tile.position.y)
+		var node: MeshInstance3D = selection_nodes.get(id)
+		if not is_instance_valid(node):
+			var owner_tile := get_node_or_null("Tile_%02d" % id) as MeshInstance3D
+			if not owner_tile: continue
+			node = MeshInstance3D.new()
+			node.name = "SelectionOverlay"
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			owner_tile.add_child(node)
+			selection_nodes[id] = node
+		var tile := node.get_parent() as MeshInstance3D
+		var dim := (tile.mesh as BoxMesh).size
+		if state > 0 and prior <= 0:
+			node.set_meta("base_y", tile.position.y)
 			tile.position.y += 0.10
-			add_tile_outline(id,"SelectionOutline",color,0.065)
+		elif state == 0 and prior > 0:
+			tile.position.y = float(node.get_meta("base_y"))
+		var shape := _selection_mesh(dim,state)
+		if node.mesh != shape:
+			node.mesh = shape
+			node.position.y = dim.y*0.5+0.045 if state == 0 else 0.0
+			node.material_override = shade_material if state == 0 else selection_paint
+		node.show()
+		selection_state[id] = state
 
 # Capture only initial map geometry, not later gameplay highlights or buildings.
 func _capture_map_materials(node: Node) -> void:

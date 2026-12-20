@@ -1,4 +1,10 @@
-﻿v4.7.0   •   Cập nhật game trên Windows
+﻿v4.8.0   •   Phố Hội
+• Khi chọn tài sản, bàn cờ dùng lại viền và lớp phủ của mỗi ô. Đóng bảng sẽ trả ô về đúng độ cao.
+• Giảm việc sao chép dữ liệu trên thanh sự kiện. Trình cập nhật ngừng kiểm tra từng khung hình khi rảnh.
+• Khi nhiều khách rời cùng lúc, chủ phòng chỉ gửi trạng thái chờ đến những ghế còn kết nối. Giảm việc đọc lại nhật ký khi đóng phòng.
+• Giữ nguyên luật chơi, nhân vật, bản đồ và dữ liệu lưu. Cả phòng Online cần dùng cùng phiên bản.
+
+v4.7.0   •   Cập nhật game trên Windows
 • Kiểm tra GitHub khi mở menu chính. Xem ghi chú, theo dõi tiến độ, hủy tải và thử lại.
 • Kiểm tra kích thước, SHA-256, chữ ký phát hành và từng tệp trước khi mở game.
 • Giữ nguyên thư mục gốc và dữ liệu người chơi. Chờ menu mới phản hồi trước khi chuyển phiên bản.

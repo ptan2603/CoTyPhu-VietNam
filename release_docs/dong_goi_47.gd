@@ -2,6 +2,7 @@ extends "res://scripts/ui/foyer_layout.gd"
 
 const Pack = preload("res://release_docs/dong_goi.gd")
 var start:Button
+var fresh:Button
 var refresh:Button
 var browse:Button
 var report:RichTextLabel
@@ -22,9 +23,10 @@ func _ready()->void:
 	report.add_theme_font_size_override("normal_font_size",19)
 	report.add_theme_constant_override("line_separation",6)
 	place(card,report,34,185,912,274)
-	browse=action(card,"Mở thư mục build",34,484,246,62,_browse,19)
-	refresh=action(card,"Kiểm tra lại",294,484,218,62,_check,19)
-	start=action(card,"Ký và tạo ZIP",526,484,420,62,_begin,21,"primary")
+	browse=action(card,"Mở thư mục build",34,484,205,62,_browse,17)
+	refresh=action(card,"Kiểm tra lại",250,484,175,62,_check,17)
+	fresh=action(card,"Xuất mới và ký",436,484,214,62,_begin.bind(true),18)
+	start=action(card,"Ký và tạo ZIP",661,484,285,62,_begin,19,"primary")
 	_check()
 
 func _browse()->void:
@@ -42,8 +44,10 @@ func _check()->void:
 	path_label.text=ProjectSettings.globalize_path(builder.FOLDER)
 	path_label.tooltip_text=path_label.text
 	start.disabled=problem!=""
+	fresh.visible=not needs_export
+	fresh.disabled=start.disabled
 	start.text="Xuất Windows và ký" if needs_export else "Ký và tạo ZIP"
-	var summary:="Đã tìm thấy CoTyPhu.exe và CoTyPhu.pck. Kiểm tra đây là bản v"+version+" trước khi ký."
+	var summary:="Đã có bản xuất. Chọn Xuất mới và ký để tạo v"+version+" trong thư mục riêng. Chỉ chọn Ký và tạo ZIP nếu vừa xuất đúng phiên bản."
 	if needs_export:
 		summary="Thiếu hoặc không đọc được " + ", ".join(missing) + "."
 	report.text=summary+"\n\n"
@@ -55,19 +59,20 @@ func _check()->void:
 		report.text+="Gói sẽ được lưu tại build/"+builder.NAME+".zip.\n\nSao lưu khóa riêng release.key ở nơi an toàn. Không gửi khóa cho người chơi hoặc đưa lên GitHub."
 	report.scroll_to_line(0)
 
-func _begin()->void:
+func _begin(force_export:=false)->void:
 	if job!=null or start.disabled or not OS.has_feature("editor"): return
 	var builder:=Pack.Builder.new()
 	if needs_export!=(not builder.missing_export().is_empty()) or builder.preflight()!="":
 		_check()
 		return
 	start.disabled=true
+	fresh.disabled=true
 	refresh.disabled=true
 	browse.disabled=true
-	report.text=("Đang xuất Windows Desktop, ký và kiểm tra ZIP…" if needs_export else "Đang ký và kiểm tra ZIP…")+"\n\nVui lòng chờ kết quả trước khi bấm F8."
+	report.text=("Đang xuất Windows Desktop, ký và kiểm tra ZIP…" if needs_export or force_export else "Đang ký và kiểm tra ZIP…")+"\n\nVui lòng chờ kết quả trước khi bấm F8."
 	job=Thread.new()
 	var project:=ProjectSettings.globalize_path("res://").trim_suffix("/")
-	if job.start(_run.bind(builder,needs_export,OS.get_executable_path(),project))!=OK:
+	if job.start(_run.bind(builder,needs_export or force_export,OS.get_executable_path(),project))!=OK:
 		job=null
 		_unlock()
 		report.text="Không bắt đầu được tác vụ. Hãy thử lại hoặc dùng PowerShell theo V2_DOC_TRUOC.txt."
@@ -86,6 +91,7 @@ static func _run(builder:Pack.Builder,do_export:bool,exe:String,project:String)-
 
 func _unlock()->void:
 	start.disabled=false
+	fresh.disabled=false
 	refresh.disabled=false
 	browse.disabled=false
 
@@ -103,6 +109,7 @@ func _process(_dt:float)->void:
 		report.text="Chưa tạo được ZIP.\n\n"+str(result.error)
 	else:
 		start.disabled=true
+		fresh.disabled=true
 		start.text="Đã tạo ZIP"
 		report.text="Đã ký và kiểm tra ZIP. Hãy giải nén vào thư mục mới để chơi thử.\n\n"+ProjectSettings.globalize_path(result.path)+"\n\nSHA-256   "+str(result.hash)+"\n\nGiữ riêng khóa ký tại "+OS.get_config_dir().path_join("CoTyPhu-Publisher/release.key")
 	report.scroll_to_line(0)

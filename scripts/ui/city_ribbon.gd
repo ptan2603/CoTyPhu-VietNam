@@ -14,6 +14,7 @@ var accent:=Color.WHITE
 var badge:=Node2D.new()
 var last_seat:=-1
 var last_perks:={}
+var last_loan:=-1
 var last_motion:=false
 var reader:Control
 
@@ -45,15 +46,16 @@ func _process(delta:float) -> void:
 	elapsed+=tick
 	tick=0
 	var changed:=shown!=City.kind or left!=City.remaining()
-	var held:Dictionary=City.perks.get(seat,{}).duplicate()
-	if City.loans.has(seat): held.loan=City.loans[seat]
-	if last_seat!=seat or last_perks!=held:
+	var held:Dictionary=City.perks.get(seat,{})
+	var loan:=int(City.loans.get(seat,-1))
+	if last_seat!=seat or last_perks!=held or last_loan!=loan:
+		last_loan=loan
 		last_seat=seat
 		last_perks=held.duplicate()
 		var names:=PackedStringArray()
 		for key in City.BENEFITS:
 			if held.has(key): names.append(City.BENEFITS[key])
-		if held.has("loan"): names.append("Còn nợ $%d"%held.loan)
+		if loan>=0: names.append("Còn nợ $%d"%loan)
 		if not names.is_empty(): names[0]="Ghế %d  ·  "%(seat+1)+names[0]
 		perks="   •   ".join(names)
 		changed=true

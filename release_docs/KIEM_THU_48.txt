@@ -1,0 +1,19 @@
+PHỐ HỘI   •   v4.8.0   •   KẾT QUẢ THỬ NGHIỆM
+
+Môi trường
+Godot 4.8 stable trên Linux. Đã tạo gói dữ liệu PCK bằng preset Windows Desktop. Các bài chơi dùng dữ liệu thử riêng. Máy đo hình ảnh dùng trình dựng hình phần mềm Mesa llvmpipe.
+
+Kết quả
+• 559 kiểm tra logic và 522 kiểm tra Offline đều đạt.
+• Phòng WebSocket cục bộ với hai người đã thử tạo trận, mở lại trận, ngắt kết nối, chuyển lượt cho máy, thử lại thủ công và nối lại tự động.
+• Phòng sáu tiến trình gồm một chủ và năm khách. Đã kiểm tra mở bảng kết nối, nhiều khách thoát gần như đồng thời và trường hợp một khách mất kết nối. Sau khi AI chơi thay và khách trở lại, cả sáu tiến trình xác nhận đủ ghế và kết thúc trạng thái chờ.
+• Kiểm tra vị trí thẻ của sáu ghế, nút tung, thanh trên, bảng kết quả và các nút đóng gói ở 1024 × 600, 1280 × 720, 1366 × 768 và 1920 × 1080.
+• Thử 350 lần hiện danh sách ô, đánh dấu một ô và đóng. Trung vị thời gian mỗi chu kỳ của 7 nhóm 50 lần giảm từ 0,567 xuống 0,118 ms khi chạy không dựng hình. Sau lần đầu bàn cờ giữ thêm 40 nút để dùng lại. Số nút ổn định ở 968 trong các nhóm đo, 40 ô trở về độ cao ban đầu.
+• Đo 60 giây ở 1280 × 720 bằng phần mềm khi chạy thử. Trung bình 3,8 FPS, P95 358,6 ms. Bộ nhớ tĩnh Godot đầu bài 136,5 MiB, đỉnh lấy mẫu 137,5 MiB. Đã thử lưu và đọc lại JSON. Không dùng số FPS này để đánh giá GPU Windows.
+• Đóng gói đã từ chối trường hợp thiếu khóa và trường hợp dùng PCK v4.7.0 cho bản mới. 45 kiểm tra gói và cập nhật đều đạt, gồm sai chữ ký, tệp hỏng, tệp thừa, phiên bản và quay lại bản gốc.
+• Đã thử một máy chủ phát hành cục bộ, khóa thử nghiệm và chương trình khởi chạy thay thế trên Linux. Trình cập nhật v4.7.0 phát hiện v4.8.0, hủy và dọn tệp dở, tải lại, xác minh, mở menu mới và ghi phiên bản đang dùng 4.8.0 cùng bản trước 4.7.0.
+
+Cần xác nhận trên Windows trước khi chốt
+□ Mở bằng Godot 4.7.2 và bộ Export Templates tương ứng. Thử F6 theo V2_DOC_TRUOC.txt. Đo lại trên GPU thật và chạy một trận dài để theo dõi bộ nhớ.
+□ Dùng khóa gốc của v4.7.0 để tạo ZIP trên máy phát hành. Kiểm tra giải nén sạch, mở game, tải trận cũ, chơi qua mạng Internet với Cloudflare và thử nối lại.
+□ Khi sẵn sàng phát hành, đăng ZIP đã ký lên GitHub Releases. Dùng một bản sao Windows v4.7.0 để thử cập nhật từ Latest và mở lại từ lối tắt cũ.

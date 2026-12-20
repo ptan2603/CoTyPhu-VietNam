@@ -9,7 +9,7 @@ func _ready()->void:
 	preview(2)
 
 func preview(i:int)->void:
-	var info:={"version":"4.8.0","bytes":124780544,"notes":"Bản minh họa  •  v4.8.0\n\nĐây là nội dung mẫu để bạn thử giao diện. Khi có bản mới, ghi chú từ GitHub sẽ xuất hiện tại đây.\n\nNhấn 3 để xem tiến độ tải, 4 để xem bước kiểm tra và 5 để xem khi gói đã sẵn sàng."}
+	var info:={"version":"4.8.1","bytes":124780544,"notes":"Bản minh họa  •  v4.8.1\n\nĐây là nội dung mẫu để bạn thử giao diện. Khi có bản mới, ghi chú từ GitHub sẽ xuất hiện tại đây.\n\nNhấn 3 để xem tiến độ tải, 4 để xem bước kiểm tra và 5 để xem khi gói đã sẵn sàng."}
 	render(["","current","found","loading","verify","ready","back","error"][i],info if i in [2,3,4,5] else {})
 	if i==3: set_progress(81212211,info.bytes)
 

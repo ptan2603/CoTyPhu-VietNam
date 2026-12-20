@@ -32,7 +32,7 @@ static func release(raw:Variant,local:String)->Dictionary:
 		return {"error":"Chưa có bản phát hành chính thức."}
 	var tag:=str(raw.get("tag_name",""))
 	var v:=tag.trim_prefix("v")
-	if tag!="v"+v or not version_ok(v): return {"error":"Tag GitHub không đúng dạng v4.7.0."}
+	if tag!="v"+v or not version_ok(v): return {"error":"Tag GitHub cần có dạng vX.Y.Z, ví dụ v4.8.0."}
 	if not newer(v,local): return {"current":true}
 	var file:=stem(v)+".zip"
 	var url:=SITE+"/download/"+tag+"/"+file

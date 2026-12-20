@@ -29,6 +29,9 @@ class Builder extends RefCounted:
 	func preflight() -> String:
 		if not OS.has_feature("editor") or not P.version_ok(VERSION):
 			return "Hãy dùng Godot Editor tại thư mục dự án v" + VERSION
+		var signing_key:=OS.get_config_dir().path_join("CoTyPhu-Publisher/release.key")
+		if not FileAccess.file_exists(signing_key):
+			return "Hãy khôi phục khóa đã dùng để ký v4.7.0 tại "+signing_key
 		if FileAccess.file_exists(DEST) or FileAccess.file_exists(DEST + ".tmp"):
 			return "Đã có tệp ZIP hoặc tệp tạm trong build. Hãy đổi tên hoặc di chuyển tệp cũ."
 		var helper := FileAccess.open("res://" + TUNNEL, FileAccess.READ)
@@ -41,7 +44,16 @@ class Builder extends RefCounted:
 		if issue != "": return issue
 		var missing := missing_export()
 		if not missing.is_empty():
-			return "Thiếu hoặc không đọc được " + ", ".join(missing) + " trong " + ProjectSettings.globalize_path(FOLDER) + "\nChạy DONG_GOI_47.tscn bằng F6 để xuất Windows và ký."
+			return "Thiếu hoặc không đọc được " + ", ".join(missing) + " trong " + ProjectSettings.globalize_path(FOLDER) + "\nChạy DONG_GOI_48.tscn bằng F6 để xuất Windows và ký."
+		# Inspect the local export in a separate process before signing its manifest.
+		var lines := []
+		var code := OS.execute(OS.get_executable_path(), [
+			"--headless", "--main-pack", ProjectSettings.globalize_path(FOLDER+"CoTyPhu.pck"),
+			"--script", ProjectSettings.globalize_path("res://release_docs/kiem_tra_pck.gd"),
+			"--", str(ProjectSettings.get_setting("application/config/name")), VERSION
+		], lines, true)
+		if code!=0 or not ("\n".join(lines)).contains("CTP_VERSION_OK "+VERSION):
+			return "PCK sai phiên bản hoặc không đọc được. Hãy xuất lại Windows Desktop v"+VERSION+" rồi ký lại."
 		var files := {"CoTyPhu.exe": FOLDER + "CoTyPhu.exe", "CoTyPhu.pck": FOLDER + "CoTyPhu.pck"}
 		files[TUNNEL] = "res://" + TUNNEL
 		for doc in ["HUONG_DAN.txt", "LUAT_CHOI.txt", "CREDITS.txt", "CHANGELOG.txt"]:
@@ -97,18 +109,13 @@ class Builder extends RefCounted:
 	func _sign(files:Dictionary)->String:
 		var dir:=OS.get_config_dir().path_join("CoTyPhu-Publisher")
 		var path:=dir.path_join("release.key")
-		if DirAccess.make_dir_recursive_absolute(dir)!=OK: return "Không tạo được thư mục khóa."
 		var key:=CryptoKey.new()
-		if not FileAccess.file_exists(path):
-			if VERSION!="4.7.0" or FileAccess.file_exists(FOLDER+P.PUBLIC) or FileAccess.file_exists("res://build/windows/"+P.PUBLIC) or FileAccess.file_exists("res://build/windows_v"+VERSION+"/"+P.PUBLIC):
-				return "Hãy khôi phục khóa phát hành gốc tại "+path
-			key=Crypto.new().generate_rsa(3072)
-			if not key or key.save(path)!=OK: return "Không tạo được khóa ký."
-			print("Sao lưu riêng khóa ký tại ",path)
 		if key.load(path)!=OK or key.is_public_only(): return "Không đọc được khóa ký tại "+path
 		var pub:=key.save_to_string(true).to_utf8_buffer()
-		if FileAccess.file_exists(FOLDER+P.PUBLIC) and P.small(FOLDER+P.PUBLIC,4096)!=pub:
-			return "Khóa ký đang dùng khác với khóa công khai trong thư mục xuất. Hãy kiểm tra lại khóa phát hành gốc."
+		# Fresh exports use a separate directory. Also check the previous public key if available.
+		for reference in [FOLDER+P.PUBLIC, "res://build/windows/"+P.PUBLIC]:
+			if FileAccess.file_exists(reference) and P.small(reference,4096)!=pub:
+				return "Khóa ký khác với khóa công khai tại "+reference+". Hãy kiểm tra khóa phát hành gốc."
 		if not P.put(FOLDER+P.PUBLIC,pub): return "Không ghi được khóa công khai."
 		files[P.PUBLIC]=FOLDER+P.PUBLIC
 		var hashes:={}

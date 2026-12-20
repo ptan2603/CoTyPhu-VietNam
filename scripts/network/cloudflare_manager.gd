@@ -70,8 +70,10 @@ func _process(_delta: float) -> void:
 			_clear_process()
 			changed.emit()
 		return
-	if running and not address.is_empty():
-		_watch_log()
+	# Once registered, never reread the full session log on tunnel exit.
+	if not address.is_empty():
+		if running: _watch_log()
+		else: _fail("Cloudflare đã dừng. Kiểm tra mạng rồi thử lại.")
 		return
 	var details := FileAccess.get_file_as_string(log_path) if FileAccess.file_exists(log_path) else ""
 	var rate_limited := address.is_empty() and rate_limit_pattern.search(details) != null

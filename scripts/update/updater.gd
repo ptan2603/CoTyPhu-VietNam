@@ -22,6 +22,7 @@ var starting:=false
 var installed:=false
 
 func setup(host:Control,entry:Button)->void:
+	set_process(false)
 	menu=host
 	button=entry
 	_label()
@@ -66,6 +67,7 @@ func open()->void:
 
 func _render_state(mode:String,why:String="")->void:
 	state=mode
+	set_process(mode in ["loading","verify","boot"])
 	detail=why
 	_label()
 	if is_instance_valid(screen): screen.render(state,meta,detail)
