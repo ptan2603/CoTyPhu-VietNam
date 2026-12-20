@@ -1,4 +1,11 @@
-﻿v4.8.0   •   Phố Hội
+﻿PHỐ HỘI   •   v5.0.0
+• Sảnh có đèn lồng, chọn nhanh bằng tám chân dung và mở Thành tích từ trang chính.
+• Chơi lại tạo ván mới theo cấu hình Offline gần nhất trên thiết bị. Tiếp tục mở đúng ván đã lưu.
+• Sau khi lật thẻ, camera hướng về người đi đầu. Khi di chuyển, camera theo từng bước rồi trở lại toàn cảnh. Có thể tắt trong Cài đặt → Màn hình & Map → Camera theo nhân vật.
+• Giữ 40 ô, 5 bản đồ và chế độ Ngẫu nhiên. Tất cả người trong phòng cần cùng phiên bản.
+• Bản Web chơi trên một máy hoặc vào phòng qua liên kết wss:// do chủ phòng Windows gửi. Tên hiển thị lấy từ portal nếu có. Tệp lưu và thành tích vẫn thuộc thiết bị, không đồng bộ lên tài khoản. Máy dùng chung có thể thấy dữ liệu cục bộ.
+
+v4.8.0   •   Phố Hội
 • Khi chọn tài sản, bàn cờ dùng lại viền và lớp phủ của mỗi ô. Đóng bảng sẽ trả ô về đúng độ cao.
 • Giảm việc sao chép dữ liệu trên thanh sự kiện. Trình cập nhật ngừng kiểm tra từng khung hình khi rảnh.
 • Khi nhiều khách rời cùng lúc, chủ phòng chỉ gửi trạng thái chờ đến những ghế còn kết nối. Giảm việc đọc lại nhật ký khi đóng phòng.

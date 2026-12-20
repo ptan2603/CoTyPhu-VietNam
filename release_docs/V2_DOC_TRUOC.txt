@@ -1,28 +1,33 @@
-﻿CỜ TỶ PHÚ VIỆT NAM   •   PHỐ HỘI   •   v4.8.0   •   NSCT
+﻿CỜ TỶ PHÚ VIỆT NAM   •   NSCT   •   BẢN THỬ
+CÀI BẢN VÁ LÊN DỰ ÁN v4.8.0
+1. Sao lưu dự án rồi giải nén bản vá vào thư mục chứa project.godot. Chấp nhận thay thế các tệp trùng tên. Không giải nén vào thư mục chứa EXE.
+2. Dùng Godot 4.7.2, chờ nhập tài nguyên. Chọn release_docs/CAMERA_50.tscn và bấm F6. Xem nhân vật qua góc và đi lùi. Sau khi dừng, R chạy lại, C so sánh với toàn cảnh và F8 thoát.
+3. F5 mở menu, chọn nhân vật, thử trận Offline, trở lại menu để thử Chơi lại. Thử mở một bản lưu cũ. Dùng HIEU_NANG_48.tscn để đối chiếu hiệu năng.
+4. Preset Web đơn luồng xuất index.html vào build/web_v5. Gói Web được tích hợp riêng vào portal. Không tải bản Windows lên mục HTML5.
 
-CÀI BẢN VÁ LÊN MÃ NGUỒN v4.7.0
-1. Đóng game và Godot, sao lưu dự án cùng dữ liệu chơi. Giải nén đè vào thư mục có project.godot của v4.7.0 đã sửa đóng gói. Không giải nén vào build/windows hay thư mục game người chơi.
-2. Mở dự án, đợi Godot nhập tài nguyên. Nhấn F5 để kiểm tra số phiên bản và mở thử bản lưu v4.7.0. Dùng bản sao nếu muốn giữ nguyên lượt đã lưu.
-3. Mở release_docs/HIEU_NANG_48.tscn, nhấn F6. Giữ cửa sổ ở phía trước trong 60 giây. Bốn phần gồm sáu nhân vật, chọn tài sản, hiệu ứng ô đất và tung xúc xắc. R đo lại, S ghi đè user://hieu_nang_v4.8.0.json, F8 dừng. Vào Project → Open User Data Folder để lấy báo cáo. Đổi tên báo cáo trước khi lưu lượt đo khác.
-4. So sánh các lần chạy trên cùng máy và cùng độ phân giải. P95 là thời gian mà 95% số khung hình không vượt quá. Bộ nhớ Godot và số lệnh vẽ lấy mẫu mỗi 0,25 giây. Đây là bộ nhớ tĩnh của Godot, không bao gồm toàn bộ RAM và VRAM.
-5. Cảnh CAP_NHAT_47.tscn chỉ mô phỏng giao diện bằng phiên bản giả định v4.8.1. Kiểm tra tải thật cần dùng game Windows đã đóng gói.
+PHỐ HỘI   •   v5.0.0
+• Sảnh có đèn lồng, chọn nhanh bằng tám chân dung và mở Thành tích từ trang chính.
+• Chơi lại tạo ván mới theo cấu hình Offline gần nhất trên thiết bị. Tiếp tục mở đúng ván đã lưu.
+• Sau khi lật thẻ, camera hướng về người đi đầu. Khi di chuyển, camera theo từng bước rồi trở lại toàn cảnh. Có thể tắt trong Cài đặt → Màn hình & Map → Camera theo nhân vật.
+• Giữ 40 ô, 5 bản đồ và chế độ Ngẫu nhiên. Tất cả người trong phòng cần cùng phiên bản.
+• Bản Web chơi trên một máy hoặc vào phòng qua liên kết wss:// do chủ phòng Windows gửi. Tên hiển thị lấy từ portal nếu có. Tệp lưu và thành tích vẫn thuộc thiết bị, không đồng bộ lên tài khoản. Máy dùng chung có thể thấy dữ liệu cục bộ.
 
 XUẤT VÀ KÝ
 1. Giữ nguyên %APPDATA%\CoTyPhu-Publisher\release.key của v4.7.0 trên máy phát hành. Không đổi khóa, không tải khóa lên GitHub. Giữ bản sao riêng. Nếu có update.pub cũ trong build/windows, công cụ sẽ đối chiếu trước khi ký.
 2. Kiểm tra Export Templates khớp với Godot, preset Windows Desktop x86_64, Embed PCK tắt và tools/cloudflare/cloudflared.exe có sẵn. Chỉ kiểm tra PCK do chính bạn xuất.
-3. Mở release_docs/DONG_GOI_48.tscn, nhấn F6. Nếu đã có bản Windows cũ, chọn Xuất mới và ký. Godot xuất vào thư mục riêng và giữ nguyên bản cũ. Nếu chưa có, chọn Xuất Windows và ký. Chờ kết quả rồi nhấn F8.
+3. Mở release_docs/DONG_GOI_50.tscn, nhấn F6. Nếu đã có bản Windows cũ, chọn Xuất mới và ký. Godot xuất vào thư mục riêng và giữ nguyên bản cũ. Nếu chưa có, chọn Xuất Windows và ký. Chờ kết quả rồi nhấn F8.
 4. Nếu đã tự xuất Release mới vào build/windows/CoTyPhu.exe cùng CoTyPhu.pck, chọn Ký và tạo ZIP. Công cụ kiểm tra tên dự án, phiên bản trong PCK và sự hiện diện của trình cập nhật. Hãy xuất lại cả EXE và PCK nếu có sai khác. Nếu ZIP đã tồn tại, di chuyển nó ra nơi khác trước khi thử lại.
-5. Giải nén build/CoTyPhu_v4.8.0_Windows.zip vào thư mục mới có quyền ghi. Mở CoTyPhu.exe, thử bản lưu, chơi Offline và Online giữa hai máy. Kiểm tra phiên bản 4.8.0 và các mục cuối tài liệu trước khi công bố.
+5. Giải nén build/CoTyPhu_v5.0.0_Windows.zip vào thư mục mới có quyền ghi. Mở CoTyPhu.exe, thử bản lưu, chơi Offline và Online giữa hai máy. Kiểm tra phiên bản 5.0.0 và các mục cuối tài liệu trước khi công bố.
 
 GITHUB RELEASES
-• Đồng bộ mã nguồn đã thử, kiểm tra git status và tạo tag v4.8.0 trên đúng commit. Giữ nguyên tag v4.7.0. Có thể dùng https://github.com/ptan2603/CoTyPhu-VietNam/releases/latest làm liên kết tải trong build/README.md.
-• Tại https://github.com/ptan2603/CoTyPhu-VietNam/releases/new chọn tag v4.8.0, tiêu đề Cờ Tỷ Phú Việt Nam v4.8.0. Dùng phần đầu CHANGELOG.txt làm ghi chú. Đính kèm đúng CoTyPhu_v4.8.0_Windows.zip nguyên gốc, giữ nguyên tên và đối chiếu SHA-256.
+• Đồng bộ mã nguồn đã thử, kiểm tra git status và tạo tag v5.0.0 trên đúng commit. Giữ nguyên các tag trước. Có thể dùng https://github.com/ptan2603/CoTyPhu-VietNam/releases/latest làm liên kết tải trong build/README.md.
+• Tại https://github.com/ptan2603/CoTyPhu-VietNam/releases/new chọn tag v5.0.0, tiêu đề Cờ Tỷ Phú Việt Nam v5.0.0. Dùng phần đầu CHANGELOG.txt làm ghi chú. Đính kèm đúng CoTyPhu_v5.0.0_Windows.zip nguyên gốc, giữ nguyên tên và đối chiếu SHA-256.
 • Chỉ công bố khi sẵn sàng cho mọi người cập nhật. Chọn Latest, bỏ Pre-release và nhấn Publish release. Trình cập nhật đang dùng releases/latest nên sẽ bỏ qua bản nháp và bản thử nghiệm.
-• Sau khi công bố, mở CoTyPhu.exe trong một bản v4.7.0 đã ký, chọn Cập nhật. Hủy tải một lần rồi tải lại. Xác nhận cài, mở lại từ lối tắt gốc, kiểm tra phiên bản, trận lưu, thiết lập và kết nối. Nếu báo sai chữ ký, dừng và đối chiếu khóa gốc.
+• Sau khi công bố, mở CoTyPhu.exe trong một bản v4.8.0 đã ký, chọn Cập nhật. Hủy tải một lần rồi tải lại. Xác nhận cài, mở lại từ lối tắt gốc, kiểm tra phiên bản, trận lưu, thiết lập và kết nối. Nếu báo sai chữ ký, dừng và đối chiếu khóa gốc.
 
 CẬP NHẬT TRÊN WINDOWS
-• Đã cài v4.7.0 từ ZIP đã ký thì mở CoTyPhu.exe ở thư mục gốc và chọn Cập nhật. Không cần chuyển thư mục hoặc xóa bản cũ.
-• Từ v4.6.0 trở về trước, hãy tải bản Windows v4.8.0 đã ký từ chủ dự án và giải nén toàn bộ vào thư mục riêng có quyền ghi. Giữ update.pub bên cạnh CoTyPhu.exe. Chỉ lấy gói đầu tiên từ nguồn tin cậy.
+• Đã cài v4.7.0 hoặc v4.8.0 từ ZIP đã ký thì mở CoTyPhu.exe ở thư mục gốc và chọn Cập nhật. Không cần chuyển thư mục hoặc xóa bản cũ.
+• Từ v4.6.0 trở về trước, hãy tải bản Windows v5.0.0 đã ký từ chủ dự án và giải nén toàn bộ vào thư mục riêng có quyền ghi. Giữ update.pub bên cạnh CoTyPhu.exe. Chỉ lấy gói đầu tiên từ nguồn tin cậy.
 • Mỗi lần mở bản đã đóng gói, game kiểm tra bản phát hành mới trên GitHub. Yêu cầu này chỉ lấy thông tin công khai. Game không gửi trận lưu, tên người chơi hay liên kết phòng. Mất mạng vẫn chơi Offline được.
 • Ở menu chính, nhấn Cập nhật hoặc Có bản mới. Xem ghi chú, bấm Tải bản mới, đợi xác minh rồi bấm Cài và mở lại. Hủy tải sẽ xóa tệp tải dở. Cần chỗ trống cho ZIP và thư mục bản mới.
 • Luôn dùng lối tắt đến CoTyPhu.exe ở thư mục gốc. Bản mới nằm trong PhienBan. Game giữ bản cũ, dùng lại dữ liệu user:// và chỉ chuyển phiên bản sau khi menu mới phản hồi. Nếu chữ ký sai, dừng và hỏi người phát hành. Không thay update.pub theo yêu cầu của người lạ.
@@ -64,14 +69,14 @@ KIẾN TRÚC THEO NHÂN VẬT
 TỐI ƯU VÀ BẢO VỆ BẢN LƯU
 • Vào Trận đã lưu, chọn Offline hoặc Online. Mỗi trang có tối đa bốn trận, xếp mới nhất trước. Dùng Trước và Sau để đổi trang. Chọn một trận để xem bàn cờ và số tiền từng ghế.
 • Khi tệp thay đổi trong lúc xác nhận, game hủy thao tác và cập nhật danh sách. Hãy kiểm tra lại tên trận, vòng và lượt trước khi thao tác tiếp. Nếu thấy nhãn Dự phòng, hãy mở kiểm tra rồi lưu thành một bản mới.
-• v4.8.0 tiếp tục dùng dữ liệu của v3.8.0 trong user://saves_v38/ và pho_hoi_matches_v38.json. Giữ lại tệp gốc v3.7.0. Tránh mở hai cửa sổ cùng hồ sơ khi đang lưu.
+• v5.0.0 tiếp tục dùng dữ liệu của v3.8.0 trong user://saves_v38/ và pho_hoi_matches_v38.json. Giữ lại tệp gốc v3.7.0. Tránh mở hai cửa sổ cùng hồ sơ khi đang lưu.
 • Khi máy yếu, vào Cài đặt → Màn hình & Map và tắt Hiệu ứng động bàn cờ. Chỉ số FPS phản ánh tốc độ hiển thị, độ trễ mạng đo bằng mili giây.
 
 SỔ TAY PHỐ HỘI
 • Mở Thống kê & xếp hạng → Thành tích, chọn Online, Offline hoặc Đấu máy rồi chọn người chơi. Dùng ‹ và › để xem đủ 16 huy hiệu. Nhấn Xem trận để trở về kết quả ghi nhận mốc lần đầu.
 • Tám mốc mới gồm tổng tài sản cuối trận từ $10.000, đủ một nhóm màu, giữ cùng lúc bốn bến xe, xây khách sạn đầu tiên, lễ hội từ ×6, thắng mười trận liên tiếp, thắng khi không ai phá sản và mua đất giảm giá ba lần.
 • Tab Giao dịch hiển thị 5 khoản cao nhất theo chế độ và bộ lọc. Vào Lịch sử → Giao dịch để xem riêng một trận. Mỗi trận giữ tối đa 5 khoản mỗi loại gồm tiền thuê thực trả, mua đất, xây dựng và thanh lý từng tài sản. Khi kết thúc trận, bấm Dấu ấn để xem các khoản lớn và huy hiệu mới của hồ sơ trên máy này.
-• Với trận cũ, chỉ tính những mốc có dữ liệu xác nhận. Nếu tiếp tục bản lưu cũ, các khoản mới được ghi từ lúc chơi tiếp. Dùng v4.8.0 cho cả chủ phòng và khách để xem đầy đủ. Chia sẻ tệp thống kê mới với người dùng v3.6.0 trở lên.
+• Với trận cũ, chỉ tính những mốc có dữ liệu xác nhận. Nếu tiếp tục bản lưu cũ, các khoản mới được ghi từ lúc chơi tiếp. Dùng v5.0.0 cho cả chủ phòng và khách để xem đầy đủ. Chia sẻ tệp thống kê mới với người dùng v3.6.0 trở lên.
 
 ÂM SẮC VIỆT NAM
 • Phố Hội có chuông gió, Sài Gòn có tiếng xe và chuông xe đạp, Hà Nội có chim hót và chuông xa, Đà Nẵng có sóng biển, Miền Tây có tiếng mái chèo.
@@ -89,7 +94,7 @@ HÀNH TRÌNH VIỆT NAM
 • Phố Hội giữ tên ô của bản gốc. Sài Gòn có chợ Bến Thành và xe chạy. Hà Nội có Tháp Rùa và hồ Gươm. Đà Nẵng có Cầu Rồng trên sông Hàn. Miền Tây có chợ nổi và thuyền trái cây. Địa danh trên bàn cờ được cách điệu cho trò chơi.
 • Theo vòng đổi giữa ngày và đêm ở đầu vòng 4, 7, 10… Phố Hội bắt đầu ban đêm. Các bản đồ khác bắt đầu ban ngày. Có thể chọn cố định Ban ngày hoặc Ban đêm. Tắt Hiệu ứng động bàn cờ trong Cài đặt nếu máy chậm.
 • Tên ô và thẻ di chuyển theo điểm đến. Giá, màu, số ô, luật, điều kiện thắng và xác suất xúc xắc giữ nguyên. Trong trận, giữ Shift rồi trỏ vào ô để đọc rõ tên.
-• Khi chơi Online, cả phòng phải dùng v4.8.0. Chủ phòng chọn bản đồ. Khách bấm Xem luật & bản đồ trước khi sẵn sàng. Khôi phục trận sẽ khóa đúng lựa chọn đã lưu.
+• Khi chơi Online, cả phòng phải dùng v5.0.0. Chủ phòng chọn bản đồ. Khách bấm Xem luật & bản đồ trước khi sẵn sàng. Khôi phục trận sẽ khóa đúng lựa chọn đã lưu.
 
 ĐẤU MÁY OFFLINE
 • Tăng Số máy lên 1–5, chừa ít nhất một ghế cho người. Chọn độ khó chung rồi bấm Phong cách AI. Chọn từng máy, chọn phong cách và bấm Áp dụng. Quay lại hoặc Esc để hủy.
@@ -164,7 +169,7 @@ BÀN CỜ PHỐ HỘI
 • Khi một người sở hữu đủ nhóm màu, từng ô trong nhóm có thêm viền màu kèm đường chỉ vàng. Con số trên ô đã tính hệ số nhóm và hiệu ứng hiện tại của đất.
 • Bảng vàng cho lễ hội, xanh lam cho mưa bão, xanh ngọc cho bảo vệ, tím than cho mất điện. Khi có nhiều hiệu ứng, xem thêm biểu tượng trên ô. Ưu tiên hiển thị mất điện, mưa bão, lễ hội rồi bảo vệ.
 • Giữ Shift và trỏ chuột vào ô để đọc rõ tên, giá hoặc số tiền thuê ở giữa bàn. Thả Shift để ẩn. Khi đang di chuyển, tung xúc xắc hoặc chọn trong hộp thoại, phần đọc ô sẽ tự ẩn. Đồng hồ vẫn chạy.
-• Cài đặt → Màn hình & Map cho phép chỉnh độ sáng, độ rõ và hiệu ứng. Camera vẫn cố định.
+• Cài đặt → Màn hình & Map cho phép chỉnh độ sáng, độ rõ và hiệu ứng. Tắt Camera theo nhân vật để giữ góc nhìn toàn cảnh.
 
 TRẬN ĐÃ LƯU
 • Menu chính → Trận đã lưu. Chọn Offline hoặc Online, sau đó chọn một trận. Xem vòng, lượt, thời gian đã chơi, tiền mặt và tổng tài sản. Bấm Đổi tên để sửa nhãn hoặc Xóa để bỏ bản đã chọn. Esc quay lại từng bước.
@@ -187,7 +192,7 @@ XUẤT WINDOWS 64 BIT
 • Giữ CoTyPhu.exe và CoTyPhu.pck cùng thư mục. Kiểm tra tệp gốc tools/cloudflare/cloudflared.exe trong dự án nếu cần tạo phòng qua Internet. Bản vá không chứa tệp này.
 • Để đóng gói sau khi xuất, mở PowerShell tại thư mục có project.godot. Thay đường dẫn .exe sau bằng đường dẫn Godot Editor của bạn rồi chạy
   & "D:\Godot\Godot_console.exe" --headless --path . --script res://release_docs/dong_goi.gd
-• Công cụ tạo build/CoTyPhu_v4.8.0_Windows.zip từ bản xuất vừa rồi, thêm công cụ Cloudflare và tài liệu. Công cụ kiểm tra nội dung từng tệp bằng SHA-256, in mã của cả ZIP và dừng nếu ZIP cũ còn tồn tại. Chỉ chạy trong thư mục xuất sạch, chứa đúng bản mới và các DLL của Godot.
+• Công cụ tạo build/CoTyPhu_v5.0.0_Windows.zip từ bản xuất vừa rồi, thêm công cụ Cloudflare và tài liệu. Công cụ kiểm tra nội dung từng tệp bằng SHA-256, in mã của cả ZIP và dừng nếu ZIP cũ còn tồn tại. Chỉ chạy trong thư mục xuất sạch, chứa đúng bản mới và các DLL của Godot.
 • Chỉ dùng ZIP do công cụ ký tạo ra để phát hành tự động.
 • Gửi bản Windows đã xuất cho người chơi. ZIP bản vá chỉ dành cho người quản lý mã nguồn.
 
@@ -208,4 +213,4 @@ KIỂM TRA TRƯỚC KHI PHÁT HÀNH NỘI BỘ
 □ Kiểm tra git status, loại khóa riêng, bản xuất, nhật ký và dữ liệu cá nhân. Xem CREDITS.txt và kiểm tra quyền phân phối trước khi chia sẻ công khai.
 
 QUAY LẠI MÃ NGUỒN CŨ
-Đóng game và Godot rồi mở lại bản sao dự án v4.7.0. Đối với bản Windows, xem mục Cập nhật trên Windows ở đầu tài liệu.
+Đóng game và Godot rồi mở lại bản sao dự án v4.8.0. Đối với bản Windows, xem mục Cập nhật trên Windows ở đầu tài liệu.

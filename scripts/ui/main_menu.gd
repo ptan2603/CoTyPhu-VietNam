@@ -40,6 +40,10 @@ func _ready() -> void:
 	theme = UI.night()
 	Settings.apply(Settings.load_values())
 	Branding.add_background(self)
+	var sky := preload("res://scripts/ui/lantern_sky.gd").new()
+	add_child(sky)
+	sky.set_process(Settings.load_values().night_fx)
+	visibility_changed.connect(func(): sky.set_process(is_visible_in_tree() and Settings.load_values().night_fx))
 	menu_scroll = Control.new()
 	add_child(menu_scroll)
 	menu_scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -62,6 +66,8 @@ func _ready() -> void:
 	_refresh_bot_settings()
 	home = Home.new()
 	menu_scroll.add_child(home)
+	home.visibility_changed.connect(func(): sky.set_process(home.is_visible_in_tree() and Settings.load_values().night_fx))
+	preload("res://scripts/ui/portal_profile.gd").ready()
 	if get_tree().has_meta("offline_restore_error"):
 		home.note.text = str(get_tree().get_meta("offline_restore_error"))
 		get_tree().remove_meta("offline_restore_error")
@@ -70,6 +76,7 @@ func open_setup() -> void:
 	home.hide()
 	setup.viewed = 0
 	setup.show()
+	home.reveal(setup.frame)
 
 func close_setup() -> void:
 	setup.hide()
@@ -152,16 +159,61 @@ func _resume_setup() -> void:
 	if is_inside_tree() and is_instance_valid(setup) and not is_queued_for_deletion():
 		setup.pause_for_picker(false)
 
+const LAST := "user://last_offline_v5.cfg"
+
+func last_setup() -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.load(LAST) != OK: return {}
+	var value: Variant = cfg.get_value("game","setup",{})
+	if not value is Dictionary: return {}
+	for key in ["count","bot_count","bot_difficulty","mode","minutes","starting_money"]:
+		if not value.get(key) is int: return {}
+	if value.count < 2 or value.count > 6 or value.bot_count < 0 or value.bot_count >= value.count: return {}
+	if value.bot_difficulty not in [0,1,2] or value.minutes < 1 or value.minutes > 180: return {}
+	if value.starting_money < starting_money.min_value or value.starting_money > starting_money.max_value: return {}
+	if not Rules.valid(value.get("rules")) or not Rules.error(value.mode,value.starting_money,value.count,value.rules).is_empty(): return {}
+	for key in ["characters","bot_styles","classic_seats"]:
+		if not value.get(key) is Array or value[key].size() != (value.bot_count if key=="bot_styles" else value.count): return {}
+	for i in value.characters:
+		if not i is int or i < 0 or i >= CastCatalog.NAMES.size(): return {}
+	for b in value.classic_seats:
+		if not b is bool: return {}
+	for i in value.bot_styles:
+		if not i is int or i < -1 or i > 5: return {}
+	return value
+
+func rematch() -> void:
+	var prior := last_setup()
+	if prior.is_empty():
+		open_setup()
+		return
+	count.value = prior.count
+	bot_count.value = prior.bot_count
+	bot_difficulty.select(prior.bot_difficulty)
+	selections.assign(prior.characters)
+	for i in prior.count: setup.classic_seats[i] = prior.classic_seats[i]
+	for i in prior.bot_count: setup.personas[i] = prior.bot_styles[i]
+	setup._accept_rules(prior.mode,prior.minutes,prior.starting_money,prior.rules)
+	_refresh_bot_settings()
+	open_game()
+
 func open_game() -> void:
 	if not Rules.error(mode.selected,int(starting_money.value),int(count.value),setup.rules).is_empty(): return
 	if not valid_scene(game_scene):
 		return
 	if NetworkManager.is_connected or NetworkManager.is_connecting:
 		NetworkManager.disconnect_game()
-	var local_name: String = Records.load_records()["profile_name"]
+	var local_name := preload("res://scripts/ui/portal_profile.gd").display_name(Records.load_records()["profile_name"])
 	get_tree().set_meta("offline_setup", {"rules":setup.rules.duplicate(),"classic_seats": setup.classic_seats.slice(0,int(count.value)), "characters": selections.duplicate(), "profile_name": local_name, "profile_id": Records.PROFILE_ID, "count": int(count.value), "mode": mode.selected, "minutes": int(minutes.value), "starting_money": int(starting_money.value), "bot_count": int(bot_count.value), "bot_difficulty": bot_difficulty.selected, "bot_styles":setup.personas.slice(0,int(bot_count.value))})
+	var options: Dictionary = get_tree().get_meta("offline_setup").duplicate(true)
+	options.erase("profile_name")
+	options.erase("profile_id")
+	var cfg := ConfigFile.new()
+	cfg.set_value("game","setup",options)
 	var error := get_tree().change_scene_to_file(game_scene)
-	if error != OK:
+	if error == OK:
+		if cfg.save(LAST) != OK: push_warning("Không thể lưu thiết lập chơi lại.")
+	else:
 		get_tree().remove_meta("offline_setup")
 		status.text = "Không tải được game: %s" % error
 
@@ -201,13 +253,14 @@ func valid_scene(path: String) -> bool:
 		return false
 	return true
 
-func open_records() -> void:
+func open_records(medals := false) -> void:
 	if is_instance_valid(records_panel):
 		return
 	records_panel = RecordsPanel.new()
 	menu_scroll.hide()
 	add_child(records_panel)
 	records_panel.closed.connect(close_records)
+	if medals: records_panel._page(3)
 
 func close_records() -> void:
 	if is_instance_valid(records_panel):

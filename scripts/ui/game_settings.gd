@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PATH = "user://settings.cfg"
-const DEFAULTS = {"master": 100, "music": 80, "ambience": 48, "sfx": 80, "events": 80, "night_fx": true, "resolution": 3, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false, "sharp_render": true, "map_brightness": 100, "render_quality": 100, "msaa": 1, "dice_mode": 0, "social_mode": 0, "social_text": true}
+const DEFAULTS = {"master": 100, "music": 80, "ambience": 48, "sfx": 80, "events": 80, "follow_camera": true, "night_fx": true, "resolution": 3, "fullscreen": false, "vsync": true, "rotation": 60, "zoom": 1.0, "fps_limit": 0, "show_fps": false, "sharp_render": true, "map_brightness": 100, "render_quality": 100, "msaa": 1, "dice_mode": 0, "social_mode": 0, "social_text": true}
 const FPS_LIMITS = [0, 30, 60, 120]
 const SIZES = [Vector2i(1024, 600), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 

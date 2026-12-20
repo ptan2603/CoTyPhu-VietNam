@@ -26,6 +26,28 @@ var save_button: Button
 var note: Label
 var offline: Button
 var shelf: Panel
+var portraits: Array[Button] = []
+const Profile = preload("res://scripts/ui/portal_profile.gd")
+var profile_timer := 0.0
+
+func reveal(item: Control) -> void:
+	if not preload("res://scripts/ui/game_settings.gd").load_values().night_fx: return
+	item.modulate.a = 0.0
+	create_tween().tween_property(item,"modulate:a",1.0,0.24)
+
+func _process(delta: float) -> void:
+	profile_timer += delta
+	if profile_timer < 0.75 or not is_visible_in_tree(): return
+	profile_timer = 0.0
+	_greeting()
+
+func _greeting() -> void:
+	var portal := Profile.display_name("")
+	var who := portal if not portal.is_empty() else str(Records.load_records().profile_name)
+	profile.text = "Chào mừng đến Phố Hội!" if who.is_empty() else "Xin chào, " + who
+	if OS.has_feature("web"):
+		note.text = "ZingMe  •  " + portal if not portal.is_empty() else "Bản Web   •   Khách"
+
 
 func _ready() -> void:
 	mount()
@@ -45,23 +67,33 @@ func _ready() -> void:
 	var glow := TextureRect.new()
 	glow.texture = halo
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	place(left,glow,0,0,432,252)
+	place(left,glow,0,0,432,216)
 	var breath := create_tween().set_loops()
 	breath.tween_property(glow,"modulate:a",0.48,2.4)
 	breath.tween_property(glow,"modulate:a",1.0,2.4)
-	place(left,logo,24,12,384,198)
-	place(left,stage,39,213,354,322)
-	actor_name = caption(left,"",74,539,284,43,25,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
-	action(left,"‹",33,538,46,44,_cycle.bind(-1),26)
-	action(left,"›",353,538,46,44,_cycle.bind(1),26)
-	caption(left,"Kéo để xoay   ·   Chạm để chào",20,586,392,30,18,DIM,HORIZONTAL_ALIGNMENT_CENTER)
+	place(left,logo,34,4,364,171)
+	place(left,stage,39,169,354,306)
+	actor_name = caption(left,"",74,476,284,43,25,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
+	action(left,"‹",33,475,46,44,_cycle.bind(-1),26)
+	action(left,"›",353,475,46,44,_cycle.bind(1),26)
+	caption(left,"Kéo để xoay   ·   Chạm để chào",20,520,392,30,16,DIM,HORIZONTAL_ALIGNMENT_CENTER)
+	for i in Cast.NAMES.size():
+		var portrait := action(left,"",18+i*50,564,45,47,_pick.bind(i))
+		portrait.icon = Cast.FACES[i]
+		portrait.expand_icon = true
+		portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		portrait.tooltip_text = Cast.NAMES[i]
+		portraits.append(portrait)
 	shelf = panel(frame,464,14,684,632,Color("#10202FF7"),EDGE,28)
-	caption(shelf,"PHỐ HỘI",30,19,240,34,19,GOLD)
+	caption(shelf,"PHỐ HỘI    /    v" + str(ProjectSettings.get_setting("application/config/version")),30,19,320,34,19,GOLD)
 	profile = caption(shelf,"",30,51,620,47,31)
-	var updater:=preload("res://scripts/update/updater.gd").new()
-	add_child(updater)
-	var entry:=action(shelf,"Cập nhật",393,12,261,42,updater.open,17)
-	updater.setup(host_menu,entry)
+	if OS.has_feature("windows"):
+		var updater:=preload("res://scripts/update/updater.gd").new()
+		add_child(updater)
+		var entry:=action(shelf,"Cập nhật",393,12,261,42,updater.open,17)
+		updater.setup(host_menu,entry)
+	else:
+		caption(shelf,"BẢN WEB" if OS.has_feature("web") else "NSCT",430,19,224,34,17,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
 	recent = action(shelf,"",30,119,624,100,_quick)
 	UI.night_action(recent)
 	recent_title = caption(recent,"",24,10,566,43,25,UI.NIGHT_INK)
@@ -72,7 +104,7 @@ func _ready() -> void:
 	for i in 8:
 		if i == 7 and OS.has_feature("web"):
 			continue
-		var b := action(shelf,opts[i],30+(i%2)*319,244+floori(i/2.0)*82,305,69,callbacks[i],20)
+		var b := action(shelf,opts[i],30+(i%2)*319,234+floori(i/2.0)*75,305,63,callbacks[i],20)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for key in ["normal","hover","pressed"]:
 			b.get_theme_stylebox(key).content_margin_left = 22
@@ -83,7 +115,13 @@ func _ready() -> void:
 		b.add_theme_color_override("icon_hover_color",GOLD)
 		if i == 0: offline = b
 		if i == 2: save_button = b
-	note = caption(shelf,"",30,573,624,39,17,DIM,HORIZONTAL_ALIGNMENT_CENTER)
+	action(shelf,"Thành tích",30,542,183,58,host_menu.open_records.bind(true),18)
+	var rematch := action(shelf,"Chơi lại",225,542,159,58,host_menu.rematch,18)
+	rematch.tooltip_text = "Tạo trận mới với thiết lập Offline gần nhất"
+	rematch.disabled = host_menu.last_setup().is_empty()
+	note = caption(shelf,"",394,541,260,60,16,MINT,HORIZONTAL_ALIGNMENT_RIGHT)
+	set_process(OS.has_feature("web"))
+	reveal(frame)
 	visibility_changed.connect(func(): stage.pause_preview(not is_visible_in_tree()))
 	refresh()
 
@@ -94,7 +132,7 @@ func _icon(i: int) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 func refresh() -> void:
-	profile.text = "Xin chào, " + str(Records.load_records().profile_name)
+	_greeting()
 	latest = Slots.newest()
 	if latest.is_empty():
 		recent_title.text = "Bắt đầu trận đầu tiên"
@@ -103,13 +141,19 @@ func refresh() -> void:
 		var state: Dictionary = latest.data.get("snapshot",latest.data)
 		recent_title.text = "Tiếp tục trận gần nhất"
 		recent_info.text = "%s   ·   Vòng %d   ·   %s" % ["Online" if latest.online else "Offline",state.round,latest.title]
-	note.text = "NSCT    •    CỜ TỶ PHÚ VIỆT NAM"
+	if not OS.has_feature("web"): note.text = "Việt Nam   •   NSCT"
 	_show_actor()
 
 func _show_actor() -> void:
 	var index: int = host_menu.selections[0]
+	for i in portraits.size():
+		var chosen := index == i
+		portraits[i].add_theme_stylebox_override("normal",UI.night_panel(Color("#36545A") if chosen else Color("#192F40"),12,GOLD if chosen else EDGE,2))
 	actor_name.text = Cast.NAMES[index]
 	stage.display(index,NetworkManager.TOKEN_COLORS[0])
+
+func _pick(index: int) -> void:
+	_cycle(index - host_menu.selections[0])
 
 func _cycle(step: int) -> void:
 	var seats: Array[int] = host_menu.selections

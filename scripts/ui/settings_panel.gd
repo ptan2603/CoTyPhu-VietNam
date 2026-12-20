@@ -132,6 +132,11 @@ func _ready() -> void:
 	map.add_child(night_fx)
 	fields["night_fx"] = night_fx
 	night_fx.toggled.connect(func(_enabled: bool): preview_graphics())
+	var follow := CheckButton.new()
+	follow.text = "Camera theo nhân vật"
+	follow.tooltip_text = "Zoom khi mở trận và đi qua các ô. Tắt để giữ toàn cảnh."
+	map.add_child(follow)
+	fields["follow_camera"] = follow
 	var footer := BoxContainer.new()
 	root.add_child(footer)
 	footer.add_theme_constant_override("separation", 12)

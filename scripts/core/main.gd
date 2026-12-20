@@ -338,6 +338,7 @@ func _pick_opening_card(index: int) -> void:
 	await get_tree().create_timer(1.15).timeout
 	if is_inside_tree():
 		opening_panel.hide()
+		$Camera3D.follow(player_manager.tokens[first], true)
 		turn_manager.start_game(first)
 		update_turn_interface()
 
@@ -998,6 +999,7 @@ func move_player(
 	if not is_instance_valid(token):
 		return
 
+	if steps != 0: $Camera3D.follow(token)
 	var direction: int = 1
 
 	if steps < 0:
@@ -1042,6 +1044,7 @@ func move_player(
 		position_label.text = "Vị trí: %d" % \
 			player.tile_position
 	token.finish_walk()
+	$Camera3D.release_token()
 
 
 
@@ -1922,6 +1925,7 @@ func resolve_property_upgrade(
 func _on_network_test_turn(active_seat: int, turn: int, round_number: int) -> void:
 	if is_opening_draw():
 		opening_panel.hide()
+		$Camera3D.follow(player_manager.tokens[active_seat], true)
 	turn_manager.first_turn_seat = NetworkManager.first_turn_seat
 	if NetworkManager.is_host and not turn_manager.game_started:
 		turn_manager.last_tick_ms = Time.get_ticks_msec()
@@ -2006,6 +2010,7 @@ func _on_online_movement(seat: int, d1: int, d2: int, steps: int, collect_go: bo
 		if d1 > 0:
 			online_tween.tween_interval(DICE_ANIMATION_TIME)
 			online_tween.tween_callback(_show_roll_destination.bind(start_position, steps))
+		online_tween.tween_callback($Camera3D.follow.bind(token))
 		for i in range(1, absi(steps) + 1):
 			var tile: int = posmod(start_position + i * (1 if steps > 0 else -1), 40)
 			var previous := posmod(tile - (1 if steps > 0 else -1), 40)
@@ -2029,6 +2034,7 @@ func _on_online_movement_end(seat: int, position: int, cash: int, stats: Diction
 	if online_tween != null and online_tween.is_valid():
 		online_tween.kill()
 	_reset_tile_press()
+	$Camera3D.release_token()
 	player_manager.tokens[seat].finish_walk()
 	var player: PlayerData = player_manager.get_player(seat)
 	if online_start_visual_amount > 0 and not NetworkManager.is_host and is_instance_valid(gameplay_feedback):
@@ -2211,6 +2217,7 @@ func _on_match_snapshot(data: Dictionary) -> void:
 		_clear_roll_destination()
 		if online_tween != null and online_tween.is_valid():
 			online_tween.kill()
+		$Camera3D.reset_view()
 		# A recovered snapshot supersedes both presentation tweens. A late
 		# callback must not play the old roll or obscure the restored action.
 		player_hud.cancel_dice()
@@ -2921,6 +2928,7 @@ func _exit_tree() -> void:
 
 # Only the presentation is local. The network timeline always uses DICE_ANIMATION_TIME.
 func _play_dice_animation(d1: int, d2: int) -> void:
+	$Camera3D.release_token()
 	dice_label.text = "Đang tung xúc xắc…"
 	player_hud.animate_dice(d1,d2,Dice.SECONDS[Dice.preference()])
 

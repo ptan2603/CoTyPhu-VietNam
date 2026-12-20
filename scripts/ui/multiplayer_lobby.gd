@@ -60,6 +60,8 @@ func _ready() -> void:
 	if not NetworkManager.local_player_name.is_empty():
 		name_input.text = NetworkManager.local_player_name
 		address_input.text = NetworkManager.server_address
+	if OS.has_feature("web"):
+		name_input.text = preload("res://scripts/ui/portal_profile.gd").display_name("Người chơi")
 	NetworkManager.match_config_changed.connect(refresh_config)
 
 	NetworkManager.players_changed.connect(
@@ -226,12 +228,12 @@ func _build_setup() -> void:
 	name_input.select_all_on_focus = true
 	var host := _panel(setup_panel,26,93,370,198,Color("#203845"))
 	_label(host,"Tạo phòng",18,9,330,42,23,GOLD)
-	_label(host,"Mời tối đa 5 người bạn",18,48,330,28,17,MUTED)
+	_label(host,"Nhờ bạn dùng Windows tạo phòng" if OS.has_feature("web") else "Mời tối đa 5 người bạn",18,48,330,28,17,MUTED)
 	online_button = _action(host,"Tạo phòng Online",18,84,334,47,_on_online_pressed,true)
 	if NetworkManager.has_saved_online():
 		restore_button = _action(host,"Mở trận đã lưu",18,140,334,45,_on_restore_pressed)
 	else:
-		_label(host,"Chia sẻ liên kết sau khi tạo phòng.",18,139,334,43,17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+		_label(host,"Dán liên kết mời vào ô bên phải." if OS.has_feature("web") else "Chia sẻ liên kết sau khi tạo phòng.",18,139,334,43,17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
 	var guest := _panel(setup_panel,410,93,374,198,Color("#193340"))
 	_label(guest,"Vào phòng",18,9,335,42,23,MINT)
 	address_input = _field(guest,18,65,338)
@@ -713,6 +715,8 @@ func _refresh_latency() -> void:
 func _refresh_online_button() -> void:
 	var remaining: int = NetworkManager.online_retry_seconds()
 	var busy: bool = NetworkManager.is_connected or NetworkManager.is_connecting
+	if OS.has_feature("web"):
+		online_button.text = "Chỉ trên Windows"
 	online_button.disabled = busy or OS.get_name() != "Windows" or remaining > 0
 	if is_instance_valid(restore_button):
 		restore_button.disabled = online_button.disabled
@@ -721,7 +725,7 @@ func _refresh_online_button() -> void:
 		if retry_clock.is_stopped():
 			retry_clock.start()
 	else:
-		online_button.text = "Tạo lại phòng Online" if NetworkManager.online_retry_available else "Tạo phòng Online"
+		if not OS.has_feature("web"): online_button.text = "Tạo lại phòng Online" if NetworkManager.online_retry_available else "Tạo phòng Online"
 		retry_clock.stop()
 
 

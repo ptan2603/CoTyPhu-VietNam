@@ -1,8 +1,15 @@
-﻿CỜ TỶ PHÚ VIỆT NAM  •  NSCT  •  v4.8.0
+﻿CỜ TỶ PHÚ VIỆT NAM  •  NSCT  •  v5.0.0
+
+PHỐ HỘI   •   v5.0.0
+• Sảnh có đèn lồng, chọn nhanh bằng tám chân dung và mở Thành tích từ trang chính.
+• Chơi lại tạo ván mới theo cấu hình Offline gần nhất trên thiết bị. Tiếp tục mở đúng ván đã lưu.
+• Sau khi lật thẻ, camera hướng về người đi đầu. Khi di chuyển, camera theo từng bước rồi trở lại toàn cảnh. Có thể tắt trong Cài đặt → Màn hình & Map → Camera theo nhân vật.
+• Giữ 40 ô, 5 bản đồ và chế độ Ngẫu nhiên. Tất cả người trong phòng cần cùng phiên bản.
+• Bản Web chơi trên một máy hoặc vào phòng qua liên kết wss:// do chủ phòng Windows gửi. Tên hiển thị lấy từ portal nếu có. Tệp lưu và thành tích vẫn thuộc thiết bị, không đồng bộ lên tài khoản. Máy dùng chung có thể thấy dữ liệu cục bộ.
 
 CẬP NHẬT TRÊN WINDOWS
-• Đã cài v4.7.0 từ ZIP đã ký thì mở CoTyPhu.exe ở thư mục gốc và chọn Cập nhật. Không cần chuyển thư mục hoặc xóa bản cũ.
-• Từ v4.6.0 trở về trước, hãy tải bản Windows v4.8.0 đã ký từ chủ dự án và giải nén toàn bộ vào thư mục riêng có quyền ghi. Giữ update.pub bên cạnh CoTyPhu.exe. Chỉ lấy gói đầu tiên từ nguồn tin cậy.
+• Đã cài v4.7.0 hoặc v4.8.0 từ ZIP đã ký thì mở CoTyPhu.exe ở thư mục gốc và chọn Cập nhật. Không cần chuyển thư mục hoặc xóa bản cũ.
+• Từ v4.6.0 trở về trước, hãy tải bản Windows v5.0.0 đã ký từ chủ dự án và giải nén toàn bộ vào thư mục riêng có quyền ghi. Giữ update.pub bên cạnh CoTyPhu.exe. Chỉ lấy gói đầu tiên từ nguồn tin cậy.
 • Mỗi lần mở bản đã đóng gói, game kiểm tra bản phát hành mới trên GitHub. Yêu cầu này chỉ lấy thông tin công khai. Game không gửi trận lưu, tên người chơi hay liên kết phòng. Mất mạng vẫn chơi Offline được.
 • Ở menu chính, nhấn Cập nhật hoặc Có bản mới. Xem ghi chú, bấm Tải bản mới, đợi xác minh rồi bấm Cài và mở lại. Hủy tải sẽ xóa tệp tải dở. Cần chỗ trống cho ZIP và thư mục bản mới.
 • Luôn dùng lối tắt đến CoTyPhu.exe ở thư mục gốc. Bản mới nằm trong PhienBan. Game giữ bản cũ, dùng lại dữ liệu user:// và chỉ chuyển phiên bản sau khi menu mới phản hồi. Nếu chữ ký sai, dừng và hỏi người phát hành. Không thay update.pub theo yêu cầu của người lạ.
@@ -45,14 +52,14 @@ KIẾN TRÚC THEO NHÂN VẬT
 TỐI ƯU VÀ BẢO VỆ BẢN LƯU
 • Vào Trận đã lưu, chọn Offline hoặc Online. Mỗi trang có tối đa bốn trận, xếp mới nhất trước. Dùng Trước và Sau để đổi trang. Chọn một trận để xem bàn cờ và số tiền từng ghế.
 • Khi tệp thay đổi trong lúc xác nhận, game hủy thao tác và cập nhật danh sách. Hãy kiểm tra lại tên trận, vòng và lượt trước khi thao tác tiếp. Nếu thấy nhãn Dự phòng, hãy mở kiểm tra rồi lưu thành một bản mới.
-• v4.8.0 tiếp tục dùng dữ liệu của v3.8.0 trong user://saves_v38/ và pho_hoi_matches_v38.json. Giữ lại tệp gốc v3.7.0. Tránh mở hai cửa sổ cùng hồ sơ khi đang lưu.
+• v5.0.0 tiếp tục dùng dữ liệu của v3.8.0 trong user://saves_v38/ và pho_hoi_matches_v38.json. Giữ lại tệp gốc v3.7.0. Tránh mở hai cửa sổ cùng hồ sơ khi đang lưu.
 • Khi máy yếu, vào Cài đặt → Màn hình & Map và tắt Hiệu ứng động bàn cờ. Chỉ số FPS phản ánh tốc độ hiển thị, độ trễ mạng đo bằng mili giây.
 
 SỔ TAY PHỐ HỘI
 • Mở Thống kê & xếp hạng → Thành tích, chọn Online, Offline hoặc Đấu máy rồi chọn người chơi. Dùng ‹ và › để xem đủ 16 huy hiệu. Nhấn Xem trận để trở về kết quả ghi nhận mốc lần đầu.
 • Tám mốc mới gồm tổng tài sản cuối trận từ $10.000, đủ một nhóm màu, giữ cùng lúc bốn bến xe, xây khách sạn đầu tiên, lễ hội từ ×6, thắng mười trận liên tiếp, thắng khi không ai phá sản và mua đất giảm giá ba lần.
 • Tab Giao dịch hiển thị 5 khoản cao nhất theo chế độ và bộ lọc. Vào Lịch sử → Giao dịch để xem riêng một trận. Mỗi trận giữ tối đa 5 khoản mỗi loại gồm tiền thuê thực trả, mua đất, xây dựng và thanh lý từng tài sản. Khi kết thúc trận, bấm Dấu ấn để xem các khoản lớn và huy hiệu mới của hồ sơ trên máy này.
-• Với trận cũ, chỉ tính những mốc có dữ liệu xác nhận. Nếu tiếp tục bản lưu cũ, các khoản mới được ghi từ lúc chơi tiếp. Dùng v4.8.0 cho cả chủ phòng và khách để xem đầy đủ. Chia sẻ tệp thống kê mới với người dùng v3.6.0 trở lên.
+• Với trận cũ, chỉ tính những mốc có dữ liệu xác nhận. Nếu tiếp tục bản lưu cũ, các khoản mới được ghi từ lúc chơi tiếp. Dùng v5.0.0 cho cả chủ phòng và khách để xem đầy đủ. Chia sẻ tệp thống kê mới với người dùng v3.6.0 trở lên.
 
 ÂM SẮC VIỆT NAM
 • Phố Hội có chuông gió, Sài Gòn có tiếng xe và chuông xe đạp, Hà Nội có chim hót và chuông xa, Đà Nẵng có sóng biển, Miền Tây có tiếng mái chèo.
@@ -70,7 +77,7 @@ HÀNH TRÌNH VIỆT NAM
 • Phố Hội giữ tên ô của bản gốc. Sài Gòn có chợ Bến Thành và xe chạy. Hà Nội có Tháp Rùa và hồ Gươm. Đà Nẵng có Cầu Rồng trên sông Hàn. Miền Tây có chợ nổi và thuyền trái cây. Địa danh trên bàn cờ được cách điệu cho trò chơi.
 • Theo vòng đổi giữa ngày và đêm ở đầu vòng 4, 7, 10… Phố Hội bắt đầu ban đêm. Các bản đồ khác bắt đầu ban ngày. Có thể chọn cố định Ban ngày hoặc Ban đêm. Tắt Hiệu ứng động bàn cờ trong Cài đặt nếu máy chậm.
 • Tên ô và thẻ di chuyển theo điểm đến. Giá, màu, số ô, luật, điều kiện thắng và xác suất xúc xắc giữ nguyên. Trong trận, giữ Shift rồi trỏ vào ô để đọc rõ tên.
-• Khi chơi Online, cả phòng phải dùng v4.8.0. Chủ phòng chọn bản đồ. Khách bấm Xem luật & bản đồ trước khi sẵn sàng. Khôi phục trận sẽ khóa đúng lựa chọn đã lưu.
+• Khi chơi Online, cả phòng phải dùng v5.0.0. Chủ phòng chọn bản đồ. Khách bấm Xem luật & bản đồ trước khi sẵn sàng. Khôi phục trận sẽ khóa đúng lựa chọn đã lưu.
 
 ĐẤU MÁY OFFLINE
 • Tăng Số máy lên 1–5, chừa ít nhất một ghế cho người. Chọn độ khó chung rồi bấm Phong cách AI. Chọn từng máy, chọn phong cách và bấm Áp dụng. Quay lại hoặc Esc để hủy.
@@ -127,7 +134,7 @@ THẺ TỪ v3.1.0
 
 THIẾT LẬP TRẬN V3
 • Vào sảnh rồi bấm Luật & bản đồ. Chọn chế độ và sửa thông số. Áp dụng để xác nhận, Quay lại hoặc Esc để hủy. Bấm Lưu yêu thích để ghi một bộ luật trên máy, bao gồm vốn, thời gian và chế độ. Mặc định đặt lại bộ luật trong bảng.
-• Khi chơi Online, khách bấm Xem luật & bản đồ trước khi sẵn sàng. Đổi cấu hình sẽ hủy xác nhận cũ. Khi khôi phục, luật được lấy từ bản lưu. Cả phòng dùng v4.8.0.
+• Khi chơi Online, khách bấm Xem luật & bản đồ trước khi sẵn sàng. Đổi cấu hình sẽ hủy xác nhận cũ. Khi khôi phục, luật được lấy từ bản lưu. Cả phòng dùng v5.0.0.
 • Kinh tế gồm thưởng Xuất phát $0–1.000, thanh lý 50–100%, phí tù $0–500 và hai loại thuế.
 • Lượt chơi gồm thời gian hành động 5–30 giây, tự chuyển 2–10 giây và thử ra tù 1–5 lượt. Tắt tung thêm sẽ vô hiệu luật ba lần đôi. Thẻ phải chọn mục tiêu vẫn chờ người chơi.
 • Tài sản gồm trọn màu ×1,5–3, trần lễ hội ×3–10 và bật/tắt lễ hội, thiên tai. Tắt thiên tai loại mưa bão, động đất và mất điện khỏi bộ bài. V3 bỏ thẻ Tặng tài sản, không có giao dịch hay đấu giá.
@@ -161,7 +168,7 @@ BÀN CỜ PHỐ HỘI
 • Khi một người sở hữu đủ nhóm màu, từng ô trong nhóm có thêm viền màu kèm đường chỉ vàng. Con số trên ô đã tính hệ số nhóm và hiệu ứng hiện tại của đất.
 • Bảng vàng cho lễ hội, xanh lam cho mưa bão, xanh ngọc cho bảo vệ, tím than cho mất điện. Khi có nhiều hiệu ứng, xem thêm biểu tượng trên ô. Ưu tiên hiển thị mất điện, mưa bão, lễ hội rồi bảo vệ.
 • Giữ Shift và trỏ chuột vào ô để đọc rõ tên, giá hoặc số tiền thuê ở giữa bàn. Thả Shift để ẩn. Khi đang di chuyển, tung xúc xắc hoặc chọn trong hộp thoại, phần đọc ô sẽ tự ẩn. Đồng hồ vẫn chạy.
-• Cài đặt → Màn hình & Map cho phép chỉnh độ sáng, độ rõ và hiệu ứng. Camera vẫn cố định.
+• Cài đặt → Màn hình & Map cho phép chỉnh độ sáng, độ rõ và hiệu ứng. Tắt Camera theo nhân vật để giữ góc nhìn toàn cảnh.
 
 TRẬN ĐÃ LƯU
 • Menu chính → Trận đã lưu. Chọn Offline hoặc Online, sau đó chọn một trận. Xem vòng, lượt, thời gian đã chơi, tiền mặt và tổng tài sản. Bấm Đổi tên để sửa nhãn hoặc Xóa để bỏ bản đã chọn. Esc quay lại từng bước.
@@ -187,7 +194,7 @@ SẢNH PHỐ HỘI
 • Khi mở lại trận đã lưu, nhân vật và màu theo bản lưu. Bạn vẫn có thể xem từng người trong danh sách.
 
 CHƠI ONLINE
-Dùng v4.8.0. Chủ phòng bấm Tạo phòng Online rồi sao chép địa chỉ mời.
+Dùng v5.0.0. Chủ phòng bấm Tạo phòng Online rồi sao chép địa chỉ mời.
 Gửi riêng địa chỉ wss:// cho người chơi. Game tự gọi Cloudflare khi tạo phòng trên Windows.
 Khách dán địa chỉ, tham gia phòng, chọn màu và nhân vật rồi bấm Sẵn sàng.
 Khách đổi màu hoặc nhân vật cần bấm Sẵn sàng lại. Chủ phòng bắt đầu khi cả nhóm sẵn sàng.
